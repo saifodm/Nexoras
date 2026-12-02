@@ -5552,6 +5552,35 @@ body { font-size: 13px; }
 }
 
 
+.nexora-privacy-preference {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  padding:14px 0;
+  border-top:1px solid rgba(255,255,255,.065);
+}
+.nexora-privacy-preference>label { display:flex; min-width:0; flex-direction:column; gap:5px; }
+.nexora-privacy-preference strong { color:#eeeaf8; font-size:12px; }
+.nexora-privacy-preference small,.nexora-privacy-save-note { color:#918ca2; font-size:10px; line-height:1.5; }
+.nexora-privacy-preference select {
+  min-width:145px;
+  min-height:36px;
+  padding:0 10px;
+  border:1px solid rgba(169,138,255,.2);
+  border-radius:8px;
+  background:#14151e;
+  color:#eeeaf8;
+  font:inherit;
+  font-size:10px;
+}
+.nexora-privacy-preference select:disabled { opacity:.6; }
+.nexora-privacy-save-note { padding-top:9px; border-top:1px solid rgba(255,255,255,.045); }
+@media(max-width:600px) {
+  .nexora-privacy-preference { align-items:flex-start; flex-direction:column; }
+  .nexora-privacy-preference select { width:100%; }
+}
+
 /* Nexora Privacy & Safety settings */
 .nexora-privacy-settings-content { min-width:0; }
 .nexora-privacy-card { max-width:850px; margin:0 auto 15px; }
