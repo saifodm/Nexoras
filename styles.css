@@ -1,5 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
-:root{font-family:'DM Sans',Segoe UI,sans-serif;color:#ececf4;background:#090a10;font-synthesis:none;text-rendering:optimizeLegibility}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+:root{font-family:'gg sans','Inter',Segoe UI,sans-serif;color:#ececf4;background:#090a10;font-synthesis:none;text-rendering:optimizeLegibility}
 *{box-sizing:border-box}body{margin:0;min-width:850px;min-height:100vh}button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
 .app-shell{height:100vh;min-height:650px;display:grid;grid-template-columns:76px 250px minmax(420px,1fr) 225px;background:#0b0c13;overflow:hidden}
 .server-rail{background:#090a10;border-right:1px solid #ffffff0a;display:flex;align-items:center;flex-direction:column;padding:19px 0;gap:12px}
@@ -5034,3 +5034,19 @@ button:focus-visible, [role="button"]:focus-visible, input:focus-visible, textar
 .nexora-voice-presence-member .nexora-voice-profile-trigger {
   flex: 1 1 auto;
 }
+
+
+/* Discord-like compact typography across Nexora */
+:root, body, button, input, textarea, select {
+  font-family: 'gg sans', 'Inter', 'Segoe UI', Arial, sans-serif;
+}
+body { font-size: 13px; }
+.app-shell { font-family: inherit; font-size: 13px; }
+.app-shell button, .app-shell input, .app-shell textarea, .app-shell select { font-family: inherit; }
+.channel-link { font-size: 12px; }
+.channel-heading strong { font-size: 13px; }
+.message-meta strong { font-size: 13px; }
+.message-body p { font-size: 13px; line-height: 1.5; }
+.member { font-size: 12px; }
+
+/* Nexora System is a warning inbox, not a permanent navigation item. */
