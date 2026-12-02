@@ -6235,3 +6235,34 @@ body { font-size: 13px; }
 .nexora-elevate-transfer-status strong{color:#e5d7ff;font-size:10px}
 .nexora-elevate-transfer-status small{color:#9690a5;font-size:8px;line-height:1.4}
 @media(max-width:760px){.nexora-elevate-settings-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.nexora-elevate-settings-boost-row{grid-template-columns:36px minmax(0,1fr)}.nexora-elevate-transfer-status{grid-column:2}.nexora-elevate-settings-boost-row>.nexora-elevate-action{grid-column:2;margin-left:0;justify-self:start}}
+
+/* Nexora AutoMod — server safety settings and blocked-message log */
+.nexora-automod-form,.nexora-automod-log-card{max-width:900px;margin:0 0 16px;padding:18px;border:1px solid rgba(255,255,255,.07);border-radius:14px;background:linear-gradient(145deg,#1b1c29,#171824)}
+.nexora-automod-rule-list{display:grid;gap:0}
+.nexora-automod-rule{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:15px 2px;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer}
+.nexora-automod-rule>span{display:flex;min-width:0;flex-direction:column;gap:5px}
+.nexora-automod-rule strong,.nexora-automod-log-heading strong{color:#f0edf8;font-size:13px}
+.nexora-automod-rule small,.nexora-automod-log-heading small{color:#9693a8;font-size:11px;line-height:1.45}
+.nexora-automod-rule input[type=checkbox]{width:38px;height:20px;flex:0 0 auto;accent-color:#8065e9;cursor:pointer}
+.nexora-automod-word-field,.nexora-automod-limit{display:flex;flex-direction:column;gap:7px;padding:13px 2px;color:#b9b3ca;font-size:10px;font-weight:800;letter-spacing:.08em}
+.nexora-automod-word-field small{color:#89869b;font-size:10px;font-weight:500;letter-spacing:0}
+.nexora-automod-word-field textarea{width:100%;box-sizing:border-box;resize:vertical;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:11px;background:#11121c;color:#eeeaf8;font:inherit;font-size:12px;letter-spacing:normal}
+.nexora-automod-limit>span{display:flex;align-items:center;gap:9px;color:#a6a2b9;font-size:11px;font-weight:500;letter-spacing:0}
+.nexora-automod-limit input{width:76px;padding:8px;border:1px solid rgba(255,255,255,.1);border-radius:7px;background:#11121c;color:#fff;font:inherit}
+.nexora-automod-save-row,.nexora-automod-log-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.nexora-automod-save-row>small{color:#89869b;font-size:10px;line-height:1.5}
+.nexora-automod-save-row button,.nexora-automod-log-heading button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px;border:0;border-radius:8px;background:#6755d9;color:#fff;font-size:11px;font-weight:750;cursor:pointer}
+.nexora-automod-save-row button:disabled,.nexora-automod-log-heading button:disabled{opacity:.5;cursor:wait}
+.nexora-automod-log-heading{margin:0 0 12px}
+.nexora-automod-log-heading>div{display:flex;flex-direction:column;gap:4px}
+.nexora-automod-log-heading button{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.045);color:#c9c4d9}
+.nexora-automod-log-list{display:grid}
+.nexora-automod-log-row{padding:13px 2px;border-top:1px solid rgba(255,255,255,.055)}
+.nexora-automod-log-row>div{display:flex;flex-direction:column;gap:5px}
+.nexora-automod-log-row strong{color:#f1d49a;font-size:11px}
+.nexora-automod-log-row small{color:#8f8ba1;font-size:10px}
+.nexora-automod-log-row p{margin:2px 0;color:#c5c1d2;font-size:11px}
+.nexora-automod-log-row blockquote{margin:2px 0 0;padding:8px 10px;border-left:2px solid rgba(248,191,91,.5);border-radius:4px;background:rgba(255,255,255,.025);color:#a7a3b4;font-size:10px;overflow-wrap:anywhere}
+.nexora-automod-empty{display:flex;align-items:center;flex-direction:column;gap:7px;padding:28px 12px;color:#8f8ba1;text-align:center;font-size:11px}
+.nexora-automod-empty strong{color:#e8e4f1;font-size:13px}
+@media(max-width:650px){.nexora-automod-form,.nexora-automod-log-card{padding:14px}.nexora-automod-save-row,.nexora-automod-log-heading{align-items:flex-start;flex-direction:column}.nexora-automod-save-row button{width:100%;justify-content:center}}
