@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Hash, Plus, Search, Bell, Users, Inbox, Headphones, Sparkles,
@@ -4524,7 +4524,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   const member = allMembers.find(item => item.id === id)
                   const online = onlineIds.has(id)
                   const isFavorite = favoriteFriendIds.includes(id)
-                  return <React.Fragment key={id}>
+                  return <Fragment key={id}>
                     {index === 0 && isFavorite && <div className="nexora-friends-group-label">FAVORITES</div>}
                     {index === favoriteCount && favoriteCount > 0 && <div className="nexora-friends-group-label">ALL FRIENDS</div>}
                     <div className="nexora-friend-row">
@@ -4533,7 +4533,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                       <button className={isFavorite ? 'nexora-favorite-button active' : 'nexora-favorite-button'} title={isFavorite ? 'Remove from favorites' : 'Add to favorites'} aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'} onClick={() => toggleFavoriteFriend(id)}><Star size={16} fill={isFavorite ? 'currentColor' : 'none'}/></button>
                       <button onClick={() => openDirectMessage(id)}>Message</button>
                     </div>
-                  </React.Fragment>
+                  </Fragment>
                 })
               })()}
               {!friends.length && <p className="nexora-friends-empty">No friends yet. Search for a member above to send your first request.</p>}
