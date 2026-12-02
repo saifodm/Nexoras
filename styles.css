@@ -5344,3 +5344,52 @@ body { font-size: 13px; }
   .nexora-account-card { padding:17px; }
   .nexora-account-card-heading { flex-direction:column; }
 }
+
+
+/* Discord-style inline profile editor inside User Settings */
+.nexora-settings-profile-editor {
+  width:100%;
+  max-width:900px;
+  max-height:none;
+  box-sizing:border-box;
+  padding:0;
+  overflow:visible;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  animation:none;
+}
+.nexora-settings-editor-top { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-bottom:4px; }
+.nexora-settings-editor-back {
+  flex:0 0 auto;
+  min-height:34px;
+  padding:0 12px;
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:8px;
+  background:rgba(255,255,255,.045);
+  color:#d8d2e8;
+  font-size:11px;
+  font-weight:700;
+  cursor:pointer;
+}
+.nexora-settings-editor-back:hover { background:rgba(255,255,255,.09); }
+.nexora-settings-editor-preview {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:16px;
+  border:1px solid rgba(255,255,255,.075);
+  border-radius:12px;
+  background:rgba(255,255,255,.025);
+}
+.nexora-settings-editor-preview>div { display:flex; flex-direction:column; gap:4px; }
+.nexora-settings-editor-preview strong { color:#f4f0ff; font-size:15px; }
+.nexora-settings-editor-preview span { color:#b9a6e9; font-size:11px; }
+.nexora-settings-editor-preview small { color:#918ca3; font-size:10px; }
+.nexora-settings-profile-editor .nexora-banner-adjust-preview { height:180px; }
+.nexora-settings-profile-editor .nexora-editor-footer { padding-top:12px; border-top:1px solid rgba(255,255,255,.07); }
+@media(max-width:650px) {
+  .nexora-settings-editor-top { flex-direction:column; }
+  .nexora-settings-profile-editor .nexora-editor-footer { align-items:stretch; }
+}
