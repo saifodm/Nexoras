@@ -5552,6 +5552,49 @@ body { font-size: 13px; }
 }
 
 
+.nexora-privacy-preference {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  padding:14px 0;
+  border-top:1px solid rgba(255,255,255,.065);
+}
+.nexora-privacy-preference>label { display:flex; min-width:0; flex-direction:column; gap:5px; }
+.nexora-privacy-preference strong { color:#eeeaf8; font-size:12px; }
+.nexora-privacy-preference small,.nexora-privacy-save-note { color:#918ca2; font-size:10px; line-height:1.5; }
+.nexora-privacy-preference select {
+  min-width:145px;
+  min-height:36px;
+  padding:0 10px;
+  border:1px solid rgba(169,138,255,.2);
+  border-radius:8px;
+  background:#14151e;
+  color:#eeeaf8;
+  font:inherit;
+  font-size:10px;
+}
+.nexora-privacy-preference select:disabled { opacity:.6; }
+.nexora-privacy-save-note { padding-top:9px; border-top:1px solid rgba(255,255,255,.045); }
+@media(max-width:600px) {
+  .nexora-privacy-preference { align-items:flex-start; flex-direction:column; }
+  .nexora-privacy-preference select { width:100%; }
+}
+
+.nexora-community-bans-card { max-width:900px; padding:18px; border:1px solid rgba(181,151,255,.14); border-radius:14px; background:linear-gradient(145deg,rgba(31,26,47,.88),rgba(21,19,32,.96)); }
+.nexora-community-bans-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,.07); }
+.nexora-community-bans-heading>div,.nexora-community-ban-row>div { display:flex; min-width:0; flex-direction:column; gap:5px; }
+.nexora-community-bans-heading strong,.nexora-community-ban-row strong { color:#eeeaf8; font-size:12px; }
+.nexora-community-bans-heading small,.nexora-community-ban-row small,.nexora-community-ban-row p,.nexora-community-bans-empty { color:#918ca2; font-size:10px; line-height:1.5; }
+.nexora-community-bans-heading button,.nexora-community-ban-row button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:33px; padding:0 11px; border:1px solid rgba(169,138,255,.25); border-radius:8px; background:rgba(132,94,218,.15); color:#e7dcff; font-size:10px; font-weight:750; cursor:pointer; }
+.nexora-community-bans-heading button:disabled,.nexora-community-ban-row button:disabled { opacity:.55; cursor:wait; }
+.nexora-community-bans-list { display:flex; flex-direction:column; }
+.nexora-community-ban-row { display:flex; align-items:center; gap:12px; padding:13px 0; border-bottom:1px solid rgba(255,255,255,.05); }
+.nexora-community-ban-row>div { flex:1; }
+.nexora-community-ban-row p { margin:0; }
+.nexora-community-ban-row button { flex-shrink:0; border-color:rgba(255,115,115,.22); background:rgba(190,72,72,.12); color:#ffb5b5; }
+.nexora-community-bans-empty { padding:24px 8px; text-align:center; }
+@media(max-width:600px) { .nexora-community-ban-row { align-items:flex-start; flex-wrap:wrap; } .nexora-community-ban-row>div { flex-basis:calc(100% - 48px); } .nexora-community-ban-row button { margin-left:48px; } }
 /* Nexora Privacy & Safety settings */
 .nexora-privacy-settings-content { min-width:0; }
 .nexora-privacy-card { max-width:850px; margin:0 auto 15px; }
