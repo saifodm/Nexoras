@@ -260,7 +260,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
       </section>
     </div>}
     {(localStream || Object.keys(remoteStreams).length > 0) && <div className="nexora-live-stream-grid">
-      {(localStream ? [[userId, localStream]] : Object.entries(remoteStreams)).map(([hostId, stream]) => {
+      {([...((localStream && userId) ? [[userId, localStream]] : []), ...Object.entries(remoteStreams)]).map(([hostId, stream]) => {
         const host = members.find(member => member.user_id === hostId)
         const viewerIds = watchersByHost[hostId] || []
         const viewerMembers = viewerIds.map(id => members.find(member => member.user_id === id)).filter(Boolean)
