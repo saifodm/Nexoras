@@ -397,6 +397,8 @@ export default function App() {
   const [warningAcknowledgingId, setWarningAcknowledgingId] = useState('')
   const [friendRequests, setFriendRequests] = useState([])
   const [friends, setFriends] = useState([])
+  const [blockedUsers, setBlockedUsers] = useState([])
+  const [blockTargetId, setBlockTargetId] = useState('')
   const [friendSearch, setFriendSearch] = useState('')
   const [friendsTab, setFriendsTab] = useState('all')
   const [dmConversations, setDmConversations] = useState([])
@@ -570,6 +572,25 @@ export default function App() {
   }, [session])
 
   useEffect(() => {
+    if (!session) { setBlockedUsers([]); setBlockTargetId(''); return }
+    let cancelled = false
+    async function loadBlockedUsers() {
+      const { data, error } = await supabase.from('nexora_user_blocks')
+        .select('id, blocked_user_id, created_at')
+        .eq('blocker_id', session.user.id)
+        .order('created_at', { ascending: false })
+      if (cancelled) return
+      if (error) { setNotice(`Could not load blocked users: ${error.message}`); return }
+      setBlockedUsers(data || [])
+    }
+    loadBlockedUsers()
+    const sub = supabase.channel(`nexora-user-blocks-${session.user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'nexora_user_blocks', filter: `blocker_id=eq.${session.user.id}` }, loadBlockedUsers)
+      .subscribe()
+    return () => { cancelled = true; supabase.removeChannel(sub) }
+  }, [session])
+
+  useEffect(() => {
     if (!session) { setDmConversations([]); return }
     let cancelled = false
     async function loadConversations() {
@@ -680,6 +701,7 @@ export default function App() {
 
   async function sendFriendRequest(memberId) {
     if (!memberId || memberId === session.user.id) return
+    if (blockedUsers.some(item => item.blocked_user_id === memberId)) { setNotice('Unblock this member before sending a friend request.'); return }
     const existing = friendRequests.some(r => [r.user_id, r.friend_id].includes(memberId)) || friends.includes(memberId)
     if (existing) { setNotice('You already have a friend request or friendship with this member.'); return }
     const { data, error } = await supabase.from('friend_requests')
@@ -692,6 +714,36 @@ export default function App() {
       setFriendSearch('')
       setNotice('Friend request sent!')
     }
+  }
+
+  async function blockUser(memberId) {
+    if (!memberId || memberId === session.user.id || blockedUsers.some(item => item.blocked_user_id === memberId)) return
+    const { data, error } = await supabase.from('nexora_user_blocks')
+      .insert({ blocker_id: session.user.id, blocked_user_id: memberId })
+      .select('id, blocked_user_id, created_at').single()
+    if (error) { setNotice(`Could not block this member: ${error.message}`); return }
+    const me = session.user.id
+    const [friendResult, conversationResult] = await Promise.all([
+      supabase.from('friend_requests').delete().or(`and(user_id.eq.${me},friend_id.eq.${memberId}),and(user_id.eq.${memberId},friend_id.eq.${me})`),
+      supabase.from('dm_conversations').delete().eq('user_one', me < memberId ? me : memberId).eq('user_two', me < memberId ? memberId : me)
+    ])
+    setBlockedUsers(current => [data, ...current.filter(item => item.blocked_user_id !== memberId)])
+    setFriendRequests(current => current.filter(item => ![item.user_id, item.friend_id].includes(memberId)))
+    setFriends(current => current.filter(id => id !== memberId))
+    setDmConversations(current => current.filter(item => ![item.user_one, item.user_two].includes(memberId)))
+    if (activeDm && [activeDm.user_one, activeDm.user_two].includes(memberId)) { setActiveDm(null); setDmMessages([]) }
+    setBlockTargetId('')
+    setSelectedProfile(null)
+    if (friendResult.error || conversationResult.error) setNotice('Member blocked, but some existing conversation data could not be cleared. The database block still prevents new requests and messages.')
+    else setNotice('Member blocked. Existing friendship and direct conversation were removed.')
+  }
+
+  async function unblockUser(memberId) {
+    const { error } = await supabase.from('nexora_user_blocks').delete()
+      .eq('blocker_id', session.user.id).eq('blocked_user_id', memberId)
+    if (error) { setNotice(`Could not unblock this member: ${error.message}`); return }
+    setBlockedUsers(current => current.filter(item => item.blocked_user_id !== memberId))
+    setNotice('Member unblocked.')
   }
 
   async function respondFriendRequest(requestId, status) {
@@ -722,6 +774,7 @@ export default function App() {
 
   async function openDirectMessage(memberId) {
     if (!memberId || memberId === session.user.id) return
+    if (blockedUsers.some(item => item.blocked_user_id === memberId)) { setNotice('Unblock this member before opening a conversation.'); return }
     const me = session.user.id
     const user_one = me < memberId ? me : memberId
     const user_two = me < memberId ? memberId : me
@@ -3360,7 +3413,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <div className="nexora-user-settings-group"><span>MY ACCOUNT</span>
               <button type="button" className={userSettingsTab === 'account' ? 'active' : ''} onClick={() => setUserSettingsTab('account')}><Users size={15}/> My Account</button>
               <button type="button" disabled><Info size={15}/> Profiles <small>Coming soon</small></button>
-              <button type="button" disabled><ShieldCheck size={15}/> Privacy &amp; Safety <small>Coming soon</small></button>
+              <button type="button" className={userSettingsTab === 'privacy' ? 'active' : ''} onClick={() => setUserSettingsTab('privacy')}><ShieldCheck size={15}/> Privacy &amp; Safety</button>
               <button type="button" disabled><ClipboardList size={15}/> Authorized Apps <small>Coming soon</small></button>
             </div>
             <div className="nexora-user-settings-group"><span>APP SETTINGS</span>
@@ -3391,6 +3444,26 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <label className="nexora-notification-toggle"><span><strong>Server messages</strong><small>Alerts for messages in community text channels.</small></span><input type="checkbox" checked={notificationSettings.serverMessages} onChange={event => updateNotificationSetting('serverMessages', event.target.checked)}/><i/></label>
             </section>
             <div className="nexora-notification-settings-footer">Notification preferences are saved on this device. Nexora listens for new messages your account is allowed to receive. Desktop alerts require browser permission and appear only when Nexora is not focused.</div>
+          </section> : userSettingsTab === 'privacy' ? <section className="nexora-voice-settings-content nexora-privacy-settings-content">
+            <div className="nexora-voice-settings-heading"><span>MY ACCOUNT</span><h1>Privacy &amp; Safety</h1><p>Manage who you have blocked on Nexora. Blocked members cannot send you friend requests or direct messages.</p></div>
+            <section className="nexora-audio-card nexora-privacy-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><ShieldCheck size={19}/></span><div><h2>Block a member</h2><p>Blocking removes your friendship and existing direct conversation with that member.</p></div></div>
+              <div className="nexora-privacy-add-row">
+                <select value={blockTargetId} onChange={event => setBlockTargetId(event.target.value)}>
+                  <option value="">Choose a member…</option>
+                  {allMembers.filter(member => member.id !== session?.user?.id && !blockedUsers.some(item => item.blocked_user_id === member.id)).map(member => <option key={member.id} value={member.id}>{member.display_name || 'Nexora member'}{member.user_tag ? ` #${member.user_tag}` : ''}</option>)}
+                </select>
+                <button type="button" disabled={!blockTargetId} onClick={() => blockUser(blockTargetId)}><ShieldCheck size={15}/> Block member</button>
+              </div>
+              <div className="nexora-privacy-blocked-heading"><strong>Blocked members</strong><span>{blockedUsers.length}</span></div>
+              {blockedUsers.length === 0 ? <div className="nexora-privacy-empty">You haven't blocked anyone.</div> : <div className="nexora-privacy-blocked-list">
+                {blockedUsers.map(item => {
+                  const member = allMembers.find(person => person.id === item.blocked_user_id)
+                  return <div className="nexora-privacy-blocked-user" key={item.id}><div><strong>{member?.display_name || 'Nexora member'}</strong><small>{member?.user_tag ? `#${member.user_tag}` : 'Blocked account'}</small></div><button type="button" onClick={() => unblockUser(item.blocked_user_id)}>Unblock</button></div>
+                })}
+              </div>}
+            </section>
+            <div className="nexora-notification-settings-footer">Blocking is enforced by the database for friend requests, new direct conversations, and direct messages. Unblocking does not automatically restore deleted friendships or conversations.</div>
           </section> : userSettingsTab === 'account' ? <section className="nexora-voice-settings-content nexora-account-settings-content">
             {profileEditorOpen ? <form className="nexora-editor-card nexora-settings-profile-editor" onSubmit={saveProfile}>
               <div className="nexora-settings-editor-top"><div className="nexora-editor-heading"><span>MY ACCOUNT</span><h2>Edit Profile</h2><p>Customize how your profile appears to other Nexora members.</p></div><button type="button" className="nexora-settings-editor-back" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl('') }}>Back to account</button></div>
