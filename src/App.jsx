@@ -309,6 +309,8 @@ export default function App() {
   const [voiceMembers, setVoiceMembers] = useState([])
   const [voiceLiveShares, setVoiceLiveShares] = useState({})
   const handleVoiceLiveSharesChange = useCallback(nextShares => setVoiceLiveShares(nextShares || {}), [])
+  const [voiceLiveUsers, setVoiceLiveUsers] = useState({})
+  const handleVoiceLiveUsersChange = useCallback(nextUsers => setVoiceLiveUsers(nextUsers || {}), [])
   const [voiceMembersByChannel, setVoiceMembersByChannel] = useState({})
   const [voicePresenceStatus, setVoicePresenceStatus] = useState('disconnected')
   const [voiceMicMuted, setVoiceMicMuted] = useState(false)
@@ -3780,13 +3782,14 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           <button className={`channel-link voice-channel-link ${activeVoiceChannelId === c.id && mainView === 'voice-room' ? 'active' : ''}`} onClick={() => openVoiceChannel(c)}><Headphones size={17}/><span className="nexora-sidebar-voice-name">{c.name}</span>{(joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length) > 0 && <span className="nexora-sidebar-voice-count">{joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length}</span>}</button>
           {(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).length > 0 && <div className="nexora-sidebar-voice-members">{(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).map(member => {
             const liveStream = joinedVoiceChannelId === c.id ? voiceLiveShares[member.user_id] : null
+            const isLive = joinedVoiceChannelId === c.id && voiceLiveUsers[member.user_id]
             return <div className="nexora-sidebar-voice-member-wrap" key={member.user_id}>
               <div className="nexora-sidebar-voice-member">
                 <button type="button" className="nexora-member-profile-trigger nexora-voice-profile-trigger" onClick={event => openMemberProfilePreview(member, event)} title={`View ${member.display_name || 'member'}'s profile`}>
                   <span className={`nexora-speaking-avatar ${member.is_speaking ? 'is-speaking' : ''}`}><Avatar name={member.display_name} url={member.avatar_url}/></span>
                   <span>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</span>
                 </button>
-                {liveStream && <span className="nexora-live-badge"><i/> LIVE</span>}
+                {isLive && <span className="nexora-live-badge"><i/> LIVE</span>}
                 <span className="nexora-voice-member-flags">{member.mic_muted && <MicOff size={13} title="Muted" aria-label="Muted"/>}{member.deafened && <VolumeX size={13} title="Deafened" aria-label="Deafened"/>}</span>
                 <i title="Connected"/>
               </div>
@@ -4242,13 +4245,13 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         <header className="chat-header"><div className="channel-heading"><Headphones size={20}/><strong>{activeVoiceChannel?.name || 'Voice room'}</strong><span className="header-separator"/><span className="channel-description">Voice channel · {activeCommunity?.name || 'Community'}</span></div><div className="header-actions"><button title="Members" onClick={() => setNotice(`${onlineCount} member${onlineCount === 1 ? '' : 's'} online`)}><Users size={19}/></button></div></header>
         <div className="nexora-voice-room-page nexora-discord-voice-room">
           {joinedVoiceChannelId && voicePresenceStatus === 'connected'
-            ? <ScreenSharePanel roomId={joinedVoiceChannelId} members={voiceMembers} userId={session?.user?.id} signalChannel={voicePresenceChannelRef.current} openPickerRef={screenShareOpenPickerRef} openPickerPendingRef={screenSharePickerPendingRef} onLiveSharesChange={handleVoiceLiveSharesChange}/>
+            ? <ScreenSharePanel roomId={joinedVoiceChannelId} members={voiceMembers} userId={session?.user?.id} signalChannel={voicePresenceChannelRef.current} openPickerRef={screenShareOpenPickerRef} openPickerPendingRef={screenSharePickerPendingRef} onLiveSharesChange={handleVoiceLiveSharesChange} onLiveUsersChange={handleVoiceLiveUsersChange}/>
             : <div className="nexora-voice-stage-empty"><span><Headphones size={30}/></span><strong>{activeVoiceChannel?.name || 'Choose a voice room'}</strong><p>{activeVoiceChannel ? 'Connecting to voice…' : 'Choose a voice room from the sidebar to connect.'}</p></div>}
           {voiceMembers.length > 0 && <div className="nexora-voice-participant-grid">
             {voiceMembers.map(member => <div className={`nexora-voice-participant-card ${member.is_speaking ? 'is-speaking' : ''}`} key={member.user_id}>
               <span className="nexora-voice-participant-avatar"><Avatar name={member.display_name} url={member.avatar_url}/></span>
               <strong>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</strong>
-              {voiceLiveShares[member.user_id] && <span className="nexora-live-badge"><i/> LIVE</span>}
+              {voiceLiveUsers[member.user_id] && <span className="nexora-live-badge"><i/> LIVE</span>}
               <span className="nexora-voice-participant-flags">{member.mic_muted && <MicOff size={15}/>}{member.deafened && <VolumeX size={15}/>}</span>
             </div>)}
           </div>}
