@@ -6220,3 +6220,18 @@ body { font-size: 13px; }
 .nexora-elevate-supporter-list small{color:#a99ac4;font-size:8px}
 @media(max-width:850px){.nexora-elevate-page{padding:22px 18px}.nexora-elevate-hero{grid-template-columns:minmax(0,1fr) 112px;padding:20px}.nexora-elevate-level-display{min-height:112px}.nexora-elevate-level-display strong{font-size:38px}}
 @media(max-width:650px){.nexora-elevate-level-grid{grid-template-columns:1fr}.nexora-elevate-level-grid article{min-height:100px}.nexora-elevate-purchase-card{align-items:flex-start;flex-direction:column}.nexora-elevate-supporter-list{grid-template-columns:1fr}.nexora-elevate-boost-row{align-items:flex-start;flex-wrap:wrap}.nexora-elevate-action{margin-left:48px}}
+
+
+/* Nexora Elevate — account settings boost management */
+.nexora-elevate-user-settings{padding-bottom:42px}
+.nexora-elevate-account-card{margin-bottom:24px}
+.nexora-elevate-settings-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px}
+.nexora-elevate-settings-stats>div{display:flex;flex-direction:column;gap:4px;padding:13px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025)}
+.nexora-elevate-settings-stats strong{color:#e5d7ff;font-size:21px}
+.nexora-elevate-settings-stats span{color:#9e97ae;font-size:9px}
+.nexora-elevate-settings-transfer>select{width:100%;min-height:42px;padding:0 12px;border:1px solid rgba(168,128,255,.24);border-radius:9px;background:#171824;color:#eeeaf7;font:inherit;font-size:11px}
+.nexora-elevate-settings-boost-row{display:grid;grid-template-columns:36px minmax(140px,1fr) minmax(150px,auto) auto}
+.nexora-elevate-transfer-status{display:flex;min-width:0;flex-direction:column;gap:4px}
+.nexora-elevate-transfer-status strong{color:#e5d7ff;font-size:10px}
+.nexora-elevate-transfer-status small{color:#9690a5;font-size:8px;line-height:1.4}
+@media(max-width:760px){.nexora-elevate-settings-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.nexora-elevate-settings-boost-row{grid-template-columns:36px minmax(0,1fr)}.nexora-elevate-transfer-status{grid-column:2}.nexora-elevate-settings-boost-row>.nexora-elevate-action{grid-column:2;margin-left:0;justify-self:start}}
