@@ -209,7 +209,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
             {!screenSources.some(source => source.type === pickerTab) && <div className="nexora-screen-picker-empty">{pickerTab === 'screen' ? 'No screens found.' : 'No application windows found.'}</div>}
           </div>}
         </div>
-        <footer className="nexora-screen-picker-footer"><span>Only the selected screen or window will be shared.</span><div><button type="button" className="cancel" onClick={() => setPickerOpen(false)}>Cancel</button><button type="button" className="share" onClick={startSharing} disabled={!selectedSourceId || sourcesLoading}><MonitorUp size={16}/> Share</button></div></footer>
+        <footer className="nexora-screen-picker-footer"><span>Only the selected screen or window will be shared.</span><div><button type="button" className="cancel" onClick={() => setPickerOpen(false)}>Cancel</button><button type="button" className="share" onClick={startSharing} disabled={!selectedSourceId || sourcesLoading}><MonitorUp size={16}/> Go Live</button></div></footer>
       </section>
     </div>}
     <div className="nexora-screen-share-grid">
