@@ -128,7 +128,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
   async function openSourcePicker() {
     if (!ready || streamRef.current) return
     setCaptureError('')
-    if (!window.nexoraDesktop?.getScreenSources) { await startBrowserSharing(); return }
+    if (!window.nexoraDesktop?.getScreenSources) { setCaptureError('The Nexora desktop screen picker is unavailable. Please restart the desktop app and try again.'); return }
     setSourcesLoading(true)
     setPickerOpen(true)
     try {
@@ -141,16 +141,6 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
     finally { setSourcesLoading(false) }
   }
 
-  async function startBrowserSharing() {
-    if (!ready || streamRef.current) return
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false })
-      await attachLocalStream(stream)
-    } catch (error) {
-      if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') setCaptureError('Screen sharing was cancelled.')
-      else setCaptureError(error?.message || 'Could not start screen sharing. Please try again.')
-    }
-  }
 
   async function attachLocalStream(stream) {
     const track = stream.getVideoTracks()[0]
@@ -208,7 +198,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
     {!localStream && !Object.keys(remoteStreams).length && <p className="nexora-screen-share-empty">Share your screen or an application window with everyone in this voice room.</p>}
     {pickerOpen && <div className="nexora-screen-picker-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setPickerOpen(false) }}>
       <section className="nexora-screen-picker" role="dialog" aria-modal="true" aria-labelledby="nexora-screen-picker-title">
-        <header className="nexora-screen-picker-header"><div><span className="nexora-screen-picker-mark"><MonitorUp size={18}/></span><div><h2 id="nexora-screen-picker-title">Share your screen</h2><p>Choose what you want everyone in this voice room to see.</p></div></div><button type="button" aria-label="Close" onClick={() => setPickerOpen(false)}><X size={19}/></button></header>
+        <header className="nexora-screen-picker-header"><div><span className="nexora-screen-picker-mark"><MonitorUp size={18}/></span><div><h2 id="nexora-screen-picker-title">Share your screen</h2><p>Select a screen or application to share with your voice room.</p></div></div><button type="button" aria-label="Close" onClick={() => setPickerOpen(false)}><X size={19}/></button></header>
         <div className="nexora-screen-picker-tabs"><button type="button" className={pickerTab === 'screen' ? 'active' : ''} onClick={() => setPickerTab('screen')}><Monitor size={16}/> Entire Screen</button><button type="button" className={pickerTab === 'window' ? 'active' : ''} onClick={() => setPickerTab('window')}><AppWindow size={16}/> Application Windows</button></div>
         <div className="nexora-screen-picker-content">
           {sourcesLoading ? <div className="nexora-screen-picker-loading"><RefreshCw size={20}/> Loading available screens…</div> : <div className="nexora-screen-picker-grid">
@@ -219,7 +209,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
             {!screenSources.some(source => source.type === pickerTab) && <div className="nexora-screen-picker-empty">{pickerTab === 'screen' ? 'No screens found.' : 'No application windows found.'}</div>}
           </div>}
         </div>
-        <footer className="nexora-screen-picker-footer"><span>Only the selected screen or window will be shared.</span><div><button type="button" className="cancel" onClick={() => setPickerOpen(false)}>Cancel</button><button type="button" className="share" onClick={startSharing} disabled={!selectedSourceId || sourcesLoading}><MonitorUp size={16}/> Share</button></div></footer>
+        <footer className="nexora-screen-picker-footer"><span>Only the selected screen or window will be shared.</span><div><button type="button" className="cancel" onClick={() => setPickerOpen(false)}>Cancel</button><button type="button" className="share" onClick={startSharing} disabled={!selectedSourceId || sourcesLoading}><MonitorUp size={16}/> Go Live</button></div></footer>
       </section>
     </div>}
     <div className="nexora-screen-share-grid">
