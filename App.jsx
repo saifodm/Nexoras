@@ -3214,6 +3214,46 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <div className="nexora-account-settings-footer">Your account is secured by Supabase authentication. Never share your password or sign-in codes with anyone.</div>
             </>}
           </section> : <section className="nexora-voice-settings-content">
+            <div className="nexora-voice-settings-heading"><span>VOICE &amp; VIDEO</span><h1>Audio Settings</h1><p>Choose your microphone and speakers, adjust levels, and fine-tune how Nexora processes your voice.</p></div>
+            <div className="nexora-voice-settings-grid">
+              <section className="nexora-audio-card nexora-audio-device-card">
+                <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Mic size={19}/></span><div><h2>Input Device</h2><p>Microphone used to send your voice</p></div><span className="nexora-audio-live-dot"/></div>
+                <label className="nexora-audio-label">MICROPHONE DEVICE</label>
+                <NexoraSelect ariaLabel="Microphone device" value={voiceAudioSettings.inputDeviceId} onChange={value => updateVoiceAudioSetting('inputDeviceId', value)} options={[{ value: 'default', label: 'Default microphone' }, ...audioInputDevices.filter(device => device.deviceId && device.deviceId !== 'default').map((device, index) => ({ value: device.deviceId, label: device.label || `Microphone ${index + 1}` }))]}/>
+                <div className="nexora-audio-device-foot"><span>{audioDevicesLoading ? 'Scanning devices…' : `${audioInputDevices.length || 0} input device${audioInputDevices.length === 1 ? '' : 's'} detected`}</span><button type="button" onClick={refreshAudioDevices} title="Refresh devices"><RefreshCw size={14}/> Refresh</button></div>
+              </section>
+              <section className="nexora-audio-card nexora-audio-device-card">
+                <div className="nexora-audio-card-heading"><span className="nexora-audio-icon output"><Headphones size={19}/></span><div><h2>Output Device</h2><p>Speakers or headphones for incoming voice</p></div><span className="nexora-audio-live-dot"/></div>
+                <label className="nexora-audio-label">SPEAKER DEVICE</label>
+                <NexoraSelect ariaLabel="Speaker device" value={voiceAudioSettings.outputDeviceId} onChange={value => updateVoiceAudioSetting('outputDeviceId', value)} options={[{ value: 'default', label: 'Default output' }, ...audioOutputDevices.filter(device => device.deviceId && device.deviceId !== 'default').map((device, index) => ({ value: device.deviceId, label: device.label || `Speaker ${index + 1}` }))]}/>
+                <div className="nexora-audio-device-foot"><span>{audioDevicesLoading ? 'Scanning devices…' : `${audioOutputDevices.length || 0} output device${audioOutputDevices.length === 1 ? '' : 's'} detected`}</span><button type="button" onClick={testSpeakers}><Volume2 size={14}/> Test speakers</button></div>
+                {typeof document !== 'undefined' && !('setSinkId' in HTMLMediaElement.prototype) && <small className="nexora-audio-support-note">This environment may only support the system default output.</small>}
+              </section>
+            </div>
+            <section className="nexora-audio-card nexora-audio-level-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><SlidersHorizontal size={19}/></span><div><h2>Input &amp; Output Levels</h2><p>Set comfortable levels for your voice and other people</p></div></div>
+              <div className="nexora-audio-slider-row"><div className="nexora-audio-slider-copy"><label htmlFor="nexora-input-volume">Input Volume</label><small>Microphone sensitivity</small></div><input id="nexora-input-volume" type="range" min="0" max="200" step="1" value={voiceAudioSettings.inputVolume} onChange={event => updateVoiceAudioSetting('inputVolume', Number(event.target.value))}/><output>{voiceAudioSettings.inputVolume}%</output></div>
+              <div className="nexora-audio-slider-row"><div className="nexora-audio-slider-copy"><label htmlFor="nexora-output-volume">Output Volume</label><small>Incoming voice volume</small></div><input id="nexora-output-volume" type="range" min="0" max="100" step="1" value={voiceAudioSettings.outputVolume} onChange={event => updateVoiceAudioSetting('outputVolume', Number(event.target.value))}/><output>{voiceAudioSettings.outputVolume}%</output></div>
+            </section>
+            <section className="nexora-audio-card nexora-audio-test-card">
+              <div className="nexora-audio-test-top"><div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Activity size={19}/></span><div><h2>Microphone Test</h2><p>Speak normally to check your input level</p></div></div><button type="button" className={micTestRunning ? 'testing' : ''} onClick={micTestRunning ? stopMicrophoneTest : startMicrophoneTest}>{micTestRunning ? 'Stop Test' : 'Let’s Check'}</button></div>
+              <div className="nexora-mic-meter" aria-label={`Microphone input level ${micTestLevel}%`}><span style={{ width: `${micTestLevel}%` }}/></div>
+              <div className="nexora-mic-meter-caption"><span>{micTestRunning ? (micTestLevel > 2 ? 'Microphone is picking up sound' : 'Listening… speak into your microphone') : 'Microphone test is stopped'}</span><strong>{micTestRunning ? `${micTestLevel}%` : '—'}</strong></div>
+            </section>
+            <section className="nexora-audio-card nexora-audio-processing-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Sparkles size={19}/></span><div><h2>Voice Processing</h2><p>Optional microphone enhancements</p></div></div>
+              {[
+                ['echoCancellation', 'Echo Cancellation', 'Reduce audio from your speakers being picked up by your microphone.'],
+                ['noiseSuppression', 'Noise Suppression', 'Reduce steady background noise such as fans and room noise.'],
+                ['autoGainControl', 'Automatic Gain Control', 'Let the microphone automatically adjust its input level.']
+              ].map(([key, title, description]) => <label className="nexora-audio-toggle-row" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={Boolean(voiceAudioSettings[key])} onChange={event => updateVoiceAudioSetting(key, event.target.checked)}/><i/></label>)}
+              <div className="nexora-audio-apply-row"><span>{joinedVoiceChannelId ? 'Apply changes to your current voice connection.' : 'Settings will be used the next time you join a voice room.'}</span><button type="button" onClick={applyVoiceAudioSettings} disabled={voiceSettingsApplying}>{voiceSettingsApplying ? <><LoaderCircle size={15} className="spin"/> Applying…</> : <><CheckCircle2 size={15}/> Apply Settings</>}</button></div>
+            </section>
+            {voiceSettingsError && <div className="nexora-audio-error"><AlertCircle size={16}/>{voiceSettingsError}</div>}
+            <div className="nexora-audio-settings-footer">Nexora audio settings are stored locally on this device. Your microphone is only accessed when you test it or join a voice room.</div>
+          </section>}
+        </div>
+      </> : mainView === 'server-settings' ? <>
         <header className="chat-header"><div className="channel-heading"><Settings size={20}/><strong>Server Settings</strong><span className="header-separator"/><span className="channel-description">{activeCommunity?.name || 'Community'}</span></div><button type="button" className="nexora-settings-back" onClick={() => setMainView('channels')}>Back to server</button></header>
         <div className="nexora-server-settings">
           <aside className="nexora-settings-nav"><span className="nexora-settings-nav-title">{activeCommunity?.name || 'SERVER'}</span>{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'overview' ? 'active' : ''} onClick={() => setServerSettingsTab('overview')}><Info size={16}/> Overview</button><button className={serverSettingsTab === 'members' ? 'active' : ''} onClick={() => setServerSettingsTab('members')}><Users size={16}/> Members</button></>}{canManageCommunityRoles && <button className={serverSettingsTab === 'roles' ? 'active' : ''} onClick={() => { setServerSettingsTab('roles'); setCommunityRoleEditorOpen(false); loadCommunityRoles() }}><ShieldCheck size={16}/> Roles</button>}{isCommunityOwnerOrGlobalOwner && <><button disabled><Hash size={16}/> Channels <small>Coming soon</small></button><button disabled><UserPlus size={16}/> Invites <small>Coming soon</small></button><button disabled><Gavel size={16}/> Moderation <small>Coming soon</small></button></>}{canViewAuditLog && <button className={serverSettingsTab === 'audit-log' ? 'active' : ''} onClick={() => { setServerSettingsTab('audit-log'); setAuditFilter('all'); setAuditSearch('') }}><ClipboardList size={16}/> Audit Log</button>}</aside>
