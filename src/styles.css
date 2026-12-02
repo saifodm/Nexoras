@@ -1321,6 +1321,9 @@
 .nexora-community-modal input { width:100%; box-sizing:border-box; }
 
 /* Discord-style community context menu */
+.nexora-server-sidebar-banner { flex:0 0 auto; width:100%; height:92px; margin:12px 0 0; overflow:hidden; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:#1a1725; }
+.nexora-server-sidebar-banner img { display:block; width:100%; height:100%; object-fit:cover; }
+
 .workspace-switch-wrap { position:relative; z-index:30; }
 .workspace-switch-wrap > .workspace-switch { width:100%; min-width:0; border:0; text-align:left; color:inherit; background:transparent; padding:10px 12px; cursor:pointer; }
 .workspace-switch-wrap > .workspace-switch:hover { background:rgba(255,255,255,.06); }
