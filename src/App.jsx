@@ -2789,11 +2789,18 @@ export default function App() {
     const targetProfile = { ...knownProfile, ...(source || {}), id: userId };
     if (event?.currentTarget?.getBoundingClientRect) {
       const rect = event.currentTarget.getBoundingClientRect();
-      const popoutWidth = 360;
-      const left = rect.right + popoutWidth + 16 <= window.innerWidth
-        ? rect.right + 12
-        : Math.max(12, rect.left - popoutWidth - 12);
-      const top = Math.max(12, Math.min(rect.top, window.innerHeight - 620));
+      const margin = 12;
+      const popoutWidth = Math.min(360, Math.max(0, window.innerWidth - margin * 2));
+      const popoutHeight = Math.max(0, window.innerHeight - margin * 2);
+      const fitsRight = rect.right + popoutWidth + margin <= window.innerWidth;
+      const fitsLeft = rect.left - popoutWidth - margin >= margin;
+      const preferredLeft = fitsRight
+        ? rect.right + margin
+        : fitsLeft
+          ? rect.left - popoutWidth - margin
+          : margin;
+      const left = Math.max(margin, Math.min(preferredLeft, window.innerWidth - popoutWidth - margin));
+      const top = Math.max(margin, Math.min(rect.top, window.innerHeight - popoutHeight - margin));
       setSelectedProfileAnchor({ top, left });
     } else {
       setSelectedProfileAnchor(null);
