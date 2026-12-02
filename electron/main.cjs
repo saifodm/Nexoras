@@ -34,6 +34,24 @@ const GAME_PROCESS_NAMES = Object.freeze({
   'minecraft.windows.exe': 'Minecraft'
 })
 
+const GAME_STEAM_APP_IDS = Object.freeze({
+  'Counter-Strike 2': 730,
+  'Counter-Strike': 730,
+  'Rocket League': 252950,
+  'Apex Legends': 1172470,
+  'PUBG: Battlegrounds': 578080,
+  'Grand Theft Auto V': 271590,
+  'Red Dead Redemption 2': 1174180,
+  'Elden Ring': 1245620,
+  'Cyberpunk 2077': 1091500,
+  'Destiny 2': 1085660,
+  'Among Us': 945360,
+  'Fall Guys': 1097150,
+  'Terraria': 105600,
+  'Stardew Valley': 413150,
+  'Phasmophobia': 739630
+})
+
 let currentGameActivity = null
 let gamePollTimer = null
 let gamePollInFlight = false
@@ -59,7 +77,12 @@ function pollRunningGames() {
       return match ? match[1].toLowerCase() : ''
     })
     const detectedName = runningNames.map(name => GAME_PROCESS_NAMES[name]).find(Boolean)
-    publishGameActivity(detectedName ? { name: detectedName } : null)
+    const steamAppId = detectedName ? GAME_STEAM_APP_IDS[detectedName] : null
+    publishGameActivity(detectedName ? {
+      name: detectedName,
+      startedAt: Date.now(),
+      artworkUrl: steamAppId ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamAppId}/header.jpg` : null
+    } : null)
   })
 }
 
