@@ -67,7 +67,6 @@ create policy "AutoMod managers can view events"
 revoke insert, update, delete on public.nexora_automod_settings from anon, authenticated;
 revoke insert, update, delete on public.nexora_automod_events from anon, authenticated;
 grant select on public.nexora_automod_settings, public.nexora_automod_events to authenticated;
-grant usage, select on sequence public.nexora_automod_events_id_seq to authenticated;
 
 create or replace function public.nexora_automod_save_settings(
   _community_id uuid,
