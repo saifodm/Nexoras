@@ -3837,6 +3837,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           <span className="workspace-name">{activeCommunity?.name || 'Community'}<small>Community</small></span>
           <ChevronDown size={16}/>
         </button>
+        <button type="button" className="nexora-server-invite" title="Invite people" aria-label="Invite people" onClick={() => createCommunityInvite()}><UserPlus size={18}/></button>
         {communityMenuOpen && activeCommunity && <>
           <button className="community-menu-dismiss" aria-label="Close community menu" onClick={() => setCommunityMenuOpen(false)}/>
           <div className="community-context-menu">
