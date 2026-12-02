@@ -5050,3 +5050,77 @@ body { font-size: 13px; }
 .member { font-size: 12px; }
 
 /* Nexora System is a warning inbox, not a permanent navigation item. */
+
+
+/* Fix the admin dashboard flex item collapsing during its initial layout. */
+#root > .app-shell > .chat-panel:has(> .nexora-admin-shell) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+#root > .app-shell > .chat-panel > .nexora-admin-shell {
+  display: block;
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+
+/* Nexora v1.27 — wider admin overview and live platform analytics */
+#root > .app-shell > .chat-panel:has(> .nexora-admin-shell) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+#root > .app-shell > .chat-panel > .nexora-admin-shell {
+  display: block;
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.nexora-admin-workspace {
+  width: 100%;
+  grid-template-columns: 200px minmax(0, 1fr);
+  align-items: stretch;
+}
+.nexora-admin-main { width: 100%; min-width: 0; }
+.nexora-admin-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  width: 100%;
+  margin-top: 14px;
+}
+.nexora-admin-analytics-card {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid rgba(255,255,255,.065);
+  border-radius: 16px;
+  background: linear-gradient(145deg,#1a1b29,#171824);
+}
+.nexora-admin-chart-summary { display:flex; align-items:baseline; gap:8px; margin:17px 0 12px; }
+.nexora-admin-chart-summary strong { color:#f4f1ff; font-size:25px; font-weight:850; }
+.nexora-admin-chart-summary span { color:#9996ad; font-size:10px; }
+.nexora-admin-bar-chart { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:9px; height:132px; padding-top:5px; }
+.nexora-admin-bar-column { display:flex; min-width:0; flex-direction:column; align-items:center; gap:6px; }
+.nexora-admin-bar-column>strong { color:#bdb2df; font-size:10px; }
+.nexora-admin-bar-track { display:flex; align-items:flex-end; justify-content:center; width:100%; flex:1; overflow:hidden; border-radius:6px 6px 3px 3px; background:rgba(255,255,255,.035); }
+.nexora-admin-bar-track i { display:block; width:min(24px,72%); min-height:3px; border-radius:5px 5px 2px 2px; background:linear-gradient(180deg,#b28aff,#7043d2); box-shadow:0 0 13px rgba(139,92,246,.2); }
+.nexora-admin-bar-chart.moderation .nexora-admin-bar-track i { background:linear-gradient(180deg,#5ee6b2,#159b79); box-shadow:0 0 13px rgba(52,211,153,.18); }
+.nexora-admin-bar-column>span { color:#89869e; font-size:9px; }
+.nexora-admin-analytics-loading { display:flex; align-items:center; gap:8px; margin:10px 2px; color:#9692aa; font-size:10px; }
+.nexora-admin-recent-events { display:flex; flex-direction:column; gap:0; padding-top:5px; }
+.nexora-admin-recent-event { display:flex; align-items:center; gap:10px; min-width:0; padding:11px 0; border-bottom:1px solid rgba(255,255,255,.055); }
+.nexora-admin-recent-event:last-child { border-bottom:0; }
+.nexora-admin-event-dot { width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:#9a73f4; box-shadow:0 0 9px rgba(154,115,244,.55); }
+.nexora-admin-recent-event>div { display:flex; min-width:0; flex:1; flex-direction:column; gap:3px; }
+.nexora-admin-recent-event strong { overflow:hidden; color:#e8e4f4; font-size:11px; text-overflow:ellipsis; white-space:nowrap; text-transform:capitalize; }
+.nexora-admin-recent-event small { overflow:hidden; color:#89869e; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.nexora-admin-recent-event time { flex:0 0 auto; color:#858198; font-size:9px; }
+@media(max-width:1050px) { .nexora-admin-analytics-grid { grid-template-columns:1fr; } }
+@media(max-width:760px) { .nexora-admin-workspace { grid-template-columns:1fr; } }
