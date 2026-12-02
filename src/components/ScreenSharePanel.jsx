@@ -161,7 +161,6 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
     setReady(true)
     return () => {
       cancelled = true
-      signalChannel.off('broadcast', { event: 'screen-signal' })
       setReady(false)
       if (channelRef.current === signalChannel) channelRef.current = null
       peersRef.current.forEach(peer => peer.close())
