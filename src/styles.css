@@ -6058,3 +6058,15 @@ body { font-size: 13px; }
 .nexora-live-invite-card button{padding:9px 14px;border:0;border-radius:8px;background:#6544d7;color:#fff;font-size:11px;font-weight:800;cursor:pointer}
 .nexora-live-invite-card button.leave{background:#393346;color:#d9d0e9}
 .nexora-live-invite-card button:disabled{opacity:.55;cursor:wait}
+
+
+/* Friends improvements: account-synced favorites, online-first ordering, and friend search. */
+.nexora-friends-list-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:12px; }
+.nexora-friends-list-heading h3 { margin:0; }
+.nexora-friends-list-search { display:flex; align-items:center; gap:8px; width:min(250px,48%); padding:0 10px; border:1px solid rgba(255,255,255,.1); border-radius:7px; color:#858ba0; background:rgba(8,10,18,.42); }
+.nexora-friends-list-search input { width:100%; min-width:0; padding:9px 0; border:0; outline:0; color:#f2f3f5; background:transparent; font-size:11px; }
+.nexora-friends-group-label { padding:13px 2px 6px; color:#858ba0; font-size:9px; font-weight:800; letter-spacing:.12em; }
+.nexora-friend-row .nexora-favorite-button { display:grid; place-items:center; width:30px; height:30px; padding:0; border:1px solid rgba(255,255,255,.09); color:#858ba0; background:rgba(255,255,255,.035); }
+.nexora-friend-row .nexora-favorite-button:hover { color:#f3c969; background:rgba(243,201,105,.1); }
+.nexora-friend-row .nexora-favorite-button.active { color:#f3c969; border-color:rgba(243,201,105,.24); background:rgba(243,201,105,.09); }
+@media (max-width: 1050px) { .nexora-friends-list-heading { align-items:flex-start; flex-direction:column; } .nexora-friends-list-search { width:100%; } }
