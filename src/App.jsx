@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Hash, Plus, Search, Bell, Users, Inbox, Headphones, Sparkles,
   CircleHelp, LogOut, LoaderCircle, MessageCircle, Eye, EyeOff, X,
   Check, ChevronDown, AlertCircle, Send, Smile, UserPlus, UserMinus, MessageSquare, ArrowLeft, ShieldCheck,
-  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2
+  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, Star, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import FormattedMessage from './components/FormattedMessage'
@@ -506,6 +506,8 @@ export default function App() {
   const [warningAcknowledgingId, setWarningAcknowledgingId] = useState('')
   const [friendRequests, setFriendRequests] = useState([])
   const [friends, setFriends] = useState([])
+  const [favoriteFriendIds, setFavoriteFriendIds] = useState([])
+  const [friendListSearch, setFriendListSearch] = useState('')
   const [blockedUsers, setBlockedUsers] = useState([])
   const [blockTargetId, setBlockTargetId] = useState('')
   const [privacySettings, setPrivacySettings] = useState({ friend_request_policy: 'everyone', dm_policy: 'everyone' })
@@ -678,6 +680,25 @@ export default function App() {
     loadFriends()
     const sub = supabase.channel(`friend-requests-${session.user.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests' }, loadFriends)
+      .subscribe()
+    return () => { cancelled = true; supabase.removeChannel(sub) }
+  }, [session])
+
+  // Favorites are stored per account and sync through Supabase across signed-in devices.
+  useEffect(() => {
+    if (!session) { setFavoriteFriendIds([]); return }
+    let cancelled = false
+    async function loadFavoriteFriends() {
+      const { data, error } = await supabase.from('nexora_friend_favorites')
+        .select('friend_id')
+        .eq('user_id', session.user.id)
+      if (cancelled) return
+      if (error) { setNotice(`Could not load favorite friends: ${error.message}`); return }
+      setFavoriteFriendIds((data || []).map(row => row.friend_id))
+    }
+    loadFavoriteFriends()
+    const sub = supabase.channel(`friend-favorites-${session.user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'nexora_friend_favorites', filter: `user_id=eq.${session.user.id}` }, loadFavoriteFriends)
       .subscribe()
     return () => { cancelled = true; supabase.removeChannel(sub) }
   }, [session])
@@ -912,6 +933,19 @@ export default function App() {
     else setNotice(status === 'accepted' ? 'Friend added!' : 'Request declined.')
     const { data } = await supabase.from('friend_requests').select('id, user_id, friend_id, status, created_at').or(`user_id.eq.${session.user.id},friend_id.eq.${session.user.id}`).order('created_at', { ascending: false })
     if (data) { setFriendRequests(data.filter(row => row.status === 'pending')); setFriends([...new Set(data.filter(row => row.status === 'accepted').map(row => row.user_id === session.user.id ? row.friend_id : row.user_id))]) }
+  }
+
+  async function toggleFavoriteFriend(memberId) {
+    if (!memberId || !friends.includes(memberId)) return
+    const isFavorite = favoriteFriendIds.includes(memberId)
+    const result = isFavorite
+      ? await supabase.from('nexora_friend_favorites').delete().eq('user_id', session.user.id).eq('friend_id', memberId)
+      : await supabase.from('nexora_friend_favorites').insert({ user_id: session.user.id, friend_id: memberId })
+    if (result.error) {
+      setNotice(`Could not update favorite: ${result.error.message}`)
+      return
+    }
+    setFavoriteFriendIds(current => isFavorite ? current.filter(id => id !== memberId) : [...new Set([...current, memberId])])
   }
 
   async function unfriendMember(memberId) {
@@ -4469,7 +4503,42 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <section className="nexora-friend-add"><h3><UserPlus size={17}/> Add a friend</h3><div className="nexora-friend-search"><input value={friendSearch} onChange={event => setFriendSearch(event.target.value)} placeholder="Search name or username#tag (e.g. Khalid#4821)…"/><span>{friendSearch ? allMembers.filter(m => m.id !== session.user.id && memberMatchesSearch(m, friendSearch)).length : 'Find members'}</span></div>
               {friendSearch.trim() && <div className="nexora-friend-results">{allMembers.filter(m => m.id !== session.user.id && memberMatchesSearch(m, friendSearch)).slice(0, 8).map(member => <div className="nexora-friend-row" key={member.id}><Avatar name={member.display_name} url={member.avatar_url}/><div className="nexora-friend-person"><strong>{member.display_name || 'Nexora user'}</strong><small className="nexora-user-tag">{userTagLabel(member.user_tag)} · {friends.includes(member.id) ? 'Already friends' : friendRequests.some(r => r.user_id === session.user.id && r.friend_id === member.id) ? 'Request sent' : 'Nexora member'}</small></div><button disabled={friends.includes(member.id) || friendRequests.some(r => r.user_id === session.user.id && r.friend_id === member.id)} onClick={() => sendFriendRequest(member.id)}>{friends.includes(member.id) ? 'Friends' : 'Add friend'}</button></div>)}{!allMembers.some(m => m.id !== session.user.id && memberMatchesSearch(m, friendSearch)) && <p className="nexora-friends-empty">No members found. Check the name and tag.</p>}</div>}
             </section>
-            <section className="nexora-friend-section"><h3>All friends <span>{friends.length}</span></h3>{friends.map(id => { const member = allMembers.find(m => m.id === id); if (!member) return null; const online = onlineIds.has(id); return <div className="nexora-friend-row" key={id}><span className="nexora-friend-avatar"><Avatar name={member.display_name} url={member.avatar_url}/><i className={online ? 'online' : ''}/></span><div className="nexora-friend-person"><strong>{member.display_name || 'Nexora user'}</strong><small>{userTagLabel(member.user_tag)} · {online ? 'Online' : 'Offline'}</small></div><button onClick={() => openDirectMessage(id)}>Message</button></div>})}{!friends.length && <p className="nexora-friends-empty">No friends yet. Search for a member above to send your first request.</p>}</section>
+            <section className="nexora-friend-section">
+              <div className="nexora-friends-list-heading"><h3>Friends <span>{friends.length}</span></h3><div className="nexora-friends-list-search"><Search size={15}/><input value={friendListSearch} onChange={event => setFriendListSearch(event.target.value)} placeholder="Search your friends…"/></div></div>
+              {(() => {
+                const filteredIds = friends.filter(id => {
+                  const member = allMembers.find(item => item.id === id)
+                  return member && (!friendListSearch.trim() || memberMatchesSearch(member, friendListSearch))
+                })
+                const sortedIds = [...filteredIds].sort((a, b) => {
+                  const favoriteOrder = Number(favoriteFriendIds.includes(b)) - Number(favoriteFriendIds.includes(a))
+                  if (favoriteOrder) return favoriteOrder
+                  const onlineOrder = Number(onlineIds.has(b)) - Number(onlineIds.has(a))
+                  if (onlineOrder) return onlineOrder
+                  const aName = allMembers.find(item => item.id === a)?.display_name || ''
+                  const bName = allMembers.find(item => item.id === b)?.display_name || ''
+                  return aName.localeCompare(bName)
+                })
+                const favoriteCount = sortedIds.filter(id => favoriteFriendIds.includes(id)).length
+                return sortedIds.map((id, index) => {
+                  const member = allMembers.find(item => item.id === id)
+                  const online = onlineIds.has(id)
+                  const isFavorite = favoriteFriendIds.includes(id)
+                  return <Fragment key={id}>
+                    {index === 0 && isFavorite && <div className="nexora-friends-group-label">FAVORITES</div>}
+                    {index === favoriteCount && favoriteCount > 0 && <div className="nexora-friends-group-label">ALL FRIENDS</div>}
+                    <div className="nexora-friend-row">
+                      <span className="nexora-friend-avatar"><Avatar name={member.display_name} url={member.avatar_url}/><i className={online ? 'online' : ''}/></span>
+                      <div className="nexora-friend-person"><strong>{member.display_name || 'Nexora user'}</strong><small>{userTagLabel(member.user_tag)} · {online ? 'Online' : 'Offline'}</small></div>
+                      <button className={isFavorite ? 'nexora-favorite-button active' : 'nexora-favorite-button'} title={isFavorite ? 'Remove from favorites' : 'Add to favorites'} aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'} onClick={() => toggleFavoriteFriend(id)}><Star size={16} fill={isFavorite ? 'currentColor' : 'none'}/></button>
+                      <button onClick={() => openDirectMessage(id)}>Message</button>
+                    </div>
+                  </Fragment>
+                })
+              })()}
+              {!friends.length && <p className="nexora-friends-empty">No friends yet. Search for a member above to send your first request.</p>}
+              {friends.length > 0 && friendListSearch.trim() && !friends.some(id => { const member = allMembers.find(item => item.id === id); return member && memberMatchesSearch(member, friendListSearch) }) && <p className="nexora-friends-empty">No friends match that search.</p>}
+            </section>
           </> : <section className="nexora-friend-section"><h3>Incoming requests <span>{friendRequests.filter(r => r.friend_id === session.user.id).length}</span></h3>
             {friendRequests.filter(r => r.friend_id === session.user.id).map(request => { const member = allMembers.find(m => m.id === request.user_id); return <div className="nexora-friend-row" key={request.id}><Avatar name={member?.display_name} url={member?.avatar_url}/><div className="nexora-friend-person"><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)} · Wants to be your friend</small></div><button onClick={() => respondFriendRequest(request.id, 'accepted')}>Accept</button><button className="secondary" onClick={() => respondFriendRequest(request.id, 'declined')}>Decline</button></div>})}
             {!friendRequests.some(r => r.friend_id === session.user.id) && <p className="nexora-friends-empty">No incoming requests.</p>}
