@@ -5473,3 +5473,80 @@ body { font-size: 13px; }
   .nexora-security-form-actions { grid-column:1; }
   .nexora-security-feedback { grid-column:1; }
 }
+
+
+/* Nexora notification preferences */
+.nexora-notifications-settings-content { min-width:0; }
+.nexora-notification-card { max-width:850px; margin:0 auto 15px; }
+.nexora-notification-permission-row,
+.nexora-notification-test-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:15px 0;
+  border-top:1px solid rgba(255,255,255,.065);
+}
+.nexora-notification-permission-row>div,
+.nexora-notification-toggle>span {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:5px;
+}
+.nexora-notification-permission-row strong,
+.nexora-notification-toggle strong { color:#eeeaf8; font-size:12px; }
+.nexora-notification-permission-row small,
+.nexora-notification-toggle small { color:#918ca2; font-size:10px; line-height:1.5; }
+.nexora-notification-permission-row button,
+.nexora-notification-test-row button {
+  display:inline-flex;
+  flex-shrink:0;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:34px;
+  padding:0 12px;
+  border:1px solid rgba(169,138,255,.28);
+  border-radius:8px;
+  background:rgba(132,94,218,.15);
+  color:#e7dcff;
+  font-size:10px;
+  font-weight:750;
+  cursor:pointer;
+}
+.nexora-notification-permission-row button:disabled { opacity:.55; cursor:not-allowed; }
+.nexora-notification-toggle {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  min-height:65px;
+  padding:12px 0;
+  border-top:1px solid rgba(255,255,255,.065);
+  cursor:pointer;
+}
+.nexora-notification-toggle input {
+  width:17px;
+  height:17px;
+  flex-shrink:0;
+  accent-color:#9878ee;
+  cursor:pointer;
+}
+.nexora-notification-toggle input:disabled { cursor:not-allowed; opacity:.5; }
+.nexora-notification-test-row { color:#9691a8; font-size:10px; }
+.nexora-notification-settings-footer {
+  max-width:850px;
+  margin:4px auto 0;
+  padding:13px 15px;
+  border:1px solid rgba(169,138,255,.12);
+  border-radius:10px;
+  background:rgba(132,94,218,.055);
+  color:#9690a8;
+  font-size:10px;
+  line-height:1.6;
+}
+@media(max-width:600px) {
+  .nexora-notification-permission-row,
+  .nexora-notification-test-row { align-items:flex-start; flex-direction:column; }
+}
