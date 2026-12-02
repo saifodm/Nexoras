@@ -4603,13 +4603,6 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               />
               <span className={`nexora-profile-status ${onlineIds.has(selectedProfile.id) ? 'is-online' : 'is-offline'}`}/>
             </div>
-            <div className="nexora-profile-actions">
-              {selectedProfile.id === session.user.id && <>
-                <button type="button" className="nexora-profile-edit" onClick={() => avatarInputRef.current?.click()} disabled={uploadingAvatar}>{uploadingAvatar ? 'Uploading…' : 'Change avatar'}</button>
-                <button type="button" className="nexora-profile-edit" onClick={() => bannerInputRef.current?.click()} disabled={uploadingBanner}>{uploadingBanner ? 'Uploading…' : 'Change banner'}</button>
-                <button type="button" className="nexora-profile-edit" onClick={openOwnProfileEditor}>Edit profile</button>
-              </>}
-            </div>
             <div className="nexora-profile-identity">
               <h2 style={highestRoleForMember(selectedProfile.id) ? { color: highestRoleForMember(selectedProfile.id).color } : undefined}>{selectedProfile.display_name || 'Nexora user'}</h2>
               <p className="nexora-profile-user-tag">{renderMemberBadge(selectedProfile.id)}{userTagLabel(selectedProfile.user_tag)} · {selectedProfile.id === session.user.id ? session.user.email : 'Nexora member'}</p>
