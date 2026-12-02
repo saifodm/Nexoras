@@ -313,6 +313,18 @@ export default function App() {
   const [editDisplayName, setEditDisplayName] = useState('')
   const [editAboutMe, setEditAboutMe] = useState('')
   const [editCustomStatus, setEditCustomStatus] = useState('')
+  const [securityPasswordCurrent, setSecurityPasswordCurrent] = useState('')
+  const [securityPasswordNew, setSecurityPasswordNew] = useState('')
+  const [securityPasswordConfirm, setSecurityPasswordConfirm] = useState('')
+  const [securityPasswordBusy, setSecurityPasswordBusy] = useState(false)
+  const [securityPasswordError, setSecurityPasswordError] = useState('')
+  const [securityPasswordMessage, setSecurityPasswordMessage] = useState('')
+  const [securityEmailCurrentPassword, setSecurityEmailCurrentPassword] = useState('')
+  const [securityEmailNew, setSecurityEmailNew] = useState('')
+  const [securityEmailConfirm, setSecurityEmailConfirm] = useState('')
+  const [securityEmailBusy, setSecurityEmailBusy] = useState(false)
+  const [securityEmailError, setSecurityEmailError] = useState('')
+  const [securityEmailMessage, setSecurityEmailMessage] = useState('')
   const [bannerAdjust, setBannerAdjust] = useState({ x: 50, y: 50, zoom: 1 })
   const [bannerDraftFile, setBannerDraftFile] = useState(null)
   const [bannerDraftUrl, setBannerDraftUrl] = useState('')
@@ -1355,6 +1367,80 @@ export default function App() {
     const { error } = await supabase.auth.signOut()
     if (error) setNotice(error.message)
   }
+
+  async function changeAccountPassword(event) {
+    event.preventDefault()
+    setSecurityPasswordError('')
+    setSecurityPasswordMessage('')
+    if (securityPasswordNew.length < 8) {
+      setSecurityPasswordError('Your new password must be at least 8 characters long.')
+      return
+    }
+    if (securityPasswordNew !== securityPasswordConfirm) {
+      setSecurityPasswordError('The new passwords do not match.')
+      return
+    }
+    if (!session?.user?.email) {
+      setSecurityPasswordError('Your signed-in email address is unavailable. Please sign in again.')
+      return
+    }
+    setSecurityPasswordBusy(true)
+    try {
+      const { error: verificationError } = await supabase.auth.signInWithPassword({
+        email: session.user.email,
+        password: securityPasswordCurrent
+      })
+      if (verificationError) throw new Error('Your current password is incorrect. Please try again.')
+      const { error } = await supabase.auth.updateUser({ password: securityPasswordNew })
+      if (error) throw error
+      setSecurityPasswordCurrent('')
+      setSecurityPasswordNew('')
+      setSecurityPasswordConfirm('')
+      setSecurityPasswordMessage('Your password has been updated successfully.')
+    } catch (error) {
+      setSecurityPasswordError(error.message || 'Could not update your password. Please try again.')
+    } finally {
+      setSecurityPasswordBusy(false)
+    }
+  }
+
+  async function changeAccountEmail(event) {
+    event.preventDefault()
+    setSecurityEmailError('')
+    setSecurityEmailMessage('')
+    const nextEmail = securityEmailNew.trim().toLowerCase()
+    if (nextEmail !== securityEmailConfirm.trim().toLowerCase()) {
+      setSecurityEmailError('The new email addresses do not match.')
+      return
+    }
+    if (nextEmail === session?.user?.email?.toLowerCase()) {
+      setSecurityEmailError('Your new email must be different from your current email.')
+      return
+    }
+    if (!session?.user?.email) {
+      setSecurityEmailError('Your signed-in email address is unavailable. Please sign in again.')
+      return
+    }
+    setSecurityEmailBusy(true)
+    try {
+      const { error: verificationError } = await supabase.auth.signInWithPassword({
+        email: session.user.email,
+        password: securityEmailCurrentPassword
+      })
+      if (verificationError) throw new Error('Your current password is incorrect. Please try again.')
+      const { error } = await supabase.auth.updateUser({ email: nextEmail })
+      if (error) throw error
+      setSecurityEmailCurrentPassword('')
+      setSecurityEmailNew('')
+      setSecurityEmailConfirm('')
+      setSecurityEmailMessage('Confirmation instructions have been sent. Your sign-in email will change after you complete the confirmation process.')
+    } catch (error) {
+      setSecurityEmailError(error.message || 'Could not request an email change. Please try again.')
+    } finally {
+      setSecurityEmailBusy(false)
+    }
+  }
+
 
   useEffect(() => {
     try { localStorage.setItem('nexora-voice-audio-settings', JSON.stringify(voiceAudioSettings)) } catch {}
@@ -3210,6 +3296,28 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   <div className="nexora-account-detail"><span>DISPLAY NAME</span><strong>{profile?.display_name || 'Nexora user'}</strong><small>Change this from the Edit Profile button above.</small></div>
                   <div className="nexora-account-detail"><span>NEXORA TAG</span><strong>{userTagLabel(profile?.user_tag)}</strong><small>Share this tag so friends can find the right account.</small></div>
                 </div>
+              </section>
+              <section className="nexora-account-card nexora-security-card">
+                <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">SECURITY</span><h2>Change password</h2><p>Confirm your current password before choosing a new one.</p></div></div>
+                <form className="nexora-security-form" onSubmit={changeAccountPassword}>
+                  <label className="nexora-security-field">CURRENT PASSWORD<input type="password" autoComplete="current-password" value={securityPasswordCurrent} onChange={event => setSecurityPasswordCurrent(event.target.value)} required/></label>
+                  <label className="nexora-security-field">NEW PASSWORD<input type="password" autoComplete="new-password" value={securityPasswordNew} onChange={event => setSecurityPasswordNew(event.target.value)} minLength={8} required/></label>
+                  <label className="nexora-security-field">CONFIRM NEW PASSWORD<input type="password" autoComplete="new-password" value={securityPasswordConfirm} onChange={event => setSecurityPasswordConfirm(event.target.value)} minLength={8} required/></label>
+                  <div className="nexora-security-form-actions"><button type="submit" className="nexora-security-submit" disabled={securityPasswordBusy || !securityPasswordCurrent || !securityPasswordNew || !securityPasswordConfirm}>{securityPasswordBusy ? 'Updating…' : 'Update Password'}</button></div>
+                  {securityPasswordError && <p className="nexora-security-feedback is-error" role="alert">{securityPasswordError}</p>}
+                  {securityPasswordMessage && <p className="nexora-security-feedback is-success" role="status">{securityPasswordMessage}</p>}
+                </form>
+              </section>
+              <section className="nexora-account-card nexora-security-card">
+                <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">SECURITY</span><h2>Change email address</h2><p>Current email: {session?.user?.email || 'Not available'}</p></div></div>
+                <form className="nexora-security-form" onSubmit={changeAccountEmail}>
+                  <label className="nexora-security-field">CURRENT PASSWORD<input type="password" autoComplete="current-password" value={securityEmailCurrentPassword} onChange={event => setSecurityEmailCurrentPassword(event.target.value)} required/></label>
+                  <label className="nexora-security-field">NEW EMAIL ADDRESS<input type="email" autoComplete="email" value={securityEmailNew} onChange={event => setSecurityEmailNew(event.target.value)} required/></label>
+                  <label className="nexora-security-field">CONFIRM NEW EMAIL<input type="email" autoComplete="email" value={securityEmailConfirm} onChange={event => setSecurityEmailConfirm(event.target.value)} required/></label>
+                  <div className="nexora-security-form-actions"><button type="submit" className="nexora-security-submit" disabled={securityEmailBusy || !securityEmailCurrentPassword || !securityEmailNew || !securityEmailConfirm}>{securityEmailBusy ? 'Sending…' : 'Request Email Change'}</button></div>
+                  {securityEmailError && <p className="nexora-security-feedback is-error" role="alert">{securityEmailError}</p>}
+                  {securityEmailMessage && <p className="nexora-security-feedback is-success" role="status">{securityEmailMessage}</p>}
+                </form>
               </section>
               <div className="nexora-account-settings-footer">Your account is secured by Supabase authentication. Never share your password or sign-in codes with anyone.</div>
             </>}

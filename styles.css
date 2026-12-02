@@ -5393,3 +5393,83 @@ body { font-size: 13px; }
   .nexora-settings-editor-top { flex-direction:column; }
   .nexora-settings-profile-editor .nexora-editor-footer { align-items:stretch; }
 }
+
+
+/* Nexora account security settings */
+.nexora-security-card { max-width:900px; }
+.nexora-security-form {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:13px 16px;
+  margin-top:20px;
+}
+.nexora-security-field {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:7px;
+  color:#9691a8;
+  font-size:9px;
+  font-weight:850;
+  letter-spacing:.1em;
+}
+.nexora-security-field input {
+  width:100%;
+  min-height:40px;
+  box-sizing:border-box;
+  padding:0 12px;
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:8px;
+  outline:none;
+  background:#14151e;
+  color:#f2efff;
+  font:inherit;
+  font-size:12px;
+  letter-spacing:normal;
+}
+.nexora-security-field input:focus {
+  border-color:#8b70e8;
+  box-shadow:0 0 0 2px rgba(139,112,232,.15);
+}
+.nexora-security-form-actions {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  grid-column:1/-1;
+}
+.nexora-security-submit {
+  min-height:36px;
+  padding:0 15px;
+  border:0;
+  border-radius:8px;
+  background:#7054cf;
+  color:#fff;
+  font-size:11px;
+  font-weight:750;
+  cursor:pointer;
+}
+.nexora-security-submit:hover:not(:disabled) { background:#8064df; }
+.nexora-security-submit:disabled { opacity:.55; cursor:not-allowed; }
+.nexora-security-feedback {
+  grid-column:1/-1;
+  margin:0;
+  padding:10px 12px;
+  border-radius:8px;
+  font-size:11px;
+  line-height:1.5;
+}
+.nexora-security-feedback.is-error {
+  border:1px solid rgba(255,105,105,.2);
+  background:rgba(255,105,105,.07);
+  color:#ffaaaa;
+}
+.nexora-security-feedback.is-success {
+  border:1px solid rgba(87,211,157,.2);
+  background:rgba(87,211,157,.07);
+  color:#8ce4ba;
+}
+@media(max-width:650px) {
+  .nexora-security-form { grid-template-columns:1fr; }
+  .nexora-security-form-actions { grid-column:1; }
+  .nexora-security-feedback { grid-column:1; }
+}
