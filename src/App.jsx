@@ -304,7 +304,7 @@ export default function App() {
   const [activeChannel, setActiveChannel] = useState(null)
   const [activeVoiceChannelId, setActiveVoiceChannelId] = useState(null)
   const [joinedVoiceChannelId, setJoinedVoiceChannelId] = useState(null)
-  const [screenSharePickerRequest, setScreenSharePickerRequest] = useState(0)
+  const screenShareOpenPickerRef = useRef(null)
   const [voiceMembers, setVoiceMembers] = useState([])
   const [voiceMembersByChannel, setVoiceMembersByChannel] = useState({})
   const [voicePresenceStatus, setVoicePresenceStatus] = useState('disconnected')
@@ -3790,7 +3790,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </div>
         <div className="nexora-discord-voice-actions">
           <button type="button" title="Camera controls coming soon" onClick={() => setNotice('Camera sharing is coming soon to Nexora.')}><VideoOff size={19}/></button>
-          <button type="button" title="Share your screen" aria-label="Share your screen" onClick={() => { if (joinedVoiceChannelId && voicePresenceStatus === 'connected') { setActiveVoiceChannelId(joinedVoiceChannelId); setMainView('voice-room'); setScreenSharePickerRequest(request => request + 1) } else { setNotice('Join a voice room before sharing your screen.') } }}><MonitorUp size={19}/></button>
+          <button type="button" title="Share your screen" aria-label="Share your screen" onClick={() => { if (joinedVoiceChannelId && voicePresenceStatus === 'connected') { setActiveVoiceChannelId(joinedVoiceChannelId); setMainView('voice-room'); screenShareOpenPickerRef.current?.() } else { setNotice('Join a voice room before sharing your screen.') } }}><MonitorUp size={19}/></button>
           <button type="button" title="Activities coming soon" onClick={() => setNotice('Voice activities are coming soon to Nexora.')}><Sparkles size={19}/></button>
           <button type="button" title="Soundboard coming soon" onClick={() => setNotice('The voice soundboard is coming soon to Nexora.')}><Volume2 size={19}/></button>
         </div>
@@ -4229,7 +4229,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <div className="nexora-voice-presence-heading"><strong>IN THIS ROOM</strong><span>{voicePresenceStatus === 'connected' ? 'LIVE' : voicePresenceStatus === 'connecting' ? 'CONNECTING' : voicePresenceStatus === 'error' ? 'CONNECTION ISSUE' : 'NOT JOINED'}</span></div>
             {voiceMembers.length ? <div className="nexora-voice-presence-list">{voiceMembers.map(member => <div className="nexora-voice-presence-member" key={member.user_id}><button type="button" className="nexora-member-profile-trigger nexora-voice-profile-trigger" onClick={event => openMemberProfilePreview(member, event)} title={`View ${member.display_name || 'member'}'s profile`}><span className={`nexora-speaking-avatar ${member.is_speaking ? 'is-speaking' : ''}`}><Avatar name={member.display_name} url={member.avatar_url}/></span><span>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</span></button><span className="nexora-voice-member-flags">{member.mic_muted && <MicOff size={14} title="Muted" aria-label="Muted"/>}{member.deafened && <VolumeX size={14} title="Deafened" aria-label="Deafened"/>}</span><i title="Connected"/></div>)}</div> : <div className="nexora-voice-presence-empty">No one is connected yet.</div>}
           </div>}
-          {joinedVoiceChannelId && voicePresenceStatus === 'connected' && <ScreenSharePanel roomId={joinedVoiceChannelId} members={voiceMembers} userId={session?.user?.id} signalChannel={voicePresenceChannelRef.current} openPickerRequest={screenSharePickerRequest} />}
+          {joinedVoiceChannelId && voicePresenceStatus === 'connected' && <ScreenSharePanel roomId={joinedVoiceChannelId} members={voiceMembers} userId={session?.user?.id} signalChannel={voicePresenceChannelRef.current} openPickerRef={screenShareOpenPickerRef} />}
           <div className="nexora-voice-room-status"><span className="nexora-voice-status-dot"/> {voicePresenceStatus === 'connected' ? 'Live room presence connected' : voicePresenceStatus === 'connecting' ? 'Connecting to room presence…' : voicePresenceStatus === 'error' ? 'Presence connection needs attention' : 'Click a voice room in the sidebar to connect'}</div>
         </div>
       </> : mainView === 'admin' && ['owner', 'admin', 'moderator'].includes(userRole) ? <>
