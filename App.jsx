@@ -399,6 +399,8 @@ export default function App() {
   const [friends, setFriends] = useState([])
   const [blockedUsers, setBlockedUsers] = useState([])
   const [blockTargetId, setBlockTargetId] = useState('')
+  const [privacySettings, setPrivacySettings] = useState({ friend_request_policy: 'everyone', dm_policy: 'everyone' })
+  const [privacySettingsSaving, setPrivacySettingsSaving] = useState(false)
   const [friendSearch, setFriendSearch] = useState('')
   const [friendsTab, setFriendsTab] = useState('all')
   const [dmConversations, setDmConversations] = useState([])
@@ -591,6 +593,31 @@ export default function App() {
   }, [session])
 
   useEffect(() => {
+    if (!session) {
+      setPrivacySettings({ friend_request_policy: 'everyone', dm_policy: 'everyone' })
+      return
+    }
+    let cancelled = false
+    async function loadPrivacySettings() {
+      const { data, error } = await supabase.from('nexora_privacy_settings')
+        .select('friend_request_policy, dm_policy')
+        .eq('user_id', session.user.id)
+        .maybeSingle()
+      if (cancelled) return
+      if (error) {
+        setNotice(`Could not load privacy preferences: ${error.message}`)
+        return
+      }
+      setPrivacySettings({
+        friend_request_policy: data?.friend_request_policy || 'everyone',
+        dm_policy: data?.dm_policy || 'everyone'
+      })
+    }
+    loadPrivacySettings()
+    return () => { cancelled = true }
+  }, [session])
+
+  useEffect(() => {
     if (!session) { setDmConversations([]); return }
     let cancelled = false
     async function loadConversations() {
@@ -713,6 +740,26 @@ export default function App() {
       setFriendRequests(previous => [data, ...previous.filter(row => row.id !== data.id)])
       setFriendSearch('')
       setNotice('Friend request sent!')
+    }
+  }
+
+  async function savePrivacySettings(nextSettings) {
+    if (!session || privacySettingsSaving) return
+    const previous = privacySettings
+    setPrivacySettings(nextSettings)
+    setPrivacySettingsSaving(true)
+    const { error } = await supabase.from('nexora_privacy_settings').upsert({
+      user_id: session.user.id,
+      friend_request_policy: nextSettings.friend_request_policy,
+      dm_policy: nextSettings.dm_policy,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' })
+    setPrivacySettingsSaving(false)
+    if (error) {
+      setPrivacySettings(previous)
+      setNotice(`Could not save privacy preferences: ${error.message}`)
+    } else {
+      setNotice('Privacy preferences saved.')
     }
   }
 
@@ -3446,6 +3493,25 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <div className="nexora-notification-settings-footer">Notification preferences are saved on this device. Nexora listens for new messages your account is allowed to receive. Desktop alerts require browser permission and appear only when Nexora is not focused.</div>
           </section> : userSettingsTab === 'privacy' ? <section className="nexora-voice-settings-content nexora-privacy-settings-content">
             <div className="nexora-voice-settings-heading"><span>MY ACCOUNT</span><h1>Privacy &amp; Safety</h1><p>Manage who you have blocked on Nexora. Blocked members cannot send you friend requests or direct messages.</p></div>
+            <section className="nexora-audio-card nexora-privacy-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><ShieldCheck size={19}/></span><div><h2>Who can contact you?</h2><p>Choose who can send you friend requests and start new direct conversations.</p></div></div>
+              <div className="nexora-privacy-preference">
+                <label htmlFor="nexora-friend-request-policy"><strong>Friend requests</strong><small>Control who can add you as a friend.</small></label>
+                <select id="nexora-friend-request-policy" value={privacySettings.friend_request_policy} disabled={privacySettingsSaving} onChange={event => savePrivacySettings({ ...privacySettings, friend_request_policy: event.target.value })}>
+                  <option value="everyone">Everyone</option>
+                  <option value="nobody">Nobody</option>
+                </select>
+              </div>
+              <div className="nexora-privacy-preference">
+                <label htmlFor="nexora-dm-policy"><strong>New direct messages</strong><small>Control who can start a new direct conversation with you.</small></label>
+                <select id="nexora-dm-policy" value={privacySettings.dm_policy} disabled={privacySettingsSaving} onChange={event => savePrivacySettings({ ...privacySettings, dm_policy: event.target.value })}>
+                  <option value="everyone">Everyone</option>
+                  <option value="friends">Friends only</option>
+                  <option value="nobody">Nobody</option>
+                </select>
+              </div>
+              <div className="nexora-privacy-save-note">{privacySettingsSaving ? 'Saving your preferences…' : 'Changes are saved automatically and enforced by the database.'}</div>
+            </section>
             <section className="nexora-audio-card nexora-privacy-card">
               <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><ShieldCheck size={19}/></span><div><h2>Block a member</h2><p>Blocking removes your friendship and existing direct conversation with that member.</p></div></div>
               <div className="nexora-privacy-add-row">
