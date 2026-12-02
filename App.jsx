@@ -841,7 +841,9 @@ export default function App() {
       setWarningAcknowledgingId('')
       return
     }
-    setPendingGlobalWarnings(previous => previous.filter(item => item.id !== warning.id))
+    const remainingWarnings = pendingGlobalWarnings.filter(item => item.id !== warning.id)
+    setPendingGlobalWarnings(remainingWarnings)
+    if (remainingWarnings.length === 0) setMainView('friends')
     setWarningAcknowledgingId('')
   }
 
@@ -2988,7 +2990,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       {homeMode && <>
         <button className={`nexora-friends-nav ${mainView === 'friends' ? 'active' : ''}`} onClick={() => { setMainView('friends'); setActiveDm(null) }}><Users size={17}/> Friends {friendRequests.filter(r => r.friend_id === session.user.id).length > 0 ? <span className="nexora-friend-nav-badge">{friendRequests.filter(r => r.friend_id === session.user.id).length}</span> : <span>{friends.length}</span>}</button>
         <button className={`nexora-friends-nav ${mainView === 'dm' ? 'active' : ''}`} onClick={() => { setMainView('dm'); setActiveDm(null) }}><MessageSquare size={17}/> Direct Messages</button>
-        <button className={`nexora-friends-nav nexora-system-nav ${mainView === 'system' ? 'active' : ''}`} onClick={() => { setMainView('system'); setActiveDm(null) }}><ShieldAlert size={17}/> Nexora System {pendingGlobalWarnings.length > 0 && <span className="nexora-friend-nav-badge">{pendingGlobalWarnings.length}</span>}</button>
+        {pendingGlobalWarnings.length > 0 && <button className={`nexora-friends-nav nexora-system-nav ${mainView === 'system' ? 'active' : ''}`} onClick={() => { setMainView('system'); setActiveDm(null) }}><ShieldAlert size={17}/> Nexora System <span className="nexora-friend-nav-badge">{pendingGlobalWarnings.length}</span></button>}
       </>}
       {homeMode && <div className="nexora-home-dm-list">
         <div className="nexora-home-dm-heading"><span>DIRECT MESSAGES</span><button title="Find people" onClick={() => { setMainView('friends'); setActiveDm(null) }}><Plus size={16}/></button></div>
