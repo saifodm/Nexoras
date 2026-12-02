@@ -6,11 +6,13 @@ const ICE_SERVERS = [
   { urls: 'stun:stun1.l.google.com:19302' }
 ]
 
-export default function ScreenSharePanel({ roomId, members = [], userId, signalChannel, openPickerRef, openPickerPendingRef, onLiveSharesChange }) {
+export default function ScreenSharePanel({ roomId, members = [], userId, signalChannel, openPickerRef, openPickerPendingRef, onLiveSharesChange, onLiveUsersChange }) {
   const [ready, setReady] = useState(false)
   const [localStream, setLocalStream] = useState(null)
   const [remoteStreams, setRemoteStreams] = useState({})
   const [watchersByHost, setWatchersByHost] = useState({})
+  const [liveHosts, setLiveHosts] = useState({})
+  const [joiningHosts, setJoiningHosts] = useState({})
   const [captureError, setCaptureError] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerTab, setPickerTab] = useState('screen')
@@ -21,6 +23,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
   const openSourcePickerRef = useRef(null)
   const streamRef = useRef(null)
   const remoteStreamsRef = useRef({})
+  const liveHostsRef = useRef({})
   const membersRef = useRef(members)
   const peersRef = useRef(new Map())
   const pendingOffersRef = useRef(new Set())
@@ -70,6 +73,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
           remoteStreamsRef.current = next
           return next
         })
+        setJoiningHosts(current => { const next = { ...current }; delete next[peerId]; return next })
         channelRef.current?.send({ type: 'broadcast', event: 'screen-watchers', payload: { hostId: peerId, viewerId: userId, watching: true } })
       }
     }
@@ -126,6 +130,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
   async function stopSharing() {
     const stream = streamRef.current
     if (!stream) return
+    channelRef.current?.send({ type: 'broadcast', event: 'screen-live', payload: { hostId: userId, live: false } })
     const peerIds = Array.from(peersRef.current.keys())
     peerIds.forEach(peerId => {
       sendSignal(peerId, { type: 'stop' }).catch(() => {})
@@ -135,6 +140,20 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
     streamRef.current = null
     setLocalStream(null)
     setRemoteStreams({})
+    remoteStreamsRef.current = {}
+  }
+
+  function joinLive(hostId) {
+    if (!hostId || hostId === userId || remoteStreamsRef.current[hostId] || joiningHosts[hostId]) return
+    setJoiningHosts(current => ({ ...current, [hostId]: true }))
+    channelRef.current?.send({ type: 'broadcast', event: 'screen-join-live', payload: { hostId, viewerId: userId } })
+  }
+
+  function leaveLive(hostId) {
+    if (!hostId) return
+    channelRef.current?.send({ type: 'broadcast', event: 'screen-leave-live', payload: { hostId, viewerId: userId } })
+    closePeer(hostId)
+    setJoiningHosts(current => { const next = { ...current }; delete next[hostId]; return next })
   }
 
   async function openSourcePicker() {
@@ -161,7 +180,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
     setLocalStream(stream)
     setPickerOpen(false)
     track.addEventListener('ended', stopSharing, { once: true })
-    membersRef.current.filter(member => member.user_id !== userId).forEach(member => offerTo(member.user_id))
+    channelRef.current?.send({ type: 'broadcast', event: 'screen-live', payload: { hostId: userId, live: true } })
   }
 
   async function startSharing() {
@@ -181,6 +200,40 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
     signalChannel.on('broadcast', { event: 'screen-signal' }, ({ payload }) => {
       if (!cancelled) handleSignal(payload)
     })
+    signalChannel.on('broadcast', { event: 'screen-live' }, ({ payload }) => {
+      if (cancelled || !payload?.hostId || payload.hostId === userId) return
+      setLiveHosts(current => {
+        const next = { ...current }
+        if (payload.live) next[payload.hostId] = true
+        else delete next[payload.hostId]
+        liveHostsRef.current = next
+        return next
+      })
+    })
+    signalChannel.on('broadcast', { event: 'screen-live-query' }, ({ payload }) => {
+      if (!cancelled && streamRef.current && payload?.viewerId && payload.viewerId !== userId) {
+        signalChannel.send({ type: 'broadcast', event: 'screen-live-state', payload: { hostId: userId, viewerId: payload.viewerId, live: true } })
+      }
+    })
+    signalChannel.on('broadcast', { event: 'screen-live-state' }, ({ payload }) => {
+      if (cancelled || payload?.viewerId !== userId || !payload?.hostId) return
+      setLiveHosts(current => {
+        const next = { ...current }
+        if (payload.live) next[payload.hostId] = true
+        else delete next[payload.hostId]
+        liveHostsRef.current = next
+        return next
+      })
+    })
+    signalChannel.on('broadcast', { event: 'screen-join-live' }, ({ payload }) => {
+      if (!cancelled && payload?.hostId === userId && payload.viewerId && streamRef.current) offerTo(payload.viewerId)
+    })
+    signalChannel.on('broadcast', { event: 'screen-leave-live' }, ({ payload }) => {
+      if (!cancelled && payload?.hostId === userId && payload.viewerId) {
+        sendSignal(payload.viewerId, { type: 'stop' }).catch(() => {})
+        closePeer(payload.viewerId)
+      }
+    })
     signalChannel.on('broadcast', { event: 'screen-watchers' }, ({ payload }) => {
       if (cancelled || !payload?.hostId || !payload.viewerId) return
       setWatchersByHost(current => {
@@ -191,11 +244,18 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
       })
     })
     setReady(true)
+    signalChannel.send({ type: 'broadcast', event: 'screen-live-query', payload: { viewerId: userId } })
     return () => {
       cancelled = true
-      Object.keys(remoteStreamsRef.current).forEach(hostId => channelRef.current?.send({ type: 'broadcast', event: 'screen-watchers', payload: { hostId, viewerId: userId, watching: false } }))
+      Object.keys(remoteStreamsRef.current).forEach(hostId => {
+        channelRef.current?.send({ type: 'broadcast', event: 'screen-watchers', payload: { hostId, viewerId: userId, watching: false } })
+        channelRef.current?.send({ type: 'broadcast', event: 'screen-leave-live', payload: { hostId, viewerId: userId } })
+      })
+      if (streamRef.current) channelRef.current?.send({ type: 'broadcast', event: 'screen-live', payload: { hostId: userId, live: false } })
       remoteStreamsRef.current = {}
+      liveHostsRef.current = {}
       onLiveSharesChange?.({})
+      onLiveUsersChange?.({})
       setReady(false)
       if (channelRef.current === signalChannel) channelRef.current = null
       peersRef.current.forEach(peer => peer.close())
@@ -204,7 +264,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
       streamRef.current && streamRef.current.getTracks().forEach(track => track.stop())
       streamRef.current = null
     }
-  }, [roomId, userId, signalChannel, onLiveSharesChange])
+  }, [roomId, userId, signalChannel, onLiveSharesChange, onLiveUsersChange])
 
   openSourcePickerRef.current = openSourcePicker
 
@@ -223,16 +283,15 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
   }, [openPickerRef, openPickerPendingRef, ready])
 
   useEffect(() => {
-    if (!ready || !localStream) return
-    members.filter(member => member.user_id !== userId).forEach(member => offerTo(member.user_id))
-  }, [ready, localStream, members, userId])
-
-  useEffect(() => {
     const shares = {}
     if (localStream && userId) shares[userId] = localStream
     Object.entries(remoteStreams).forEach(([hostId, stream]) => { shares[hostId] = stream })
     onLiveSharesChange?.(shares)
   }, [localStream, remoteStreams, userId, onLiveSharesChange])
+
+  useEffect(() => {
+    onLiveUsersChange?.(liveHosts)
+  }, [liveHosts, onLiveUsersChange])
 
   return <section className="nexora-screen-share-panel">
     <div className="nexora-screen-share-heading">
@@ -242,7 +301,20 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
         : <button type="button" onClick={openSourcePicker} disabled={!ready || !roomId}><MonitorUp size={15}/> Share your screen</button>}
     </div>
     {captureError && <p className="nexora-screen-share-error" role="alert">{captureError}</p>}
-    {!localStream && !Object.keys(remoteStreams).length && <div className="nexora-live-empty-stage"><span><MonitorUp size={28}/></span><strong>No one is sharing their screen</strong><p>When someone goes live, their stream will appear here.</p><button type="button" onClick={openSourcePicker} disabled={!ready || !roomId}><MonitorUp size={16}/> Share your screen</button></div>}
+    {!localStream && !Object.keys(remoteStreams).length && !Object.keys(liveHosts).length && <div className="nexora-live-empty-stage"><span><MonitorUp size={28}/></span><strong>No one is sharing their screen</strong><p>When someone goes live, their stream will appear here.</p><button type="button" onClick={openSourcePicker} disabled={!ready || !roomId}><MonitorUp size={16}/> Share your screen</button></div>}
+    {!localStream && Object.keys(liveHosts).length > 0 && <div className="nexora-live-invite-list">
+      {Object.keys(liveHosts).map(hostId => {
+        const host = members.find(member => member.user_id === hostId)
+        const joined = Boolean(remoteStreams[hostId])
+        return <article className="nexora-live-invite-card" key={hostId}>
+          <div className="nexora-live-invite-avatar">{host?.avatar_url ? <img src={host.avatar_url} alt=""/> : (host?.display_name || 'N').slice(0,1).toUpperCase()}</div>
+          <div className="nexora-live-invite-copy"><strong>{host?.display_name || 'Nexora member'} is live</strong><span>Screen sharing in this voice channel</span></div>
+          {joined
+            ? <button type="button" className="leave" onClick={() => leaveLive(hostId)}>Leave Live</button>
+            : <button type="button" onClick={() => joinLive(hostId)} disabled={Boolean(joiningHosts[hostId])}>{joiningHosts[hostId] ? 'Joining…' : 'Join Live'}</button>}
+        </article>
+      })}
+    </div>}
     {pickerOpen && <div className="nexora-screen-picker-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setPickerOpen(false) }}>
       <section className="nexora-screen-picker" role="dialog" aria-modal="true" aria-labelledby="nexora-screen-picker-title">
         <header className="nexora-screen-picker-header"><div><span className="nexora-screen-picker-mark"><MonitorUp size={18}/></span><div><h2 id="nexora-screen-picker-title">Share your screen</h2><p>Select a screen or application to share with your voice room.</p></div></div><button type="button" aria-label="Close" onClick={() => setPickerOpen(false)}><X size={19}/></button></header>
