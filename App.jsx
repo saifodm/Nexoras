@@ -328,6 +328,7 @@ export default function App() {
   const [securityEmailBusy, setSecurityEmailBusy] = useState(false)
   const [securityEmailError, setSecurityEmailError] = useState('')
   const [securityEmailMessage, setSecurityEmailMessage] = useState('')
+  const [securitySessionBusy, setSecuritySessionBusy] = useState(false)
   const [bannerAdjust, setBannerAdjust] = useState({ x: 50, y: 50, zoom: 1 })
   const [bannerDraftFile, setBannerDraftFile] = useState(null)
   const [bannerDraftUrl, setBannerDraftUrl] = useState('')
@@ -1495,6 +1496,34 @@ export default function App() {
   async function signOut() {
     const { error } = await supabase.auth.signOut()
     if (error) setNotice(error.message)
+  }
+
+  async function signOutOtherSessions() {
+    if (securitySessionBusy) return
+    setSecuritySessionBusy(true)
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'others' })
+      if (error) throw error
+      setNotice('All other active sessions have been signed out. This device remains signed in.')
+    } catch (error) {
+      setNotice(`Could not sign out other sessions: ${error.message || 'Unknown error'}`)
+    } finally {
+      setSecuritySessionBusy(false)
+    }
+  }
+
+  async function signOutEverywhere() {
+    if (securitySessionBusy) return
+    setSecuritySessionBusy(true)
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'global' })
+      if (error) throw error
+      setNotice('You have been signed out of all devices.')
+    } catch (error) {
+      setNotice(`Could not sign out of all devices: ${error.message || 'Unknown error'}`)
+    } finally {
+      setSecuritySessionBusy(false)
+    }
   }
 
   async function changeAccountPassword(event) {
@@ -3334,7 +3363,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
   if (authLoading) return <div className="loading-screen"><LoaderCircle className="spin" size={28}/><span>Connecting to Nexora…</span></div>
   if (!session) return <AuthScreen/>
 
-  return <main className={`app-shell ${homeMode ? 'nexora-home-mode' : ''}`}>
+  return <main className={`app-shell ${homeMode ? 'nexora-home-mode' : ''}`} onMouseDown={event => { if (mainView === 'voice-settings' && !event.target.closest?.('.chat-panel.nexora-chat-panel-voice-settings')) setMainView(joinedVoiceChannelId ? 'voice-room' : 'channels') }}>
     <div
       className="nexora-remote-audio"
       aria-hidden="true"
@@ -3485,6 +3514,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" className={userSettingsTab === 'account' ? 'active' : ''} onClick={() => setUserSettingsTab('account')}><Users size={15}/> My Account</button>
               <button type="button" disabled><Info size={15}/> Profiles <small>Coming soon</small></button>
               <button type="button" className={userSettingsTab === 'privacy' ? 'active' : ''} onClick={() => setUserSettingsTab('privacy')}><ShieldCheck size={15}/> Privacy &amp; Safety</button>
+              <button type="button" className={userSettingsTab === 'security' ? 'active' : ''} onClick={() => setUserSettingsTab('security')}><ShieldAlert size={15}/> Security</button>
               <button type="button" disabled><ClipboardList size={15}/> Authorized Apps <small>Coming soon</small></button>
             </div>
             <div className="nexora-user-settings-group"><span>APP SETTINGS</span>
@@ -3497,7 +3527,29 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </div>
             <div className="nexora-voice-settings-nav-note">Voice settings are saved on this device.</div>
           </aside>
-          {userSettingsTab === 'notifications' ? <section className="nexora-voice-settings-content nexora-notifications-settings-content">
+          {userSettingsTab === 'security' ? <section className="nexora-voice-settings-content nexora-account-settings-content">
+            <div className="nexora-voice-settings-heading"><span>MY ACCOUNT</span><h1>Security &amp; Sessions</h1><p>Review this sign-in and control access to your Nexora account.</p></div>
+            <section className="nexora-account-card nexora-security-card">
+              <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">CURRENT SESSION</span><h2>This device</h2><p>You are currently signed in as {session?.user?.email || 'your Nexora account'}.</p></div><span className="nexora-security-session-status"><i/> Active</span></div>
+              <div className="nexora-account-detail-list">
+                <div className="nexora-account-detail"><span>SESSION STATUS</span><strong>Active on this device</strong><small>This is the session currently being used by Nexora.</small></div>
+                <div className="nexora-account-detail"><span>ACCOUNT LAST SIGN-IN</span><strong>{session?.user?.last_sign_in_at ? new Date(session.user.last_sign_in_at).toLocaleString() : 'Not available'}</strong><small>Supabase account sign-in timestamp.</small></div>
+                <div className="nexora-account-detail"><span>SESSION EXPIRATION</span><strong>{session?.expires_at ? new Date(session.expires_at * 1000).toLocaleString() : 'Managed automatically'}</strong><small>The session may refresh automatically while you remain signed in.</small></div>
+              </div>
+            </section>
+            <section className="nexora-account-card nexora-security-card">
+              <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">SESSION MANAGEMENT</span><h2>Manage other devices</h2><p>Revoke Nexora sign-ins on devices you are no longer using.</p></div></div>
+              <div className="nexora-security-session-action">
+                <div><strong>Sign out other devices</strong><small>Keep this device signed in and end your other active Nexora sessions.</small></div>
+                <button type="button" className="nexora-security-submit" onClick={signOutOtherSessions} disabled={securitySessionBusy}>{securitySessionBusy ? 'Working…' : 'Sign Out Other Devices'}</button>
+              </div>
+              <div className="nexora-security-session-action is-danger">
+                <div><strong>Sign out everywhere</strong><small>End all Nexora sessions, including the session on this device.</small></div>
+                <button type="button" className="nexora-security-submit" onClick={signOutEverywhere} disabled={securitySessionBusy}>{securitySessionBusy ? 'Working…' : 'Sign Out All Devices'}</button>
+              </div>
+              <p className="nexora-security-session-note">For security, this app can show the current session but cannot retrieve a full device-by-device session list from the public Supabase client. The sign-out controls revoke sessions directly through Supabase authentication.</p>
+            </section>
+          </section> : userSettingsTab === 'notifications' ? <section className="nexora-voice-settings-content nexora-notifications-settings-content">
             <div className="nexora-voice-settings-heading"><span>APP SETTINGS</span><h1>Notifications</h1><p>Choose when Nexora alerts you about new messages.</p></div>
             <section className="nexora-audio-card nexora-notification-card">
               <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Bell size={19}/></span><div><h2>Desktop Notifications</h2><p>Show a system notification when Nexora is in the background.</p></div></div>
