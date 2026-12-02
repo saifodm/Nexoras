@@ -389,7 +389,7 @@ export default function App() {
       const { data, error } = await query
       if (cancelled) return
       if (error) {
-        setPremiumMembership([])
+        setPremiumMembership(null)
         setPremiumMemberships([])
         setNotice(error.code === '42P01'
           ? 'Nexora Plus needs its SQL migration. Run the migration included with this PR in Supabase SQL Editor.'

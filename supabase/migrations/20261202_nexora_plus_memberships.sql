@@ -78,11 +78,11 @@ begin
     now()
   )
   on conflict (user_id) do update
-  set plan = case when _active then excluded.plan else public.nexora_memberships.plan end,
+  set plan = case when _active then excluded.plan else nexora_memberships.plan end,
       status = case when _active then 'active' else 'revoked' end,
       source = 'admin',
       granted_by = auth.uid(),
-      starts_at = case when _active then now() else public.nexora_memberships.starts_at end,
+      starts_at = case when _active then now() else nexora_memberships.starts_at end,
       expires_at = null,
       updated_at = now();
 end;
