@@ -36,7 +36,7 @@ begin
   if exists (
     select 1 from public.community_bans b
     where b.community_id = new.community_id
-      and b.user_id = new.user_id
+      and b.user_id = new.sender_id
   ) then
     raise exception 'You are banned from this community.';
   end if;
@@ -47,9 +47,9 @@ begin
     join public.nexora_user_blocks block_record
       on (
         block_record.blocker_id = c.owner_id
-        and block_record.blocked_user_id = new.user_id
+        and block_record.blocked_user_id = new.sender_id
       ) or (
-        block_record.blocker_id = new.user_id
+        block_record.blocker_id = new.sender_id
         and block_record.blocked_user_id = c.owner_id
       )
     where c.id = new.community_id
@@ -59,13 +59,13 @@ begin
     join public.nexora_user_blocks block_record
       on (
         block_record.blocker_id = existing_member.user_id
-        and block_record.blocked_user_id = new.user_id
+        and block_record.blocked_user_id = new.sender_id
       ) or (
-        block_record.blocker_id = new.user_id
+        block_record.blocker_id = new.sender_id
         and block_record.blocked_user_id = existing_member.user_id
       )
     where existing_member.community_id = new.community_id
-      and existing_member.user_id <> new.user_id
+      and existing_member.user_id <> new.sender_id
   ) then
     raise exception 'You cannot join this community because a member has blocked you or you have blocked a member.';
   end if;
@@ -166,7 +166,7 @@ declare
   recipient_policy text;
 begin
   select case
-    when c.user_one = new.user_id then c.user_two
+    when c.user_one = new.sender_id then c.user_two
     else c.user_one
   end into recipient_id
   from public.dm_conversations c
@@ -190,8 +190,8 @@ begin
     select 1 from public.friend_requests f
     where f.status = 'accepted'
       and (
-        (f.user_id = new.user_id and f.friend_id = recipient_id)
-        or (f.user_id = recipient_id and f.friend_id = new.user_id)
+        (f.user_id = new.sender_id and f.friend_id = recipient_id)
+        or (f.user_id = recipient_id and f.friend_id = new.sender_id)
       )
   ) then
     raise exception 'This member only accepts direct messages from friends.';
