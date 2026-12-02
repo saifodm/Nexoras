@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron')
+const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, session } = require('electron')
 const path = require('path')
 const { execFile } = require('child_process')
 
@@ -104,6 +104,32 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
+    try {
+      if (!request.videoRequested || !request.userGesture) return callback(null)
+      const sources = await desktopCapturer.getSources({
+        types: ['screen', 'window'],
+        thumbnailSize: { width: 0, height: 0 }
+      })
+      if (!sources.length) return callback(null)
+      const choices = sources.slice(0, 8)
+      const parent = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0] || null
+      const result = await dialog.showMessageBox(parent, {
+        type: 'question',
+        title: 'Share your screen',
+        message: 'Choose the screen or app window you want to share.',
+        buttons: [...choices.map(source => source.name), 'Cancel'],
+        cancelId: choices.length,
+        defaultId: 0,
+        noLink: true
+      })
+      if (result.response < 0 || result.response >= choices.length) return callback(null)
+      callback({ video: choices[result.response] })
+    } catch (error) {
+      console.error('Nexora screen source selection failed:', error)
+      callback(null)
+    }
+  })
   createWindow()
   pollRunningGames()
   gamePollTimer = setInterval(pollRunningGames, 15000)
