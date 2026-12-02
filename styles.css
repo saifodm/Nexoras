@@ -5821,3 +5821,11 @@ body { font-size: 13px; }
 .nexora-profile-featured-label { display:inline-flex; align-items:center; gap:6px; width:max-content; max-width:100%; margin:0 0 12px; padding:6px 10px; border:1px solid rgba(169,138,255,.28); border-radius:999px; background:rgba(132,94,218,.14); color:#d5c6ff; font-size:10px; font-weight:800; }
 .nexora-profile-showcase-tags { display:flex; flex-wrap:wrap; gap:7px; }
 .nexora-profile-showcase-tags span { max-width:100%; padding:6px 9px; border:1px solid rgba(255,255,255,.09); border-radius:7px; background:rgba(255,255,255,.045); color:#ddd7eb; font-size:11px; overflow-wrap:anywhere; }
+
+.nexora-showcase-order { display:flex; flex-direction:column; gap:7px; padding-top:5px; }
+.nexora-showcase-order>strong { color:#aaa4ba; font-size:9px; letter-spacing:.1em; }
+.nexora-showcase-order>small { color:#88839b; font-size:10px; }
+.nexora-showcase-order>div { display:flex; align-items:center; justify-content:space-between; padding:7px 9px; border:1px solid rgba(255,255,255,.07); border-radius:8px; background:rgba(255,255,255,.025); color:#eeeaf8; font-size:11px; }
+.nexora-showcase-order>div>div { display:flex; gap:5px; }
+.nexora-showcase-order button { width:27px; height:26px; border:1px solid rgba(255,255,255,.1); border-radius:6px; background:#242333; color:#e7e0f7; cursor:pointer; }
+.nexora-showcase-order button:disabled { opacity:.3; cursor:default; }
