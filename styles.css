@@ -5550,3 +5550,21 @@ body { font-size: 13px; }
   .nexora-notification-permission-row,
   .nexora-notification-test-row { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* Nexora Privacy & Safety settings */
+.nexora-privacy-settings-content { min-width:0; }
+.nexora-privacy-card { max-width:850px; margin:0 auto 15px; }
+.nexora-privacy-add-row { display:flex; gap:10px; padding:16px 0; border-top:1px solid rgba(255,255,255,.065); }
+.nexora-privacy-add-row select { flex:1; min-width:0; min-height:38px; padding:0 11px; border:1px solid rgba(255,255,255,.1); border-radius:8px; background:#14151e; color:#eeeaf8; font:inherit; font-size:11px; }
+.nexora-privacy-add-row button,.nexora-privacy-blocked-user button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:36px; padding:0 13px; border:1px solid rgba(169,138,255,.28); border-radius:8px; background:rgba(132,94,218,.17); color:#e7dcff; font-size:10px; font-weight:750; cursor:pointer; }
+.nexora-privacy-add-row button:disabled { opacity:.45; cursor:not-allowed; }
+.nexora-privacy-blocked-heading { display:flex; justify-content:space-between; align-items:center; padding:16px 0 9px; border-top:1px solid rgba(255,255,255,.065); color:#eeeaf8; font-size:12px; }
+.nexora-privacy-blocked-heading span { color:#a99ac8; font-size:10px; }
+.nexora-privacy-blocked-list { display:flex; flex-direction:column; }
+.nexora-privacy-blocked-user { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-top:1px solid rgba(255,255,255,.045); }
+.nexora-privacy-blocked-user>div { display:flex; min-width:0; flex-direction:column; gap:4px; }
+.nexora-privacy-blocked-user strong { color:#eeeaf8; font-size:11px; }
+.nexora-privacy-blocked-user small,.nexora-privacy-empty { color:#918ca2; font-size:10px; }
+.nexora-privacy-empty { padding:18px 0; text-align:center; }
+@media(max-width:600px) { .nexora-privacy-add-row { flex-direction:column; } }
