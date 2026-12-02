@@ -160,7 +160,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   recipient_id uuid;
   recipient_policy text;
@@ -199,7 +199,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists nexora_guard_dm_message_privacy on public.dm_messages;
 create trigger nexora_guard_dm_message_privacy
