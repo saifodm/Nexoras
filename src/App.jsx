@@ -3832,6 +3832,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
     </aside>
     <aside className="channel-sidebar">
       <div className={`nexora-server-header ${activeCommunity?.banner_url && !homeMode ? "has-banner" : ""}`}>
+        {activeCommunity?.banner_url && !homeMode && <div className="nexora-server-sidebar-banner"><img src={activeCommunity.banner_url} alt="" /></div>}
           <div className="workspace-switch-wrap">
         <button type="button" className="workspace-switch" aria-expanded={communityMenuOpen} onClick={() => setCommunityMenuOpen(open => !open)}>
           <span className="workspace-logo">{activeCommunity?.icon_url ? <img src={activeCommunity.icon_url} alt=""/> : (activeCommunity?.name || 'N').slice(0, 1).toUpperCase()}</span>
