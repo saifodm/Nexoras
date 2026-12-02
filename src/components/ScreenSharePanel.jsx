@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { MonitorUp, X } from 'lucide-react'
-import { supabase } from '../lib/supabase'
 
 const ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' }
 ]
 
-export default function ScreenSharePanel({ roomId, members = [], userId }) {
+export default function ScreenSharePanel({ roomId, members = [], userId, signalChannel }) {
   const [ready, setReady] = useState(false)
   const [localStream, setLocalStream] = useState(null)
   const [remoteStreams, setRemoteStreams] = useState({})
@@ -64,7 +63,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId }) {
   }
 
   async function offerTo(peerId) {
-    if (!streamRef.current || !channelRef.current || !userId || userId.localeCompare(peerId) >= 0) return
+    if (!streamRef.current || !channelRef.current || !userId) return
     if (pendingOffersRef.current.has(peerId)) return
     pendingOffersRef.current.add(peerId)
     try {
@@ -139,30 +138,19 @@ export default function ScreenSharePanel({ roomId, members = [], userId }) {
   }
 
   useEffect(() => {
-    if (!roomId || !userId) return undefined
-    let cancelled = false
-    const channel = supabase.channel('nexora-screen:' + roomId, {
-      config: { private: true, broadcast: { self: false } }
-    })
-    channel.on('broadcast', { event: 'screen-signal' }, ({ payload }) => {
-      if (!cancelled) handleSignal(payload)
-    })
-    channel.subscribe(status => {
-      if (!cancelled) setReady(status === 'SUBSCRIBED')
-    })
-    channelRef.current = channel
+    if (!roomId || !userId || !signalChannel) return undefined
+    channelRef.current = signalChannel
+    setReady(true)
     return () => {
-      cancelled = true
       setReady(false)
-      channelRef.current = null
+      if (channelRef.current === signalChannel) channelRef.current = null
       peersRef.current.forEach(peer => peer.close())
       peersRef.current.clear()
       pendingOffersRef.current.clear()
       streamRef.current && streamRef.current.getTracks().forEach(track => track.stop())
       streamRef.current = null
-      supabase.removeChannel(channel)
     }
-  }, [roomId, userId])
+  }, [roomId, userId, signalChannel])
 
   useEffect(() => {
     if (!ready || !localStream) return
