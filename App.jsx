@@ -4496,11 +4496,13 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               const outgoingRequest = friendRequests.find(request => request.user_id === session.user.id && request.friend_id === selectedProfile.id)
               const incomingRequest = friendRequests.find(request => request.user_id === selectedProfile.id && request.friend_id === session.user.id)
               const alreadyFriends = friends.includes(selectedProfile.id)
-              if (alreadyFriends || outgoingRequest) return null
-              return <button type="button" className="nexora-profile-banner-add"
-                onClick={() => incomingRequest ? respondFriendRequest(incomingRequest.id, 'accepted') : sendFriendRequest(selectedProfile.id)}
-                title={incomingRequest ? 'Accept friend request' : 'Add friend'}
-                aria-label={incomingRequest ? 'Accept friend request' : 'Add friend'}><UserPlus size={19}/></button>
+              const requestPending = Boolean(outgoingRequest)
+              const unavailable = alreadyFriends || requestPending
+              const actionLabel = alreadyFriends ? 'Already friends' : requestPending ? 'Friend request sent' : incomingRequest ? 'Accept friend request' : 'Add friend'
+              return <button type="button" className="nexora-profile-banner-add" disabled={unavailable}
+                onClick={() => { if (incomingRequest) respondFriendRequest(incomingRequest.id, 'accepted'); else if (!unavailable) sendFriendRequest(selectedProfile.id) }}
+                title={actionLabel}
+                aria-label={actionLabel}>{unavailable ? <Check size={19}/> : <UserPlus size={19}/>}</button>
             })()}
           </div>
           <div className="nexora-profile-main">
@@ -4512,13 +4514,6 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 decoration={selectedProfile.avatar_decoration}
               />
               <span className={`nexora-profile-status ${onlineIds.has(selectedProfile.id) ? 'is-online' : 'is-offline'}`}/>
-            </div>
-            <div className="nexora-profile-actions">
-              {selectedProfile.id === session.user.id && <>
-                <button type="button" className="nexora-profile-edit" onClick={() => avatarInputRef.current?.click()} disabled={uploadingAvatar}>{uploadingAvatar ? 'Uploading…' : 'Change avatar'}</button>
-                <button type="button" className="nexora-profile-edit" onClick={() => bannerInputRef.current?.click()} disabled={uploadingBanner}>{uploadingBanner ? 'Uploading…' : 'Change banner'}</button>
-                <button type="button" className="nexora-profile-edit" onClick={openOwnProfileEditor}>Edit profile</button>
-              </>}
             </div>
             <div className="nexora-profile-identity">
               <h2 style={highestRoleForMember(selectedProfile.id) ? { color: highestRoleForMember(selectedProfile.id).color } : undefined}>{selectedProfile.display_name || 'Nexora user'}</h2>
