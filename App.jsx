@@ -103,9 +103,10 @@ function memberMatchesSearch(member, query) {
   return (member.display_name || '').toLowerCase().includes(value)
 }
 
-function Avatar({ name, url, className = '' }) {
+function Avatar({ name, url, className = '', decoration = 'none' }) {
+  const decorationClass = decoration && decoration !== 'none' ? `nexora-avatar-decoration decoration-${decoration}` : ''
   return (
-    <div className={`avatar ${className}`} title={name}>
+    <div className={`avatar ${className} ${decorationClass}`} title={name}>
       {url
         ? <img src={url} alt="" className="nexora-avatar-image" />
         : initials(name)}
@@ -312,6 +313,7 @@ export default function App() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [uploadingBanner, setUploadingBanner] = useState(false)
   const [profileEditorOpen, setProfileEditorOpen] = useState(false)
+  const [editAvatarDecoration, setEditAvatarDecoration] = useState('none')
   const [profileSaving, setProfileSaving] = useState(false)
   const [editDisplayName, setEditDisplayName] = useState('')
   const [editAboutMe, setEditAboutMe] = useState('')
@@ -542,7 +544,7 @@ export default function App() {
     let cancelled = false
     async function load() {
       const [{ data: profileData, error: profileError }, { data: communityData, error: communityError }] = await Promise.all([
-        supabase.from('profiles').select('id, display_name, user_tag, avatar_url, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status').eq('id', session.user.id).maybeSingle(),
+        supabase.from('profiles').select('id, display_name, user_tag, avatar_url, avatar_decoration, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status').eq('id', session.user.id).maybeSingle(),
         supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url').order('created_at', { ascending: true })
       ])
       if (cancelled) return
@@ -553,7 +555,7 @@ export default function App() {
       setActiveCommunityId(current => current && nextCommunities.some(c => c.id === current) ? current : nextCommunities[0]?.id || null)
       const { data: membersData, error: membersError } = await supabase
         .from('profiles')
-        .select('id, display_name, user_tag, avatar_url, banner_url, banner_position_x, banner_position_y, banner_zoom, about_me, custom_status')
+        .select('id, display_name, user_tag, avatar_url, avatar_decoration, banner_url, banner_position_x, banner_position_y, banner_zoom, about_me, custom_status')
         .order('display_name', { ascending: true })
 
       if (cancelled) return
@@ -2982,6 +2984,7 @@ export default function App() {
     setEditDisplayName(profile?.display_name || '')
     setEditAboutMe(profile?.about_me || '')
     setEditCustomStatus(profile?.custom_status || '')
+    setEditAvatarDecoration(profile?.avatar_decoration || 'none')
     setBannerAdjust({
       x: Number(profile?.banner_position_x ?? 50),
       y: Number(profile?.banner_position_y ?? 50),
@@ -3051,6 +3054,7 @@ export default function App() {
         display_name,
         about_me: editAboutMe.trim(),
         custom_status: editCustomStatus.trim(),
+        avatar_decoration: editAvatarDecoration,
         banner_url: bannerUrl,
         banner_position_x: bannerAdjust.x,
         banner_position_y: bannerAdjust.y,
@@ -3169,6 +3173,7 @@ export default function App() {
     setEditDisplayName(profile?.display_name || '')
     setEditAboutMe(profile?.about_me || '')
     setEditCustomStatus(profile?.custom_status || '')
+    setEditAvatarDecoration(profile?.avatar_decoration || 'none')
     setProfileEditorOpen(true)
     setNotice('Preview your banner, adjust it, then choose Save changes to upload.')
     event.target.value = ''
@@ -3736,9 +3741,19 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             {profileEditorOpen ? <form className="nexora-editor-card nexora-settings-profile-editor" onSubmit={saveProfile}>
               <div className="nexora-settings-editor-top"><div className="nexora-editor-heading"><span>MY ACCOUNT</span><h2>Edit Profile</h2><p>Customize how your profile appears to other Nexora members.</p></div><button type="button" className="nexora-settings-editor-back" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl('') }}>Back to account</button></div>
               <div className="nexora-settings-editor-preview">
-                <Avatar name={editDisplayName || profile?.display_name || 'Nexora user'} url={profile?.avatar_url} className="nexora-account-avatar"/>
+                <Avatar name={editDisplayName || profile?.display_name || 'Nexora user'} url={profile?.avatar_url} className="nexora-account-avatar" decoration={editAvatarDecoration}/>
                 <div><strong>{editDisplayName || 'Your display name'}</strong><span>{userTagLabel(profile?.user_tag)}</span><small>Profile preview</small></div>
               </div>
+              <section className="nexora-decoration-picker">
+                <div className="nexora-decoration-picker-heading"><div><strong>Avatar decorations</strong><small>Choose a frame and preview it on your profile picture.</small></div><span>{isNexoraPlusMax ? 'PLUS MAX' : isNexoraPlus ? 'PLUS' : 'FREE'}</span></div>
+                <div className="nexora-decoration-options">
+                  <button type="button" className={editAvatarDecoration === 'none' ? 'selected' : ''} onClick={() => setEditAvatarDecoration('none')}><Avatar name="N" className="nexora-decoration-option-avatar"/><strong>None</strong><small>Default</small></button>
+                  <button type="button" className={editAvatarDecoration === 'classic' ? 'selected' : ''} onClick={() => setEditAvatarDecoration('classic')}><Avatar name="N" className="nexora-decoration-option-avatar" decoration="classic"/><strong>Classic Ring</strong><small>Free</small></button>
+                  <button type="button" className={editAvatarDecoration === 'pulse' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditAvatarDecoration('pulse')}><Avatar name="N" className="nexora-decoration-option-avatar" decoration="pulse"/><strong>Violet Pulse</strong><small>{isNexoraPlus ? 'Plus' : 'Requires Plus'}</small></button>
+                  <button type="button" className={editAvatarDecoration === 'aurora' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditAvatarDecoration('aurora')}><Avatar name="N" className="nexora-decoration-option-avatar" decoration="aurora"/><strong>Aurora</strong><small>{isNexoraPlus ? 'Plus' : 'Requires Plus'}</small></button>
+                  <button type="button" className={editAvatarDecoration === 'prism' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditAvatarDecoration('prism')}><Avatar name="N" className="nexora-decoration-option-avatar" decoration="prism"/><strong>Prism</strong><small>{isNexoraPlusMax ? 'Plus Max' : 'Requires Plus Max'}</small></button>
+                </div>
+              </section>
               <div className="nexora-editor-banner-row"><div><strong>Profile banner</strong><small>{bannerDraftFile ? 'New image preview — not uploaded yet' : profile?.banner_url ? 'Drag the image to reposition it' : 'Choose an image, then adjust its position'}</small></div><button type="button" className="nexora-editor-banner-button" onClick={() => bannerInputRef.current?.click()}>{bannerDraftFile || profile?.banner_url ? 'Choose another image' : 'Choose image'}</button></div>
               <div className={`nexora-banner-adjust-preview ${bannerPreviewImage ? 'has-image' : 'is-empty'}`} style={bannerPreviewStyle} onPointerDown={startBannerDrag} onPointerMove={moveBannerDrag} onPointerUp={stopBannerDrag} onPointerCancel={stopBannerDrag} title={bannerPreviewImage ? 'Drag to reposition your banner' : 'Choose a banner image first'}>
                 {!bannerPreviewImage && <span>Your banner preview will appear here</span>}
@@ -4356,6 +4371,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 name={selectedProfile.display_name || 'Nexora user'}
                 url={selectedProfile.avatar_url}
                 className="nexora-profile-avatar"
+                decoration={selectedProfile.avatar_decoration}
               />
               <span className={`nexora-profile-status ${onlineIds.has(selectedProfile.id) ? 'is-online' : 'is-offline'}`}/>
             </div>
