@@ -6163,3 +6163,60 @@ body { font-size: 13px; }
 .nexora-server-boost-track>span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#a855f7,#ec4899)}
 .nexora-server-boost-caption{margin-top:7px;color:#949ba4;font-size:9px;line-height:1.35}
 @media(max-width:520px){.nexora-server-boost-goal{padding:9px}}
+
+/* Nexora Elevate server boost system */
+.nexora-server-boost-open{display:block;width:100%;padding:0;text-align:left;color:inherit;background:transparent}
+.nexora-server-boost-open:hover .nexora-server-boost-heading>span{color:#fff}
+.nexora-elevate-page{width:min(100%,1120px);height:100%;overflow:auto;margin:0 auto;padding:30px 34px 48px;color:#ececf4}
+.nexora-elevate-hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:22px;padding:27px;border:1px solid rgba(168,128,255,.2);border-radius:18px;background:radial-gradient(ellipse at 82% 10%,rgba(133,86,230,.24),transparent 38%),linear-gradient(135deg,#211b35,#151725 70%);box-shadow:0 18px 48px rgba(0,0,0,.18)}
+.nexora-elevate-eyebrow,.nexora-elevate-section-heading>div>span,.nexora-elevate-purchase-card>div>span{color:#b69bff;font-size:9px;font-weight:850;letter-spacing:.16em}
+.nexora-elevate-hero h1{margin:9px 0 7px;color:#fff;font-size:29px;letter-spacing:-.04em}
+.nexora-elevate-hero p{margin:0;color:#b5aec7;font-size:12px;line-height:1.6}
+.nexora-elevate-level-display{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:126px;border:1px solid rgba(196,170,255,.2);border-radius:14px;background:rgba(9,9,18,.3)}
+.nexora-elevate-level-display span{color:#b6a8d7;font-size:8px;font-weight:850;letter-spacing:.14em}
+.nexora-elevate-level-display strong{margin:3px 0;color:#d9c9ff;font-size:48px;line-height:1}
+.nexora-elevate-level-display small{color:#a49ab9;font-size:9px}
+.nexora-elevate-progress{grid-column:1/-1;padding-top:17px;border-top:1px solid rgba(255,255,255,.08)}
+.nexora-elevate-progress>div:first-child{display:flex;justify-content:space-between;gap:12px;margin-bottom:9px;color:#e8e1f5;font-size:10px}
+.nexora-elevate-progress>div:first-child span,.nexora-elevate-progress>small{color:#9992a9}
+.nexora-elevate-progress-track{height:8px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.1)}
+.nexora-elevate-progress-track>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#9466ff,#e18bff);transition:width .25s ease}
+.nexora-elevate-progress>small{display:block;margin-top:8px;font-size:9px}
+.nexora-elevate-section{margin-top:27px}
+.nexora-elevate-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:13px}
+.nexora-elevate-section-heading h2{margin:5px 0 0;color:#f5f2fb;font-size:17px}
+.nexora-elevate-section-heading>small{color:#9690a5;font-size:9px}
+.nexora-elevate-level-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.nexora-elevate-level-grid article{display:flex;min-height:130px;flex-direction:column;gap:7px;padding:16px;border:1px solid rgba(255,255,255,.07);border-radius:13px;background:rgba(255,255,255,.025)}
+.nexora-elevate-level-grid article.is-unlocked{border-color:rgba(172,134,255,.35);background:linear-gradient(145deg,rgba(100,70,160,.17),rgba(255,255,255,.025))}
+.nexora-elevate-level-number{color:#a99ac5;font-size:8px;font-weight:850;letter-spacing:.13em}
+.nexora-elevate-level-grid article strong{color:#f3efff;font-size:15px}
+.nexora-elevate-level-grid article small{color:#a19ab0;font-size:10px}
+.nexora-elevate-level-status{margin-top:auto;color:#bca5ff;font-size:9px;font-weight:700}
+.nexora-elevate-boost-list{display:flex;flex-direction:column;gap:8px}
+.nexora-elevate-boost-row{display:flex;align-items:center;gap:12px;min-height:65px;padding:10px 13px;border:1px solid rgba(255,255,255,.07);border-radius:11px;background:rgba(255,255,255,.025)}
+.nexora-elevate-boost-icon{display:grid;width:36px;height:36px;flex:0 0 36px;place-items:center;border-radius:10px;background:rgba(160,115,255,.14);color:#c6a9ff}
+.nexora-elevate-boost-info{display:flex;min-width:0;flex:1;flex-direction:column;gap:4px}
+.nexora-elevate-boost-info strong{color:#eeeaf7;font-size:11px}
+.nexora-elevate-boost-info small{overflow:hidden;color:#9690a5;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.nexora-elevate-action{min-height:31px;padding:0 12px;border:1px solid rgba(168,128,255,.25);border-radius:8px;background:rgba(140,100,230,.13);color:#d5c3ff;font-size:9px;font-weight:750}
+.nexora-elevate-action:hover:not(:disabled){background:rgba(140,100,230,.24)}
+.nexora-elevate-action:disabled{cursor:not-allowed;opacity:.5}
+.nexora-elevate-current-tag{padding:6px 9px;border-radius:7px;background:rgba(86,190,140,.1);color:#8edbb5;font-size:9px;font-weight:750}
+.nexora-elevate-muted{margin:0;padding:16px;border:1px dashed rgba(255,255,255,.1);border-radius:10px;color:#9992a8;font-size:10px;line-height:1.6}
+.nexora-elevate-purchase-card{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:24px;padding:19px;border:1px solid rgba(120,157,255,.17);border-radius:13px;background:linear-gradient(110deg,rgba(46,66,110,.18),rgba(255,255,255,.02))}
+.nexora-elevate-purchase-card h2{margin:6px 0;color:#f0effa;font-size:15px}
+.nexora-elevate-purchase-card p{max-width:570px;margin:0;color:#9e9aaf;font-size:10px;line-height:1.5}
+.nexora-elevate-purchase-card button,.nexora-elevate-admin-controls button{min-height:34px;padding:0 13px;border-radius:8px;background:#7660bd;color:#fff;font-size:9px;font-weight:800;white-space:nowrap}
+.nexora-elevate-purchase-card button:disabled{cursor:not-allowed;opacity:.6}
+.nexora-elevate-admin{padding:18px;border:1px solid rgba(255,255,255,.08);border-radius:13px;background:rgba(255,255,255,.02)}
+.nexora-elevate-admin-controls{display:flex;flex-wrap:wrap;gap:9px}
+.nexora-elevate-admin-controls select{min-width:220px;min-height:35px;flex:1;padding:0 10px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:#171824;color:#e8e5f0;font:inherit;font-size:10px}
+.nexora-elevate-admin-controls button.danger{border:1px solid rgba(255,105,105,.2);background:rgba(190,72,72,.14);color:#ffb5b5}
+.nexora-elevate-supporter-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nexora-elevate-supporter-list>div{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid rgba(255,255,255,.06);border-radius:9px;background:rgba(255,255,255,.02)}
+.nexora-elevate-supporter-avatar{display:grid;width:29px;height:29px;flex:0 0 29px;place-items:center;border-radius:50%;background:#4b3b71;color:#e2d4ff;font-size:11px;font-weight:800}
+.nexora-elevate-supporter-list strong{overflow:hidden;flex:1;color:#e6e2ef;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.nexora-elevate-supporter-list small{color:#a99ac4;font-size:8px}
+@media(max-width:850px){.nexora-elevate-page{padding:22px 18px}.nexora-elevate-hero{grid-template-columns:minmax(0,1fr) 112px;padding:20px}.nexora-elevate-level-display{min-height:112px}.nexora-elevate-level-display strong{font-size:38px}}
+@media(max-width:650px){.nexora-elevate-level-grid{grid-template-columns:1fr}.nexora-elevate-level-grid article{min-height:100px}.nexora-elevate-purchase-card{align-items:flex-start;flex-direction:column}.nexora-elevate-supporter-list{grid-template-columns:1fr}.nexora-elevate-boost-row{align-items:flex-start;flex-wrap:wrap}.nexora-elevate-action{margin-left:48px}}
