@@ -141,16 +141,6 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
     finally { setSourcesLoading(false) }
   }
 
-  async function startBrowserSharing() {
-    if (!ready || streamRef.current) return
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false })
-      await attachLocalStream(stream)
-    } catch (error) {
-      if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') setCaptureError('Screen sharing was cancelled.')
-      else setCaptureError(error?.message || 'Could not start screen sharing. Please try again.')
-    }
-  }
 
   async function attachLocalStream(stream) {
     const track = stream.getVideoTracks()[0]
