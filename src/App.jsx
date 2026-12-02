@@ -392,6 +392,10 @@ export default function App() {
   const [premiumMembershipBusy, setPremiumMembershipBusy] = useState(false)
   const [premiumTargetUserId, setPremiumTargetUserId] = useState('')
   const [premiumSelectedPlan, setPremiumSelectedPlan] = useState('plus')
+  const [elevateBoosts, setElevateBoosts] = useState([])
+  const [elevateLoading, setElevateLoading] = useState(false)
+  const [elevateAdminTargetUserId, setElevateAdminTargetUserId] = useState('')
+  const [elevateAdminBusy, setElevateAdminBusy] = useState(false)
   const [bannerAdjust, setBannerAdjust] = useState({ x: 50, y: 50, zoom: 1 })
   const [bannerDraftFile, setBannerDraftFile] = useState(null)
   const [bannerDraftUrl, setBannerDraftUrl] = useState('')
@@ -478,6 +482,27 @@ export default function App() {
     loadPremiumMemberships()
     return () => { cancelled = true }
   }, [session?.user?.id, userSettingsTab, userRole, allMembers])
+  useEffect(() => {
+    if (!session?.user?.id) { setElevateBoosts([]); return }
+    let cancelled = false
+    async function syncAndLoadElevate() {
+      setElevateLoading(true)
+      const { error: syncError } = await supabase.rpc('nexora_elevate_sync_my_plus_max_boosts')
+      if (syncError && syncError.code !== '42883') setNotice(`Could not sync Nexora Elevate boosts: ${syncError.message}`)
+      const { data, error } = await supabase.from('nexora_elevate_active_boosts')
+        .select('id, user_id, source, community_id, granted_by, last_transferred_at, transfer_available_at, created_at')
+        .order('created_at', { ascending: true })
+      if (cancelled) return
+      if (error) {
+        setElevateBoosts([])
+        if (error.code !== '42P01' && error.code !== 'PGRST205') setNotice(`Could not load Nexora Elevate: ${error.message}`)
+      } else setElevateBoosts(data || [])
+      setElevateLoading(false)
+    }
+    syncAndLoadElevate()
+    return () => { cancelled = true }
+  }, [session?.user?.id, activeCommunityId, premiumMembership?.status, premiumMembership?.plan, premiumMembership?.expires_at])
+
   const [adminTab, setAdminTab] = useState('overview')
   const [adminCommunities, setAdminCommunities] = useState([])
   const [adminCommunitiesLoading, setAdminCommunitiesLoading] = useState(false)
@@ -1789,6 +1814,41 @@ export default function App() {
     if (error) setNotice(error.message)
   }
 
+  async function refreshElevateBoosts() {
+    const { data, error } = await supabase.from('nexora_elevate_active_boosts')
+      .select('id, user_id, source, community_id, granted_by, last_transferred_at, transfer_available_at, created_at')
+      .order('created_at', { ascending: true })
+    if (error) throw error
+    setElevateBoosts(data || [])
+  }
+
+  async function transferElevateBoost(boostId) {
+    if (!activeCommunityId || elevateLoading) return
+    setElevateLoading(true)
+    try {
+      const { error } = await supabase.rpc('nexora_elevate_transfer_boost', { _boost_id: boostId, _community_id: activeCommunityId })
+      if (error) throw error
+      await refreshElevateBoosts()
+      setNotice(`Your boost is now supporting ${activeCommunity?.name || 'this server'}.`)
+    } catch (error) {
+      setNotice(`Could not transfer boost: ${error.message || 'Unknown error'}`)
+    } finally { setElevateLoading(false) }
+  }
+
+  async function manageElevateAdminBoost(grant) {
+    if (!['owner', 'admin'].includes(userRole) || !elevateAdminTargetUserId || elevateAdminBusy) return
+    setElevateAdminBusy(true)
+    try {
+      const { error } = await supabase.rpc('nexora_admin_manage_elevate_boost', { _target_user_id: elevateAdminTargetUserId, _grant: grant })
+      if (error) throw error
+      await refreshElevateBoosts()
+      const target = allMembers.find(member => member.id === elevateAdminTargetUserId)
+      setNotice(grant ? `Granted an admin Elevate boost to ${target?.display_name || 'this member'}.` : `Removed an admin-granted Elevate boost from ${target?.display_name || 'this member'}.`)
+    } catch (error) {
+      setNotice(`Could not ${grant ? 'grant' : 'remove'} Elevate boost: ${error.message || 'Unknown error'}`)
+    } finally { setElevateAdminBusy(false) }
+  }
+
   async function signOutOtherSessions() {
     if (securitySessionBusy) return
     setSecuritySessionBusy(true)
@@ -2912,6 +2972,12 @@ export default function App() {
   const premiumMembershipActive = premiumMembership?.status === 'active' && (!premiumMembership.expires_at || new Date(premiumMembership.expires_at).getTime() > Date.now())
   const isNexoraPlus = premiumMembershipActive
   const isNexoraPlusMax = premiumMembershipActive && premiumMembership.plan === 'plus_max'
+  const activeCommunityElevateBoosts = elevateBoosts.filter(boost => boost.community_id === activeCommunityId)
+  const myElevateBoosts = elevateBoosts.filter(boost => boost.user_id === session?.user?.id)
+  const elevateBoostCount = activeCommunityElevateBoosts.length
+  const elevateLevel = elevateBoostCount >= 14 ? 3 : elevateBoostCount >= 7 ? 2 : elevateBoostCount >= 2 ? 1 : 0
+  const elevateNextLevelTarget = elevateLevel === 0 ? 2 : elevateLevel === 1 ? 7 : elevateLevel === 2 ? 14 : 14
+  const elevateProgress = elevateLevel === 3 ? 100 : Math.min(100, (elevateBoostCount / elevateNextLevelTarget) * 100)
   const myCommunityRoleIds = communityRoleAssignments[session?.user?.id] || []
   const myHighestCommunityRole = communityRoles
     .filter(role => myCommunityRoleIds.includes(role.id))
@@ -3843,9 +3909,9 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         {communityMenuOpen && activeCommunity && <>
           <button className="community-menu-dismiss" aria-label="Close community menu" onClick={() => setCommunityMenuOpen(false)}/>
           <div className="community-context-menu">
+            <button type="button" onClick={() => { setMainView('elevate'); setCommunityMenuOpen(false) }}><Zap size={17}/> Nexora Elevate</button>
+            <div className="community-menu-divider"/>
             {activeCommunity.owner_id === session.user.id ? <>
-              <button type="button" onClick={() => { setNotice('Community boosts are coming soon'); setCommunityMenuOpen(false) }}><Zap size={17}/> Server Boost</button>
-              <div className="community-menu-divider"/>
               <button type="button" onClick={() => createCommunityInvite()}><UserPlus size={17}/> Invite to Server</button>
               <button type="button" onClick={openCommunitySettings}><Settings size={17}/> Server Settings</button>
               <button type="button" onClick={() => { setMainView('channels'); setModal(true); setCommunityMenuOpen(false) }}><PlusCircle size={17}/> Create Channel</button>
@@ -3872,10 +3938,12 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </>}
       </div>
 </div>
-      {!homeMode && activeCommunity && <section className="nexora-server-boost-goal" aria-label="Server boost goal">
-        <div className="nexora-server-boost-heading"><span><Zap size={13}/> Boost Goal</span><strong>0 / 2</strong></div>
-        <div className="nexora-server-boost-track" role="progressbar" aria-label="Server boost goal progress" aria-valuemin={0} aria-valuemax={2} aria-valuenow={0}><span /></div>
-        <div className="nexora-server-boost-caption">2 boosts to reach Level 1</div>
+      {!homeMode && activeCommunity && <section className="nexora-server-boost-goal" aria-label="Nexora Elevate server boost progress">
+        <button type="button" className="nexora-server-boost-open" onClick={() => setMainView('elevate')}>
+          <div className="nexora-server-boost-heading"><span><Zap size={13}/> Nexora Elevate</span><strong>{elevateBoostCount} Boosts · Level {elevateLevel}</strong></div>
+          <div className="nexora-server-boost-track" role="progressbar" aria-label="Server boost progress" aria-valuemin={0} aria-valuemax={elevateNextLevelTarget} aria-valuenow={Math.min(elevateBoostCount, elevateNextLevelTarget)}><span style={{ width: `${elevateProgress}%` }}/></div>
+          <div className="nexora-server-boost-caption">{elevateLevel === 3 ? 'Maximum server level reached' : `${Math.max(0, elevateNextLevelTarget - elevateBoostCount)} boosts to reach Level ${elevateLevel + 1}`}</div>
+        </button>
       </section>}
       <div className="sidebar-search" onClick={() => setSearchOpen(v => !v)}><Search size={15}/><span>Search messages</span><kbd>Ctrl K</kbd></div>
       {searchOpen && <input className="search-input" autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder="Search this channel…"/>}
@@ -3999,7 +4067,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <article className={premiumMembershipActive && premiumMembership.plan === 'plus_max' ? 'nexora-plus-plan is-current max' : 'nexora-plus-plan max'}>
                 <div className="nexora-plus-plan-top"><span className="nexora-plus-plan-icon"><Crown size={19}/></span><span className="nexora-plus-plan-label">NITRO GAMING</span></div>
                 <h2>Nexora Plus Max</h2><p className="nexora-plus-plan-subtitle">The full Nexora experience, with every Plus perk and Max-exclusive upgrades.</p>
-                <ul><li>Everything included in Nexora Plus</li><li>Animated profile banners</li><li>Animated icons for communities you own</li><li>Exclusive Aurora and Prism profile themes</li></ul>
+                <ul><li>Everything included in Nexora Plus</li><li>Animated profile banners</li><li>2 Nexora Elevate server boosts while active</li><li>Animated icons for communities you own</li><li>Exclusive Aurora and Prism profile themes</li></ul>
                 <span className="nexora-plus-plan-foot">Max perks · Extra emoji, stickers and gaming upgrades are planned, not enabled yet</span>
               </article>
             </div>
@@ -4234,6 +4302,36 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             {voiceSettingsError && <div className="nexora-audio-error"><AlertCircle size={16}/>{voiceSettingsError}</div>}
             <div className="nexora-audio-settings-footer">Nexora audio settings are stored locally on this device. Your microphone is only accessed when you test it or join a voice room.</div>
           </section>}
+        </div>
+      </> : mainView === 'elevate' ? <>
+        <header className="chat-header"><div className="channel-heading"><Zap size={20}/><strong>Nexora Elevate</strong><span className="header-separator"/><span className="channel-description">{activeCommunity?.name || 'Server boosts'}</span></div><button type="button" className="nexora-settings-back" onClick={() => setMainView('channels')}>Back to server</button></header>
+        <div className="nexora-elevate-page">
+          <section className="nexora-elevate-hero">
+            <div className="nexora-elevate-hero-copy"><span className="nexora-elevate-eyebrow">SERVER SUPPORT</span><h1>Nexora Elevate</h1><p>Boost {activeCommunity?.name || 'this server'} to unlock new community milestones together.</p></div>
+            <div className="nexora-elevate-level-display"><span>SERVER LEVEL</span><strong>{elevateLevel}</strong><small>{elevateBoostCount} active boosts</small></div>
+            <div className="nexora-elevate-progress"><div><strong>{elevateBoostCount} boosts</strong><span>{elevateLevel === 3 ? 'Level 3 achieved' : `${Math.max(0, elevateNextLevelTarget - elevateBoostCount)} more to Level ${elevateLevel + 1}`}</span></div><div className="nexora-elevate-progress-track"><span style={{ width: `${elevateProgress}%` }}/></div><small>Level milestones: 2 · 7 · 14 boosts</small></div>
+          </section>
+          <section className="nexora-elevate-section">
+            <div className="nexora-elevate-section-heading"><div><span>SERVER MILESTONES</span><h2>Elevate levels</h2></div><small>Boosts from all members count together</small></div>
+            <div className="nexora-elevate-level-grid">{[{ level: 1, target: 2, name: 'Rising' }, { level: 2, target: 7, name: 'Elevated' }, { level: 3, target: 14, name: 'Elite' }].map(item => <article key={item.level} className={elevateLevel >= item.level ? 'is-unlocked' : ''}><span className="nexora-elevate-level-number">LEVEL {item.level}</span><strong>{item.name}</strong><small>{item.target} server boosts</small><span className="nexora-elevate-level-status">{elevateLevel >= item.level ? 'Unlocked' : `${Math.max(0, item.target - elevateBoostCount)} more needed`}</span></article>)}</div>
+          </section>
+          <section className="nexora-elevate-section">
+            <div className="nexora-elevate-section-heading"><div><span>YOUR BOOSTS</span><h2>Manage your boosts</h2></div><small>{myElevateBoosts.length} available entitlements</small></div>
+            {elevateLoading ? <p className="nexora-elevate-muted">Loading your boosts…</p> : myElevateBoosts.length ? <div className="nexora-elevate-boost-list">{myElevateBoosts.map(boost => {
+              const assignedServer = communities.find(community => community.id === boost.community_id)
+              const cooldownUntil = boost.transfer_available_at ? new Date(boost.transfer_available_at).getTime() : 0
+              const cooldownActive = !['owner', 'admin'].includes(userRole) && Boolean(boost.community_id && cooldownUntil > Date.now())
+              const sourceLabel = boost.source === 'plus_max' ? 'Nexora Plus Max' : boost.source === 'purchased' ? 'Purchased boost' : 'Admin-granted boost'
+              return <article className="nexora-elevate-boost-row" key={boost.id}><div className="nexora-elevate-boost-icon"><Zap size={18}/></div><div className="nexora-elevate-boost-info"><strong>{sourceLabel}</strong><small>{assignedServer ? `Supporting ${assignedServer.name}` : 'Not assigned to a server'}</small></div>{boost.community_id === activeCommunityId ? <span className="nexora-elevate-current-tag">Boosting here</span> : <button type="button" className="nexora-elevate-action" disabled={elevateLoading || cooldownActive || !activeCommunityId} onClick={() => transferElevateBoost(boost.id)}>{cooldownActive ? `Transfer available ${new Date(boost.transfer_available_at).toLocaleDateString()}` : boost.community_id ? 'Transfer here' : 'Boost this server'}</button>}</article>
+            })}</div> : <p className="nexora-elevate-muted">You don't have any boosts yet. Nexora Plus Max includes 2 boosts while your membership is active.</p>}
+          </section>
+          <section className="nexora-elevate-purchase-card"><div><span>GET MORE SUPPORT</span><h2>Purchase additional boosts</h2><p>Purchased boosts will be separate from your Plus Max benefits and remain yours independently.</p></div><button type="button" disabled title="Payment checkout is not connected yet">Purchases coming soon</button></section>
+          {['owner', 'admin'].includes(userRole) && <section className="nexora-elevate-section nexora-elevate-admin">
+            <div className="nexora-elevate-section-heading"><div><span>STAFF CONTROLS</span><h2>Grant member boosts</h2></div><small>Owner and Admin only</small></div>
+            <div className="nexora-elevate-admin-controls"><select value={elevateAdminTargetUserId} onChange={event => setElevateAdminTargetUserId(event.target.value)}><option value="">Choose a member</option>{allMembers.map(member => <option key={member.id} value={member.id}>{member.display_name || 'Nexora member'} · {userTagLabel(member.user_tag)}</option>)}</select><button type="button" disabled={!elevateAdminTargetUserId || elevateAdminBusy} onClick={() => manageElevateAdminBoost(true)}>{elevateAdminBusy ? 'Working…' : 'Grant boost'}</button><button type="button" className="danger" disabled={!elevateAdminTargetUserId || elevateAdminBusy} onClick={() => manageElevateAdminBoost(false)}>Remove admin boost</button></div>
+            <p className="nexora-elevate-muted">Admin-granted boosts are tracked separately and are not removed when a Plus Max membership ends.</p>
+          </section>}
+          <section className="nexora-elevate-section"><div className="nexora-elevate-section-heading"><div><span>SERVER SUPPORTERS</span><h2>Boosting this server</h2></div><small>{activeCommunityElevateBoosts.length} boosts</small></div>{activeCommunityElevateBoosts.length ? <div className="nexora-elevate-supporter-list">{activeCommunityElevateBoosts.map(boost => { const member = allMembers.find(item => item.id === boost.user_id); return <div key={boost.id}><span className="nexora-elevate-supporter-avatar">{(member?.display_name || 'N').slice(0, 1).toUpperCase()}</span><strong>{member?.display_name || 'Nexora member'}</strong><small>{boost.source === 'plus_max' ? 'Plus Max' : boost.source === 'purchased' ? 'Purchased' : 'Admin grant'}</small></div> })}</div> : <p className="nexora-elevate-muted">No one has boosted this server yet. Be the first!</p>}</section>
         </div>
       </> : mainView === 'server-settings' ? <>
         <header className="chat-header"><div className="channel-heading"><Settings size={20}/><strong>Server Settings</strong><span className="header-separator"/><span className="channel-description">{activeCommunity?.name || 'Community'}</span></div><button type="button" className="nexora-settings-back" onClick={() => setMainView('channels')}>Back to server</button></header>
