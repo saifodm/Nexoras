@@ -3656,7 +3656,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <article className={premiumMembershipActive && premiumMembership.plan === 'plus_max' ? 'nexora-plus-plan is-current max' : 'nexora-plus-plan max'}>
                 <div className="nexora-plus-plan-top"><span className="nexora-plus-plan-icon"><Crown size={19}/></span><span className="nexora-plus-plan-label">NITRO GAMING</span></div>
                 <h2>Nexora Plus Max</h2><p className="nexora-plus-plan-subtitle">The full Nexora experience, with every Plus perk and Max-exclusive upgrades.</p>
-                <ul><li>Everything included in Nexora Plus</li><li>Animated profile banners</li><li>Animated icons for communities you own</li></ul>
+                <ul><li>Everything included in Nexora Plus</li><li>Animated profile banners</li><li>Animated icons for communities you own</li><li>Exclusive Aurora and Prism profile themes</li></ul>
                 <span className="nexora-plus-plan-foot">Max perks · Extra emoji, stickers and gaming upgrades are planned, not enabled yet</span>
               </article>
             </div>
