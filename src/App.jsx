@@ -740,6 +740,10 @@ export default function App() {
   }, [session])
 
   useEffect(() => {
+    setDmReplyTo(null)
+  }, [activeDm?.id])
+
+  useEffect(() => {
     if (!session || !activeDm) { setDmMessages([]); return }
     let cancelled = false
     async function loadDmMessages() {
@@ -1044,15 +1048,23 @@ export default function App() {
     if (kind === 'channel') {
       if (!activeChannel) return
       setBusy(true)
-      const { error } = await supabase.from('messages').insert({ channel_id: activeChannel, user_id: session.user.id, content: `GIF:${url}` })
+      const payload = { channel_id: activeChannel, user_id: session.user.id, content: `GIF:${url}` }
+      if (channelReplyTo?.id) payload.reply_to_id = channelReplyTo.id
+      const { error } = await supabase.from('messages').insert(payload)
       if (error) setNotice(`GIF not sent: ${error.message}`)
+      else setChannelReplyTo(null)
       setBusy(false)
     } else {
       if (!activeDm || activeDm.status !== 'accepted') return
       setDmBusy(true)
-      const { data, error } = await supabase.from('dm_messages').insert({ conversation_id: activeDm.id, sender_id: session.user.id, content: `GIF:${url}` }).select('id, conversation_id, sender_id, content, created_at').single()
+      const payload = { conversation_id: activeDm.id, sender_id: session.user.id, content: `GIF:${url}` }
+      if (activeDm.status === 'accepted' && dmReplyTo?.id) payload.reply_to_id = dmReplyTo.id
+      const { data, error } = await supabase.from('dm_messages').insert(payload).select('id, conversation_id, sender_id, content, created_at, reply_to_id').single()
       if (error) setNotice(`GIF not sent: ${error.message}`)
-      else if (data) setDmMessages(previous => previous.some(message => message.id === data.id) ? previous : [...previous, data])
+      else {
+        setDmReplyTo(null)
+        if (data) setDmMessages(previous => previous.some(message => message.id === data.id) ? previous : [...previous, data])
+      }
       setDmBusy(false)
     }
     setGifPicker(''); setGifQuery(''); setGifResults([])
