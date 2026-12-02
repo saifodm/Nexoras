@@ -1681,6 +1681,12 @@
 .nexora-community-icon-upload button{flex:0 0 auto;border:0;border-radius:8px;padding:10px 14px;background:var(--accent,#5865f2);color:white;font-weight:600;cursor:pointer}
 .nexora-community-icon-upload button:disabled{opacity:.55;cursor:not-allowed}
 .nexora-community-icon-staff-note{margin:0;line-height:1.5}
+.nexora-community-banner-upload{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;border:1px solid var(--border-color,rgba(255,255,255,.1));border-radius:12px;background:rgba(255,255,255,.025)}
+.nexora-community-banner-actions{display:flex;align-items:center;gap:8px;flex:none}
+.nexora-community-banner-actions button{border:0;border-radius:8px;padding:10px 14px;background:var(--accent,#5865f2);color:white;font-weight:600;cursor:pointer}
+.nexora-community-banner-actions button.secondary{border:1px solid var(--border-color,rgba(255,255,255,.15));background:transparent;color:var(--text-primary,#ddd)}
+.nexora-community-banner-actions button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:560px){.nexora-community-banner-upload{align-items:flex-start;flex-direction:column}.nexora-community-banner-actions{width:100%}.nexora-community-banner-actions button{flex:1}}
 
 /* Nexora v1.12.0 — Audit Log */
 .nexora-audit-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:22px 0 16px}
