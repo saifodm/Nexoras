@@ -314,6 +314,7 @@ export default function App() {
   const [uploadingBanner, setUploadingBanner] = useState(false)
   const [profileEditorOpen, setProfileEditorOpen] = useState(false)
   const [editAvatarDecoration, setEditAvatarDecoration] = useState('none')
+  const [editProfileEffect, setEditProfileEffect] = useState('none')
   const [editProfileTheme, setEditProfileTheme] = useState('default')
   const [profileSaving, setProfileSaving] = useState(false)
   const [editDisplayName, setEditDisplayName] = useState('')
@@ -545,7 +546,7 @@ export default function App() {
     let cancelled = false
     async function load() {
       const [{ data: profileData, error: profileError }, { data: communityData, error: communityError }] = await Promise.all([
-        supabase.from('profiles').select('id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status').eq('id', session.user.id).maybeSingle(),
+        supabase.from('profiles').select('id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, profile_effect, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status').eq('id', session.user.id).maybeSingle(),
         supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url').order('created_at', { ascending: true })
       ])
       if (cancelled) return
@@ -2986,6 +2987,7 @@ export default function App() {
     setEditAboutMe(profile?.about_me || '')
     setEditCustomStatus(profile?.custom_status || '')
     setEditAvatarDecoration(profile?.avatar_decoration || 'none')
+    setEditProfileEffect(profile?.profile_effect || 'none')
     setEditProfileTheme(profile?.profile_theme || 'default')
     setBannerAdjust({
       x: Number(profile?.banner_position_x ?? 50),
@@ -3062,6 +3064,7 @@ export default function App() {
         custom_status: editCustomStatus.trim(),
         avatar_decoration: editAvatarDecoration,
         profile_theme: editProfileTheme,
+        profile_effect: editProfileEffect,
         banner_url: bannerUrl,
         banner_position_x: bannerAdjust.x,
         banner_position_y: bannerAdjust.y,
@@ -3618,7 +3621,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
     </aside>
     <section className={`chat-panel ${mainView === 'voice-settings' ? 'nexora-chat-panel-voice-settings' : ''}`}>
       {mainView === 'voice-settings' ? <>
-        <header className="chat-header nexora-user-settings-header"><div className="channel-heading"><Settings size={20}/><strong>User Settings</strong><span className="header-separator"/><span className="channel-description">Personal preferences</span></div><button type="button" className="nexora-settings-close" aria-label="Close settings" title="Close settings" onClick={() => setMainView(joinedVoiceChannelId ? 'voice-room' : 'channels')}><X size={19}/></button></header>
+        <header className="chat-header nexora-user-settings-header"><div className="channel-heading"><Settings size={20}/><strong>User Settings</strong><span className="header-separator"/><span className="channel-description">Personal preferences</span></div><button type="button" className="nexora-settings-close" aria-label="Close settings" title="Close settings" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl(''); setMainView(joinedVoiceChannelId ? 'voice-room' : 'channels') }}><X size={19}/></button></header>
         <div className="nexora-voice-settings-page">
           <aside className="nexora-voice-settings-nav nexora-user-settings-nav">
             <div className="nexora-voice-settings-brand"><span><Settings size={18}/></span><div><strong>USER SETTINGS</strong><small>Manage your Nexora experience</small></div></div>
@@ -3765,6 +3768,17 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   <button type="button" className={editAvatarDecoration === 'aurora' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditAvatarDecoration('aurora')}><Avatar name="N" className="nexora-decoration-option-avatar" decoration="aurora"/><strong>Aurora</strong><small>{isNexoraPlus ? 'Plus' : 'Requires Plus'}</small></button>
                   <button type="button" className={editAvatarDecoration === 'prism' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditAvatarDecoration('prism')}><Avatar name="N" className="nexora-decoration-option-avatar" decoration="prism"/><strong>Prism</strong><small>{isNexoraPlusMax ? 'Plus Max' : 'Requires Plus Max'}</small></button>
                 </div>
+              </section>
+              <section className="nexora-decoration-picker nexora-profile-effects-picker">
+                <div className="nexora-decoration-picker-heading"><div><strong>Custom profile effects</strong><small>Add a subtle animated effect around your profile card.</small></div><span>{isNexoraPlusMax ? 'PLUS MAX' : isNexoraPlus ? 'PLUS' : 'FREE'}</span></div>
+                <div className="nexora-effect-options">
+                  <button type="button" className={editProfileEffect === 'none' ? 'selected' : ''} onClick={() => setEditProfileEffect('none')}><span className="nexora-effect-swatch effect-none"/><strong>None</strong><small>Free</small></button>
+                  <button type="button" className={editProfileEffect === 'shimmer' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditProfileEffect('shimmer')}><span className="nexora-effect-swatch effect-shimmer"/><strong>Shimmer</strong><small>{isNexoraPlus ? 'Plus' : 'Requires Plus'}</small></button>
+                  <button type="button" className={editProfileEffect === 'orbit' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditProfileEffect('orbit')}><span className="nexora-effect-swatch effect-orbit"/><strong>Orbit</strong><small>{isNexoraPlus ? 'Plus' : 'Requires Plus'}</small></button>
+                  <button type="button" className={editProfileEffect === 'nova' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileEffect('nova')}><span className="nexora-effect-swatch effect-nova"/><strong>Nova</strong><small>{isNexoraPlusMax ? 'Plus Max' : 'Requires Plus Max'}</small></button>
+                  <button type="button" className={editProfileEffect === 'galaxy' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileEffect('galaxy')}><span className="nexora-effect-swatch effect-galaxy"/><strong>Galaxy</strong><small>{isNexoraPlusMax ? 'Plus Max' : 'Requires Plus Max'}</small></button>
+                </div>
+                <div className={`nexora-effect-live-preview profile-effect-${editProfileEffect}`}><span>PROFILE EFFECT PREVIEW</span><strong>{editDisplayName || profile?.display_name || 'Your profile'}</strong></div>
               </section>
               <section className="nexora-profile-theme-picker">
                 <div className="nexora-decoration-picker-heading"><div><strong>Profile themes</strong><small>Choose the look shown on your Nexora profile.</small></div><span>{isNexoraPlusMax ? 'PLUS MAX' : isNexoraPlus ? 'PLUS' : 'FREE'}</span></div>
@@ -4379,7 +4393,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         if (event.target === event.currentTarget) { setSelectedProfile(null); setSelectedProfileAnchor(null) }
       }}>
         <section
-          className={`nexora-profile-card profile-theme-${selectedProfile.profile_theme || 'default'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''}`}
+          className={`nexora-profile-card profile-theme-${selectedProfile.profile_theme || 'default'} profile-effect-${selectedProfile.profile_effect || 'none'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''}`}
           style={selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : undefined}
           role="dialog" aria-modal="true" aria-label="Member profile">
           <button type="button" className="nexora-profile-close" onClick={() => { setSelectedProfile(null); setSelectedProfileAnchor(null) }} aria-label="Close profile">
@@ -4520,35 +4534,6 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </section>
       </div>
     )}
-    {profileEditorOpen && mainView !== 'voice-settings' && <div className="nexora-editor-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setProfileEditorOpen(false) }}>
-      <form className="nexora-editor-card" onSubmit={saveProfile}>
-        <button type="button" className="nexora-profile-close" onClick={() => setProfileEditorOpen(false)} aria-label="Close editor"><X size={18}/></button>
-        <div className="nexora-editor-heading"><span>YOUR PROFILE</span><h2>Customize your profile</h2><p>Make your Nexora profile yours.</p></div>
-        <div className="nexora-editor-banner-row"><div><strong>Profile banner</strong><small>{bannerDraftFile ? 'New image preview — not uploaded yet' : profile?.banner_url ? 'Drag the image to reposition it' : 'Choose an image, then adjust its position'}</small></div><button type="button" className="nexora-editor-banner-button" onClick={() => bannerInputRef.current?.click()}>{bannerDraftFile || profile?.banner_url ? 'Choose another image' : 'Choose image'}</button></div>
-        <div
-          className={`nexora-banner-adjust-preview ${bannerPreviewImage ? 'has-image' : 'is-empty'}`}
-          style={bannerPreviewStyle}
-          onPointerDown={startBannerDrag}
-          onPointerMove={moveBannerDrag}
-          onPointerUp={stopBannerDrag}
-          onPointerCancel={stopBannerDrag}
-          title={bannerPreviewImage ? 'Drag to reposition your banner' : 'Choose a banner image first'}
-        >
-          {!bannerPreviewImage && <span>Your banner preview will appear here</span>}
-          {bannerPreviewImage && <span className="nexora-banner-drag-hint">↔ Drag to reposition</span>}
-        </div>
-        <div className="nexora-banner-controls">
-          <label>ZOOM <strong>{Math.round(bannerAdjust.zoom * 100)}%</strong>
-            <input type="range" min="1" max="2.5" step="0.05" value={bannerAdjust.zoom} onChange={event => setBannerAdjust(current => ({ ...current, zoom: Number(event.target.value) }))} disabled={!bannerPreviewImage}/>
-          </label>
-          <button type="button" className="nexora-editor-cancel" onClick={() => setBannerAdjust({ x: 50, y: 50, zoom: 1 })} disabled={!bannerPreviewImage}>Reset position</button>
-        </div>
-        <label>DISPLAY NAME<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={32} required /></label>
-        <label>ABOUT ME<textarea value={editAboutMe} onChange={event => setEditAboutMe(event.target.value)} maxLength={190} rows={4} placeholder="Tell the community a little about yourself…" /></label>
-        <label>CUSTOM STATUS<input value={editCustomStatus} onChange={event => setEditCustomStatus(event.target.value)} maxLength={60} placeholder="What are you up to?" /></label>
-        <div className="nexora-editor-footer"><span>{bannerDraftFile ? 'Banner uploads only when you save · ' : ''}{editAboutMe.length}/190 · {editCustomStatus.length}/60</span><button type="button" className="nexora-editor-cancel" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl('') }}>Cancel</button><button type="submit" className="nexora-editor-save" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save changes'}</button></div>
-      </form>
-    </div>}
     {reportDialogMessage && (
       <div className="nexora-moderation-backdrop" onMouseDown={event => {
         if (event.target === event.currentTarget && !reportSubmitting) {
