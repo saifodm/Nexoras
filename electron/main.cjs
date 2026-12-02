@@ -114,7 +114,7 @@ app.whenReady().then(() => {
       if (!sources.length) return callback(null)
       const choices = sources.slice(0, 8)
       const parent = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0] || null
-      const result = await dialog.showMessageBox(parent, {
+      const dialogOptions = {
         type: 'question',
         title: 'Share your screen',
         message: 'Choose the screen or app window you want to share.',
@@ -122,7 +122,10 @@ app.whenReady().then(() => {
         cancelId: choices.length,
         defaultId: 0,
         noLink: true
-      })
+      }
+      const result = parent
+        ? await dialog.showMessageBox(parent, dialogOptions)
+        : await dialog.showMessageBox(dialogOptions)
       if (result.response < 0 || result.response >= choices.length) return callback(null)
       callback({ video: choices[result.response] })
     } catch (error) {
