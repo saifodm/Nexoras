@@ -6,7 +6,7 @@ const ICE_SERVERS = [
   { urls: 'stun:stun1.l.google.com:19302' }
 ]
 
-export default function ScreenSharePanel({ roomId, members = [], userId, signalChannel, openPickerRef }) {
+export default function ScreenSharePanel({ roomId, members = [], userId, signalChannel, openPickerRef, openPickerPendingRef }) {
   const [ready, setReady] = useState(false)
   const [localStream, setLocalStream] = useState(null)
   const [remoteStreams, setRemoteStreams] = useState({})
@@ -187,11 +187,17 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
 
   useEffect(() => {
     if (!openPickerRef) return undefined
-    openPickerRef.current = ready ? () => openSourcePickerRef.current?.() : null
+    const requestOpen = () => {
+      if (!ready) return
+      if (openPickerPendingRef?.current) openPickerPendingRef.current = false
+      openSourcePickerRef.current?.()
+    }
+    openPickerRef.current = ready ? requestOpen : null
+    if (ready && openPickerPendingRef?.current) requestOpen()
     return () => {
       openPickerRef.current = null
     }
-  }, [openPickerRef, ready])
+  }, [openPickerRef, openPickerPendingRef, ready])
 
   useEffect(() => {
     if (!ready || !localStream) return
