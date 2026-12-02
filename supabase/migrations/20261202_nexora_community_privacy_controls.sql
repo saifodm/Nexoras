@@ -36,7 +36,7 @@ begin
   if exists (
     select 1 from public.community_bans b
     where b.community_id = new.community_id
-      and b.user_id = new.sender_id
+      and b.user_id = new.user_id
   ) then
     raise exception 'You are banned from this community.';
   end if;
@@ -47,9 +47,9 @@ begin
     join public.nexora_user_blocks block_record
       on (
         block_record.blocker_id = c.owner_id
-        and block_record.blocked_user_id = new.sender_id
+        and block_record.blocked_user_id = new.user_id
       ) or (
-        block_record.blocker_id = new.sender_id
+        block_record.blocker_id = new.user_id
         and block_record.blocked_user_id = c.owner_id
       )
     where c.id = new.community_id
@@ -59,13 +59,13 @@ begin
     join public.nexora_user_blocks block_record
       on (
         block_record.blocker_id = existing_member.user_id
-        and block_record.blocked_user_id = new.sender_id
+        and block_record.blocked_user_id = new.user_id
       ) or (
-        block_record.blocker_id = new.sender_id
+        block_record.blocker_id = new.user_id
         and block_record.blocked_user_id = existing_member.user_id
       )
     where existing_member.community_id = new.community_id
-      and existing_member.user_id <> new.sender_id
+      and existing_member.user_id <> new.user_id
   ) then
     raise exception 'You cannot join this community because a member has blocked you or you have blocked a member.';
   end if;
