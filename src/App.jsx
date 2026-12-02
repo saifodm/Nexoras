@@ -1104,7 +1104,7 @@ export default function App() {
       <button type="button" title="Underline" onClick={() => appendMessageFormatting(kind, '__underlined text__')}><u>U</u></button>
       <button type="button" title="Strikethrough" onClick={() => appendMessageFormatting(kind, '~~strikethrough~~')}><s>S</s></button>
       <button type="button" title="Inline code" onClick={() => appendMessageFormatting(kind, String.fromCharCode(96) + 'code' + String.fromCharCode(96))}>&lt;/&gt;</button>
-      <button type="button" title="Quote" onClick={() => appendMessageFormatting(kind, '> quoted text')}>"</button>
+      <button type="button" title="Quote" onClick={() => appendMessageFormatting(kind, '\n> quoted text')}>"</button>
     </div>
   }
 
