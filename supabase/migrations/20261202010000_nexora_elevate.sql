@@ -248,14 +248,14 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $elevate$
 begin
   update public.nexora_elevate_boosts
   set community_id = null, updated_at = now()
   where user_id = old.user_id and community_id = old.community_id;
   return old;
 end;
-$;
+$elevate$;
 
 drop trigger if exists nexora_elevate_member_leave on public.community_members;
 create trigger nexora_elevate_member_leave
