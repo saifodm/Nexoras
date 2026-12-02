@@ -503,6 +503,24 @@ export default function App() {
     return () => { cancelled = true }
   }, [session?.user?.id, activeCommunityId, premiumMembership?.status, premiumMembership?.plan, premiumMembership?.expires_at])
 
+  // Refresh periodically so an expired Plus Max entitlement disappears from the UI
+  // even when Nexora stays open past the subscription end time.
+  useEffect(() => {
+    if (!session?.user?.id) return undefined
+    const intervalId = window.setInterval(async () => {
+      try {
+        await supabase.rpc('nexora_elevate_sync_my_plus_max_boosts')
+        const { data, error } = await supabase.from('nexora_elevate_active_boosts')
+          .select('id, user_id, source, community_id, granted_by, last_transferred_at, transfer_available_at, created_at')
+          .order('created_at', { ascending: true })
+        if (!error) setElevateBoosts(data || [])
+      } catch {
+        // Keep the last known boost state if the connection is temporarily unavailable.
+      }
+    }, 60000)
+    return () => window.clearInterval(intervalId)
+  }, [session?.user?.id])
+
   const [adminTab, setAdminTab] = useState('overview')
   const [adminCommunities, setAdminCommunities] = useState([])
   const [adminCommunitiesLoading, setAdminCommunitiesLoading] = useState(false)
