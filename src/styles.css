@@ -5844,3 +5844,11 @@ body { font-size: 13px; }
 .nexora-profile-xp-progress>i{display:block;height:5px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}.nexora-profile-xp-progress>i>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8061d8,#a78bfa)}
 .nexora-profile-xp-progress>small{color:#918ba0;font-size:9px}
 .nexora-server-roster-identity .nexora-earned-badge{margin-left:5px}
+
+/* Desktop game rich presence — intentionally profile-preview only */
+.nexora-game-activity-card{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid rgba(133,111,245,.25);border-radius:10px;background:linear-gradient(110deg,rgba(111,86,206,.13),rgba(70,80,140,.08));}
+.nexora-game-activity-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:9px;background:rgba(132,111,240,.2);color:#c9bdff;}
+.nexora-game-activity-card>span:nth-child(2){display:flex;min-width:0;flex:1;flex-direction:column;gap:3px;}
+.nexora-game-activity-card strong{overflow:hidden;color:#f2efff;font-size:12px;text-overflow:ellipsis;white-space:nowrap;}
+.nexora-game-activity-card small{color:#aaa4ba;font-size:10px;}
+.nexora-game-activity-card>i{padding:4px 6px;border-radius:5px;background:rgba(70,190,135,.13);color:#8fe0b8;font-size:8px;font-style:normal;font-weight:900;letter-spacing:.08em;}
