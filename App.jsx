@@ -3175,64 +3175,45 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <div className="nexora-voice-settings-nav-note">Voice settings are saved on this device.</div>
           </aside>
           {userSettingsTab === 'account' ? <section className="nexora-voice-settings-content nexora-account-settings-content">
-            <div className="nexora-voice-settings-heading"><span>MY ACCOUNT</span><h1>Account Information</h1><p>Manage your Nexora identity and the details connected to your account.</p></div>
-            <section className="nexora-account-card">
-              <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">PROFILE</span><h2>Your Nexora identity</h2><p>This is how other members see you across Nexora.</p></div><button type="button" onClick={openOwnProfileEditor}>Edit Profile</button></div>
-              <div className="nexora-account-identity">
-                <div className="nexora-account-avatar-wrap"><Avatar name={profile?.display_name || 'Nexora user'} url={profile?.avatar_url} className="nexora-account-avatar"/><button type="button" onClick={() => avatarInputRef.current?.click()} disabled={uploadingAvatar}>{uploadingAvatar ? 'Uploading…' : 'Change avatar'}</button></div>
-                <div className="nexora-account-identity-copy"><strong>{profile?.display_name || 'Nexora user'}</strong><span>{userTagLabel(profile?.user_tag)}</span><small>Your display name and profile details are visible to other Nexora members.</small></div>
+            {profileEditorOpen ? <form className="nexora-editor-card nexora-settings-profile-editor" onSubmit={saveProfile}>
+              <div className="nexora-settings-editor-top"><div className="nexora-editor-heading"><span>MY ACCOUNT</span><h2>Edit Profile</h2><p>Customize how your profile appears to other Nexora members.</p></div><button type="button" className="nexora-settings-editor-back" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl('') }}>Back to account</button></div>
+              <div className="nexora-settings-editor-preview">
+                <Avatar name={editDisplayName || profile?.display_name || 'Nexora user'} url={profile?.avatar_url} className="nexora-account-avatar"/>
+                <div><strong>{editDisplayName || 'Your display name'}</strong><span>{userTagLabel(profile?.user_tag)}</span><small>Profile preview</small></div>
               </div>
-            </section>
-            <section className="nexora-account-card">
-              <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">ACCOUNT DETAILS</span><h2>Personal information</h2><p>Information associated with your signed-in account.</p></div></div>
-              <div className="nexora-account-detail-list">
-                <div className="nexora-account-detail"><span>EMAIL ADDRESS</span><strong>{session?.user?.email || 'Not available'}</strong><small>Your sign-in email address.</small></div>
-                <div className="nexora-account-detail"><span>DISPLAY NAME</span><strong>{profile?.display_name || 'Nexora user'}</strong><small>Change this from the Edit Profile button above.</small></div>
-                <div className="nexora-account-detail"><span>NEXORA TAG</span><strong>{userTagLabel(profile?.user_tag)}</strong><small>Share this tag so friends can find the right account.</small></div>
+              <div className="nexora-editor-banner-row"><div><strong>Profile banner</strong><small>{bannerDraftFile ? 'New image preview — not uploaded yet' : profile?.banner_url ? 'Drag the image to reposition it' : 'Choose an image, then adjust its position'}</small></div><button type="button" className="nexora-editor-banner-button" onClick={() => bannerInputRef.current?.click()}>{bannerDraftFile || profile?.banner_url ? 'Choose another image' : 'Choose image'}</button></div>
+              <div className={`nexora-banner-adjust-preview ${bannerPreviewImage ? 'has-image' : 'is-empty'}`} style={bannerPreviewStyle} onPointerDown={startBannerDrag} onPointerMove={moveBannerDrag} onPointerUp={stopBannerDrag} onPointerCancel={stopBannerDrag} title={bannerPreviewImage ? 'Drag to reposition your banner' : 'Choose a banner image first'}>
+                {!bannerPreviewImage && <span>Your banner preview will appear here</span>}
+                {bannerPreviewImage && <span className="nexora-banner-drag-hint">↔ Drag to reposition</span>}
               </div>
-            </section>
-            <div className="nexora-account-settings-footer">Your account is secured by Supabase authentication. Never share your password or sign-in codes with anyone.</div>
+              <div className="nexora-banner-controls">
+                <label>ZOOM <strong>{Math.round(bannerAdjust.zoom * 100)}%</strong><input type="range" min="1" max="2.5" step="0.05" value={bannerAdjust.zoom} onChange={event => setBannerAdjust(current => ({ ...current, zoom: Number(event.target.value) }))} disabled={!bannerPreviewImage}/></label>
+                <button type="button" className="nexora-editor-cancel" onClick={() => setBannerAdjust({ x: 50, y: 50, zoom: 1 })} disabled={!bannerPreviewImage}>Reset position</button>
+              </div>
+              <label>DISPLAY NAME<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={32} required/></label>
+              <label>ABOUT ME<textarea value={editAboutMe} onChange={event => setEditAboutMe(event.target.value)} maxLength={190} rows={4} placeholder="Tell the community a little about yourself…"/></label>
+              <label>CUSTOM STATUS<input value={editCustomStatus} onChange={event => setEditCustomStatus(event.target.value)} maxLength={60} placeholder="What are you up to?"/></label>
+              <div className="nexora-editor-footer"><span>{bannerDraftFile ? 'Banner uploads only when you save · ' : ''}{editAboutMe.length}/190 · {editCustomStatus.length}/60</span><button type="button" className="nexora-editor-cancel" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl('') }}>Cancel</button><button type="submit" className="nexora-editor-save" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save changes'}</button></div>
+            </form> : <>
+              <div className="nexora-voice-settings-heading"><span>MY ACCOUNT</span><h1>Account Information</h1><p>Manage your Nexora identity and the details connected to your account.</p></div>
+              <section className="nexora-account-card">
+                <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">PROFILE</span><h2>Your Nexora identity</h2><p>This is how other members see you across Nexora.</p></div><button type="button" onClick={openOwnProfileEditor}>Edit Profile</button></div>
+                <div className="nexora-account-identity">
+                  <div className="nexora-account-avatar-wrap"><Avatar name={profile?.display_name || 'Nexora user'} url={profile?.avatar_url} className="nexora-account-avatar"/><button type="button" onClick={() => avatarInputRef.current?.click()} disabled={uploadingAvatar}>{uploadingAvatar ? 'Uploading…' : 'Change avatar'}</button></div>
+                  <div className="nexora-account-identity-copy"><strong>{profile?.display_name || 'Nexora user'}</strong><span>{userTagLabel(profile?.user_tag)}</span><small>Your display name and profile details are visible to other Nexora members.</small></div>
+                </div>
+              </section>
+              <section className="nexora-account-card">
+                <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">ACCOUNT DETAILS</span><h2>Personal information</h2><p>Information associated with your signed-in account.</p></div></div>
+                <div className="nexora-account-detail-list">
+                  <div className="nexora-account-detail"><span>EMAIL ADDRESS</span><strong>{session?.user?.email || 'Not available'}</strong><small>Your sign-in email address.</small></div>
+                  <div className="nexora-account-detail"><span>DISPLAY NAME</span><strong>{profile?.display_name || 'Nexora user'}</strong><small>Change this from the Edit Profile button above.</small></div>
+                  <div className="nexora-account-detail"><span>NEXORA TAG</span><strong>{userTagLabel(profile?.user_tag)}</strong><small>Share this tag so friends can find the right account.</small></div>
+                </div>
+              </section>
+              <div className="nexora-account-settings-footer">Your account is secured by Supabase authentication. Never share your password or sign-in codes with anyone.</div>
+            </>}
           </section> : <section className="nexora-voice-settings-content">
-            <div className="nexora-voice-settings-heading"><span>VOICE &amp; VIDEO</span><h1>Audio Settings</h1><p>Choose your microphone and speakers, adjust levels, and fine-tune how Nexora processes your voice.</p></div>
-            <div className="nexora-voice-settings-grid">
-              <section className="nexora-audio-card nexora-audio-device-card">
-                <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Mic size={19}/></span><div><h2>Input Device</h2><p>Microphone used to send your voice</p></div><span className="nexora-audio-live-dot"/></div>
-                <label className="nexora-audio-label">MICROPHONE DEVICE</label>
-                <NexoraSelect ariaLabel="Microphone device" value={voiceAudioSettings.inputDeviceId} onChange={value => updateVoiceAudioSetting('inputDeviceId', value)} options={[{ value: 'default', label: 'Default microphone' }, ...audioInputDevices.filter(device => device.deviceId && device.deviceId !== 'default').map((device, index) => ({ value: device.deviceId, label: device.label || `Microphone ${index + 1}` }))]}/>
-                <div className="nexora-audio-device-foot"><span>{audioDevicesLoading ? 'Scanning devices…' : `${audioInputDevices.length || 0} input device${audioInputDevices.length === 1 ? '' : 's'} detected`}</span><button type="button" onClick={refreshAudioDevices} title="Refresh devices"><RefreshCw size={14}/> Refresh</button></div>
-              </section>
-              <section className="nexora-audio-card nexora-audio-device-card">
-                <div className="nexora-audio-card-heading"><span className="nexora-audio-icon output"><Headphones size={19}/></span><div><h2>Output Device</h2><p>Speakers or headphones for incoming voice</p></div><span className="nexora-audio-live-dot"/></div>
-                <label className="nexora-audio-label">SPEAKER DEVICE</label>
-                <NexoraSelect ariaLabel="Speaker device" value={voiceAudioSettings.outputDeviceId} onChange={value => updateVoiceAudioSetting('outputDeviceId', value)} options={[{ value: 'default', label: 'Default output' }, ...audioOutputDevices.filter(device => device.deviceId && device.deviceId !== 'default').map((device, index) => ({ value: device.deviceId, label: device.label || `Speaker ${index + 1}` }))]}/>
-                <div className="nexora-audio-device-foot"><span>{audioDevicesLoading ? 'Scanning devices…' : `${audioOutputDevices.length || 0} output device${audioOutputDevices.length === 1 ? '' : 's'} detected`}</span><button type="button" onClick={testSpeakers}><Volume2 size={14}/> Test speakers</button></div>
-                {typeof document !== 'undefined' && !('setSinkId' in HTMLMediaElement.prototype) && <small className="nexora-audio-support-note">This environment may only support the system default output.</small>}
-              </section>
-            </div>
-            <section className="nexora-audio-card nexora-audio-level-card">
-              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><SlidersHorizontal size={19}/></span><div><h2>Input &amp; Output Levels</h2><p>Set comfortable levels for your voice and other people</p></div></div>
-              <div className="nexora-audio-slider-row"><div className="nexora-audio-slider-copy"><label htmlFor="nexora-input-volume">Input Volume</label><small>Microphone sensitivity</small></div><input id="nexora-input-volume" type="range" min="0" max="200" step="1" value={voiceAudioSettings.inputVolume} onChange={event => updateVoiceAudioSetting('inputVolume', Number(event.target.value))}/><output>{voiceAudioSettings.inputVolume}%</output></div>
-              <div className="nexora-audio-slider-row"><div className="nexora-audio-slider-copy"><label htmlFor="nexora-output-volume">Output Volume</label><small>Incoming voice volume</small></div><input id="nexora-output-volume" type="range" min="0" max="100" step="1" value={voiceAudioSettings.outputVolume} onChange={event => updateVoiceAudioSetting('outputVolume', Number(event.target.value))}/><output>{voiceAudioSettings.outputVolume}%</output></div>
-            </section>
-            <section className="nexora-audio-card nexora-audio-test-card">
-              <div className="nexora-audio-test-top"><div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Activity size={19}/></span><div><h2>Microphone Test</h2><p>Speak normally to check your input level</p></div></div><button type="button" className={micTestRunning ? 'testing' : ''} onClick={micTestRunning ? stopMicrophoneTest : startMicrophoneTest}>{micTestRunning ? 'Stop Test' : 'Let’s Check'}</button></div>
-              <div className="nexora-mic-meter" aria-label={`Microphone input level ${micTestLevel}%`}><span style={{ width: `${micTestLevel}%` }}/></div>
-              <div className="nexora-mic-meter-caption"><span>{micTestRunning ? (micTestLevel > 2 ? 'Microphone is picking up sound' : 'Listening… speak into your microphone') : 'Microphone test is stopped'}</span><strong>{micTestRunning ? `${micTestLevel}%` : '—'}</strong></div>
-            </section>
-            <section className="nexora-audio-card nexora-audio-processing-card">
-              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Sparkles size={19}/></span><div><h2>Voice Processing</h2><p>Optional microphone enhancements</p></div></div>
-              {[
-                ['echoCancellation', 'Echo Cancellation', 'Reduce audio from your speakers being picked up by your microphone.'],
-                ['noiseSuppression', 'Noise Suppression', 'Reduce steady background noise such as fans and room noise.'],
-                ['autoGainControl', 'Automatic Gain Control', 'Let the microphone automatically adjust its input level.']
-              ].map(([key, title, description]) => <label className="nexora-audio-toggle-row" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={Boolean(voiceAudioSettings[key])} onChange={event => updateVoiceAudioSetting(key, event.target.checked)}/><i/></label>)}
-              <div className="nexora-audio-apply-row"><span>{joinedVoiceChannelId ? 'Apply changes to your current voice connection.' : 'Settings will be used the next time you join a voice room.'}</span><button type="button" onClick={applyVoiceAudioSettings} disabled={voiceSettingsApplying}>{voiceSettingsApplying ? <><LoaderCircle size={15} className="spin"/> Applying…</> : <><CheckCircle2 size={15}/> Apply Settings</>}</button></div>
-            </section>
-            {voiceSettingsError && <div className="nexora-audio-error"><AlertCircle size={16}/>{voiceSettingsError}</div>}
-            <div className="nexora-audio-settings-footer">Nexora audio settings are stored locally on this device. Your microphone is only accessed when you test it or join a voice room.</div>
-          </section>}
-        </div>
-      </> : mainView === 'server-settings' ? <>
         <header className="chat-header"><div className="channel-heading"><Settings size={20}/><strong>Server Settings</strong><span className="header-separator"/><span className="channel-description">{activeCommunity?.name || 'Community'}</span></div><button type="button" className="nexora-settings-back" onClick={() => setMainView('channels')}>Back to server</button></header>
         <div className="nexora-server-settings">
           <aside className="nexora-settings-nav"><span className="nexora-settings-nav-title">{activeCommunity?.name || 'SERVER'}</span>{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'overview' ? 'active' : ''} onClick={() => setServerSettingsTab('overview')}><Info size={16}/> Overview</button><button className={serverSettingsTab === 'members' ? 'active' : ''} onClick={() => setServerSettingsTab('members')}><Users size={16}/> Members</button></>}{canManageCommunityRoles && <button className={serverSettingsTab === 'roles' ? 'active' : ''} onClick={() => { setServerSettingsTab('roles'); setCommunityRoleEditorOpen(false); loadCommunityRoles() }}><ShieldCheck size={16}/> Roles</button>}{isCommunityOwnerOrGlobalOwner && <><button disabled><Hash size={16}/> Channels <small>Coming soon</small></button><button disabled><UserPlus size={16}/> Invites <small>Coming soon</small></button><button disabled><Gavel size={16}/> Moderation <small>Coming soon</small></button></>}{canViewAuditLog && <button className={serverSettingsTab === 'audit-log' ? 'active' : ''} onClick={() => { setServerSettingsTab('audit-log'); setAuditFilter('all'); setAuditSearch('') }}><ClipboardList size={16}/> Audit Log</button>}</aside>
@@ -3863,7 +3844,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </section>
       </div>
     )}
-    {profileEditorOpen && <div className="nexora-editor-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setProfileEditorOpen(false) }}>
+    {profileEditorOpen && mainView !== 'voice-settings' && <div className="nexora-editor-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setProfileEditorOpen(false) }}>
       <form className="nexora-editor-card" onSubmit={saveProfile}>
         <button type="button" className="nexora-profile-close" onClick={() => setProfileEditorOpen(false)} aria-label="Close editor"><X size={18}/></button>
         <div className="nexora-editor-heading"><span>YOUR PROFILE</span><h2>Customize your profile</h2><p>Make your Nexora profile yours.</p></div>
