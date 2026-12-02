@@ -96,7 +96,7 @@ begin
 
   select coalesce(array_agg(distinct lower(trim(word))), '{}'::text[])
   into v_words
-  from unnest(coalesce(_banned_words, '{}'::text[])) as word
+  from unnest(coalesce(_banned_words, '{}'::text[])) as words(word)
   where length(trim(word)) between 1 and 80;
 
   if coalesce(array_length(v_words, 1), 0) > 30 then
