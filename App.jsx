@@ -370,6 +370,9 @@ export default function App() {
   const [globalReports, setGlobalReports] = useState([])
   const [reportsLoading, setReportsLoading] = useState(false)
   const [reportStatusFilter, setReportStatusFilter] = useState('open')
+  const [reportDialogMessage, setReportDialogMessage] = useState(null)
+  const [reportReason, setReportReason] = useState('')
+  const [reportSubmitting, setReportSubmitting] = useState(false)
   const [moderationLoading, setModerationLoading] = useState(false)
   const [moderationListTab, setModerationListTab] = useState('warnings')
   const [pendingGlobalWarnings, setPendingGlobalWarnings] = useState([])
@@ -2858,29 +2861,39 @@ export default function App() {
     loadGlobalModeration()
   }, [session, mainView, adminTab, userRole])
 
-  async function reportDirectMessage(message) {
+  function reportDirectMessage(message) {
     if (!message || message.sender_id === session?.user?.id) return
-    const reason = window.prompt('Why are you reporting this message? Please provide a short explanation.')
-    if (!reason || !reason.trim()) return
-    if (reason.trim().length > 1000) {
+    setDmMenuMessageId('')
+    setReportReason('')
+    setReportDialogMessage(message)
+  }
+
+  async function submitDirectMessageReport(event) {
+    event.preventDefault()
+    if (!reportDialogMessage || !reportReason.trim() || reportSubmitting) return
+    if (reportReason.trim().length > 1000) {
       setNotice('Please keep the report reason under 1000 characters.')
       return
     }
+    setReportSubmitting(true)
     try {
       const { error } = await supabase.from('nexora_global_reports').insert({
         reporter_id: session.user.id,
-        reported_user_id: message.sender_id,
+        reported_user_id: reportDialogMessage.sender_id,
         context_type: 'direct_message',
-        message_id: String(message.id),
-        content_snapshot: String(message.content || '').slice(0, 4000),
-        reason: reason.trim()
+        message_id: String(reportDialogMessage.id),
+        content_snapshot: String(reportDialogMessage.content || '').slice(0, 4000),
+        reason: reportReason.trim()
       })
       if (error) throw error
+      setReportDialogMessage(null)
+      setReportReason('')
       setNotice('Report submitted. Nexora staff can now review it.')
     } catch (error) {
-      setNotice(`Could not submit report: ${error.message || 'Unknown error'}. If this is the first report, the reports SQL migration may need to be run in Supabase.`)
+      setNotice(\`Could not submit report: \${error.message || 'Unknown error'}. Please check the reports table and permissions in Supabase.\`)
+    } finally {
+      setReportSubmitting(false)
     }
-    setDmMenuMessageId('')
   }
 
   async function updateGlobalReport(report, status) {
@@ -3860,6 +3873,36 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         <div className="nexora-editor-footer"><span>{bannerDraftFile ? 'Banner uploads only when you save · ' : ''}{editAboutMe.length}/190 · {editCustomStatus.length}/60</span><button type="button" className="nexora-editor-cancel" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl('') }}>Cancel</button><button type="submit" className="nexora-editor-save" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save changes'}</button></div>
       </form>
     </div>}
+    {reportDialogMessage && (
+      <div className="nexora-moderation-backdrop" onMouseDown={event => {
+        if (event.target === event.currentTarget && !reportSubmitting) {
+          setReportDialogMessage(null)
+          setReportReason('')
+        }
+      }}>
+        <form className="nexora-moderation-modal is-ban" onSubmit={submitDirectMessageReport} role="dialog" aria-modal="true" aria-labelledby="nexora-report-title">
+          <button type="button" className="nexora-moderation-close" onClick={() => { if (!reportSubmitting) { setReportDialogMessage(null); setReportReason('') } }} aria-label="Close" disabled={reportSubmitting}>
+            <X size={19}/>
+          </button>
+          <div className="nexora-moderation-symbol"><ShieldAlert size={25}/></div>
+          <div className="nexora-moderation-eyebrow">MESSAGE MODERATION</div>
+          <h2 id="nexora-report-title">Report message</h2>
+          <p className="nexora-moderation-intro">Tell the Nexora moderation team why this message should be reviewed.</p>
+          <div className="nexora-moderation-member">
+            <div><strong>{allMembers.find(member => member.id === reportDialogMessage.sender_id)?.display_name || 'Nexora member'}</strong><span>Reported message</span></div>
+          </div>
+          <blockquote className="nexora-report-message-preview">{String(reportDialogMessage.content || '').startsWith('GIF:') ? 'Attached GIF' : String(reportDialogMessage.content || '').slice(0, 500)}</blockquote>
+          <label className="nexora-moderation-reason-label" htmlFor="nexora-report-reason">REASON <span>REQUIRED</span></label>
+          <textarea id="nexora-report-reason" value={reportReason} onChange={event => setReportReason(event.target.value)} placeholder="Explain why you're reporting this message…" maxLength={1000} rows={4} required disabled={reportSubmitting}/>
+          <div className="nexora-moderation-footer">
+            <button type="button" className="nexora-moderation-cancel" onClick={() => { setReportDialogMessage(null); setReportReason('') }} disabled={reportSubmitting}>Cancel</button>
+            <button type="submit" className="nexora-moderation-confirm" disabled={reportSubmitting || !reportReason.trim()}>
+              {reportSubmitting ? 'Submitting…' : 'Submit report'}
+            </button>
+          </div>
+        </form>
+      </div>
+    )}
     {moderationDialog && (
       <div className="nexora-moderation-backdrop" onMouseDown={event => {
         if (event.target === event.currentTarget && !moderationBusy) {
