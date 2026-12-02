@@ -139,9 +139,15 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
 
   useEffect(() => {
     if (!roomId || !userId || !signalChannel) return undefined
+    let cancelled = false
     channelRef.current = signalChannel
+    signalChannel.on('broadcast', { event: 'screen-signal' }, ({ payload }) => {
+      if (!cancelled) handleSignal(payload)
+    })
     setReady(true)
     return () => {
+      cancelled = true
+      signalChannel.off('broadcast', { event: 'screen-signal' })
       setReady(false)
       if (channelRef.current === signalChannel) channelRef.current = null
       peersRef.current.forEach(peer => peer.close())
