@@ -5269,3 +5269,29 @@ body { font-size: 13px; }
   .nexora-user-settings-group { margin-top: 10px; }
   .nexora-voice-settings-content { overflow: visible; }
 }
+
+
+/* Nexora Moderation Center — member-submitted reports */
+.nexora-admin-reports-card {
+  margin: 0 0 18px;
+  padding: 18px;
+  border: 1px solid rgba(181,151,255,.14);
+  border-radius: 15px;
+  background: linear-gradient(145deg,rgba(31,26,47,.88),rgba(21,19,32,.96));
+}
+.nexora-admin-report-list { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+.nexora-admin-report { padding:14px; border:1px solid rgba(255,255,255,.07); border-radius:12px; background:rgba(255,255,255,.025); }
+.nexora-admin-report-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.nexora-admin-report-top>div { display:flex; min-width:0; flex-direction:column; gap:4px; }
+.nexora-admin-report-top strong { color:#f0eaff; font-size:12px; }
+.nexora-admin-report-top small,.nexora-admin-report-review { color:#938ba8; font-size:10px; }
+.nexora-admin-report-reason { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:11px; }
+.nexora-admin-report-reason b { color:#e7e0f6; font-size:11px; }
+.nexora-admin-report-reason span { padding:4px 7px; border-radius:6px; background:rgba(151,115,235,.12); color:#b9a4ed; font-size:9px; text-transform:uppercase; letter-spacing:.06em; }
+.nexora-admin-report blockquote { margin:10px 0 0; padding:10px 12px; border-left:2px solid #8e6ae0; border-radius:0 7px 7px 0; background:rgba(0,0,0,.16); color:#c2bbd2; font-size:11px; overflow-wrap:anywhere; }
+.nexora-admin-report-note { margin:9px 0 0; color:#b6a8d1; font-size:10px; }
+.nexora-admin-report-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
+.nexora-admin-report-actions button { padding:7px 11px; border:1px solid rgba(160,126,236,.28); border-radius:7px; background:rgba(130,91,211,.2); color:#e7ddff; font-size:10px; cursor:pointer; }
+.nexora-admin-report-actions button.secondary { background:rgba(255,255,255,.04); color:#bdb5ce; }
+.nexora-admin-mod-status.resolved { color:#70ddb0; background:rgba(56,189,133,.1); }
+.nexora-dm-action-menu button.danger { color:#ff9b9b; }

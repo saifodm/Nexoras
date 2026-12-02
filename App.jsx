@@ -367,6 +367,9 @@ export default function App() {
   const [globalModerationReason, setGlobalModerationReason] = useState('')
   const [moderationExpiresAt, setModerationExpiresAt] = useState('')
   const [globalModerationBusy, setGlobalModerationBusy] = useState(false)
+  const [globalReports, setGlobalReports] = useState([])
+  const [reportsLoading, setReportsLoading] = useState(false)
+  const [reportStatusFilter, setReportStatusFilter] = useState('open')
   const [moderationLoading, setModerationLoading] = useState(false)
   const [moderationListTab, setModerationListTab] = useState('warnings')
   const [pendingGlobalWarnings, setPendingGlobalWarnings] = useState([])
@@ -2818,7 +2821,8 @@ export default function App() {
   async function loadGlobalModeration() {
     if (!session || !['owner', 'admin', 'moderator'].includes(userRole)) return
     setModerationLoading(true)
-    const [warningsResult, bansResult, auditResult] = await Promise.all([
+    setReportsLoading(true)
+    const [warningsResult, bansResult, auditResult, reportsResult] = await Promise.all([
       supabase.from('nexora_global_warnings')
         .select('id, user_id, issued_by, reason, created_at, expires_at, revoked_at, revoked_by')
         .order('created_at', { ascending: false }).limit(100),
@@ -2828,11 +2832,21 @@ export default function App() {
       supabase.from('nexora_global_audit_logs')
         .select('id, actor_id, target_user_id, action, reason, details, created_at')
         .order('created_at', { ascending: false }).limit(100)
+,
+      supabase.from('nexora_global_reports')
+        .select('id, reporter_id, reported_user_id, context_type, message_id, content_snapshot, reason, status, resolution_note, reviewed_by, reviewed_at, created_at')
+        .order('created_at', { ascending: false }).limit(200)
     ])
     if (warningsResult.error || bansResult.error || auditResult.error) {
       const firstError = warningsResult.error || bansResult.error || auditResult.error
       setNotice(`Could not load global moderation data: ${firstError.message}`)
     }
+    if (reportsResult.error) {
+      setGlobalReports([])
+      if (reportsResult.error.code !== '42P01' && !String(reportsResult.error.message || '').includes('nexora_global_reports')) setNotice(`Could not load reports: ${reportsResult.error.message}`)
+      else setNotice('Reports need the Nexora reports SQL migration. Run the migration included in this PR in Supabase SQL Editor.')
+    } else setGlobalReports(reportsResult.data || [])
+    setReportsLoading(false)
     setGlobalWarnings(warningsResult.data || [])
     setGlobalBans(bansResult.data || [])
     setGlobalAuditLogs(auditResult.data || [])
@@ -2843,6 +2857,50 @@ export default function App() {
     if (mainView !== 'admin' || !['moderation', 'audit'].includes(adminTab) || !['owner', 'admin', 'moderator'].includes(userRole)) return
     loadGlobalModeration()
   }, [session, mainView, adminTab, userRole])
+
+  async function reportDirectMessage(message) {
+    if (!message || message.sender_id === session?.user?.id) return
+    const reason = window.prompt('Why are you reporting this message? Please provide a short explanation.')
+    if (!reason || !reason.trim()) return
+    if (reason.trim().length > 1000) {
+      setNotice('Please keep the report reason under 1000 characters.')
+      return
+    }
+    try {
+      const { error } = await supabase.from('nexora_global_reports').insert({
+        reporter_id: session.user.id,
+        reported_user_id: message.sender_id,
+        context_type: 'direct_message',
+        message_id: String(message.id),
+        content_snapshot: String(message.content || '').slice(0, 4000),
+        reason: reason.trim()
+      })
+      if (error) throw error
+      setNotice('Report submitted. Nexora staff can now review it.')
+    } catch (error) {
+      setNotice(`Could not submit report: ${error.message || 'Unknown error'}. If this is the first report, the reports SQL migration may need to be run in Supabase.`)
+    }
+    setDmMenuMessageId('')
+  }
+
+  async function updateGlobalReport(report, status) {
+    if (!['owner', 'admin', 'moderator'].includes(userRole)) return
+    const resolutionNote = status === 'dismissed' ? window.prompt('Optional note explaining why this report is dismissed:', report.resolution_note || '') : (report.resolution_note || '')
+    if (status === 'dismissed' && resolutionNote === null) return
+    try {
+      const { error } = await supabase.from('nexora_global_reports').update({
+        status,
+        resolution_note: resolutionNote?.trim() || null,
+        reviewed_by: session.user.id,
+        reviewed_at: new Date().toISOString()
+      }).eq('id', report.id)
+      if (error) throw error
+      setGlobalReports(current => current.map(item => item.id === report.id ? { ...item, status, resolution_note: resolutionNote?.trim() || null, reviewed_by: session.user.id, reviewed_at: new Date().toISOString() } : item))
+      setNotice(status === 'resolved' ? 'Report marked as resolved.' : 'Report dismissed.')
+    } catch (error) {
+      setNotice(`Could not update report: ${error.message || 'Unknown error'}`)
+    }
+  }
 
   async function submitGlobalModeration(action) {
     if (!['owner', 'admin'].includes(userRole)) return
@@ -3388,6 +3446,29 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               </section> : adminTab === 'moderation' ? <section className="nexora-admin-moderation-page">
                 <div className="nexora-admin-section-heading"><div><span>PLATFORM SAFETY</span><h2>Global Moderation</h2><p>Issue and review platform-wide warnings and bans.</p></div><button className="nexora-admin-refresh" onClick={loadGlobalModeration} disabled={moderationLoading}><RefreshCw size={15}/> {moderationLoading ? 'Refreshing…' : 'Refresh'}</button></div>
                 {!['owner', 'admin', 'moderator'].includes(userRole) ? <div className="nexora-admin-access-card"><ShieldCheck size={24}/><strong>Staff access required</strong><p>Global moderation history is available to platform staff.</p></div> : <>
+                  <div className="nexora-admin-reports-card">
+                    <div className="nexora-admin-mod-list-heading">
+                      <div><strong>Community &amp; DM reports</strong><small>Review member-submitted reports · {globalReports.length} total</small></div>
+                      <div className="nexora-admin-mod-tabs">
+                        {['open','resolved','dismissed','all'].map(status => <button type="button" key={status} className={reportStatusFilter === status ? 'active' : ''} onClick={() => setReportStatusFilter(status)}>{status === 'open' ? 'Open' : status[0].toUpperCase()+status.slice(1)}{status === 'open' ? ` (${globalReports.filter(report => report.status === 'open').length})` : ''}</button>)}
+                      </div>
+                    </div>
+                    {reportsLoading ? <div className="nexora-admin-mod-empty"><LoaderCircle size={16} className="spin"/> Loading reports…</div> : globalReports.filter(report => reportStatusFilter === 'all' || report.status === reportStatusFilter).length === 0 ? <div className="nexora-admin-mod-empty"><ShieldCheck size={22}/> No {reportStatusFilter === 'all' ? '' : reportStatusFilter + ' '}reports.</div> : <div className="nexora-admin-report-list">
+                      {globalReports.filter(report => reportStatusFilter === 'all' || report.status === reportStatusFilter).map(report => {
+                        const reporter = allMembers.find(member => member.id === report.reporter_id)
+                        const target = allMembers.find(member => member.id === report.reported_user_id)
+                        const reviewer = allMembers.find(member => member.id === report.reviewed_by)
+                        return <article className="nexora-admin-report" key={report.id}>
+                          <div className="nexora-admin-report-top"><div><strong>{target?.display_name || 'Unknown member'}</strong><small>Reported by {reporter?.display_name || 'Nexora member'} · {new Date(report.created_at).toLocaleString()}</small></div><span className={`nexora-admin-mod-status ${report.status === 'open' ? 'active' : report.status === 'resolved' ? 'resolved' : 'revoked'}`}>{report.status}</span></div>
+                          <div className="nexora-admin-report-reason"><b>{report.reason}</b><span>{report.context_type === 'direct_message' ? 'Direct message report' : report.context_type}</span></div>
+                          {report.content_snapshot && <blockquote>{report.content_snapshot}</blockquote>}
+                          {report.resolution_note && <p className="nexora-admin-report-note">Staff note: {report.resolution_note}</p>}
+                          {report.reviewed_at && <small className="nexora-admin-report-review">Reviewed by {reviewer?.display_name || 'Staff'} · {new Date(report.reviewed_at).toLocaleString()}</small>}
+                          {report.status === 'open' && <div className="nexora-admin-report-actions"><button type="button" onClick={() => updateGlobalReport(report, 'resolved')}>Mark resolved</button><button type="button" className="secondary" onClick={() => updateGlobalReport(report, 'dismissed')}>Dismiss</button></div>}
+                        </article>
+                      })}
+                    </div>}
+                  </div>
                   {['owner', 'admin'].includes(userRole) && <div className="nexora-admin-moderation-form">
                     <div className="nexora-admin-card-heading"><div><Gavel size={18}/><strong>New moderation action</strong></div><span>GLOBAL</span></div>
                     <div className="nexora-admin-mod-form-grid">
@@ -3483,6 +3564,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   {isMine && <button type="button" onClick={() => { setDmEditingId(message.id); setDmEditDraft(message.content.startsWith('GIF:') ? '' : message.content); setDmMenuMessageId('') }}><Pencil size={15}/> Edit Message</button>}
                   <button type="button" onClick={() => { toggleDmPin(message); setDmMenuMessageId('') }}><span className="nexora-dm-context-icon">📌</span>{isPinned ? 'Unpin Message' : 'Pin Message'}</button>
                   <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(message.content); setNotice('Message copied to clipboard') } catch { setNotice('Could not copy message') } setDmMenuMessageId('') }}><Copy size={15}/> Copy Text</button>
+                  {!isMine && <button type="button" className="danger" onClick={() => reportDirectMessage(message)}><ShieldAlert size={15}/> Report Message</button>}
                   <div className="nexora-dm-context-divider"/>
                   {isMine && <button type="button" className="danger" onClick={() => { setDmMenuMessageId(''); deleteDmMessage(message) }}><X size={15}/> Delete Message</button>}
                 </div>}</div></article>})}{!dmMessages.length && <div className="nexora-dm-empty">{activeDm.status === 'pending' ? 'No message has been sent yet.' : 'This is the beginning of your private conversation.'}</div>}</div>
