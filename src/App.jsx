@@ -279,6 +279,8 @@ export default function App() {
   const [communitySettingsSaving, setCommunitySettingsSaving] = useState(false)
   const communityIconInputRef = useRef(null)
   const [communityIconUploading, setCommunityIconUploading] = useState(false)
+  const communityBannerInputRef = useRef(null)
+  const [communityBannerUploading, setCommunityBannerUploading] = useState(false)
   const [serverSettingsTab, setServerSettingsTab] = useState('overview')
   const [serverMemberSearch, setServerMemberSearch] = useState('')
   const [serverRosterSearch, setServerRosterSearch] = useState('')
@@ -1708,6 +1710,47 @@ export default function App() {
       setNotice(`Could not upload server icon: ${error.message || 'Unknown error'}`)
     } finally {
       setCommunityIconUploading(false)
+    }
+  }
+
+  async function uploadCommunityBanner(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !activeCommunityId || communityBannerUploading || !isCommunityOwnerOrGlobalOwner) return
+
+    const allowedStatic = ['image/png', 'image/jpeg', 'image/webp']
+    const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif')
+    const canUseAnimatedBanner = userRole === 'owner' || userRole === 'admin' || (isNexoraPlusMax && isCommunityOwnerOrGlobalOwner)
+    if (isGif && !canUseAnimatedBanner) {
+      setNotice('Animated server banners require Nexora Plus Max.')
+      return
+    }
+    if (!isGif && !allowedStatic.includes(file.type)) {
+      setNotice('Choose a PNG, JPG or WebP banner' + (canUseAnimatedBanner ? ', or a GIF.' : '.'))
+      return
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setNotice('Server banners must be 8 MB or smaller.')
+      return
+    }
+
+    setCommunityBannerUploading(true)
+    try {
+      const extension = isGif ? 'gif' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+      const path = `${activeCommunityId}/server-banner.${extension}`
+      const { error: uploadError } = await supabase.storage
+        .from('community-icons')
+        .upload(path, file, { upsert: true, contentType: file.type, cacheControl: '3600' })
+      if (uploadError) throw uploadError
+
+      const { data: publicData } = supabase.storage.from('community-icons').getPublicUrl(path)
+      const bannerUrl = `${publicData.publicUrl}?v=${Date.now()}`
+      setCommunitySettings(current => ({ ...current, banner_url: bannerUrl }))
+      setNotice('Banner uploaded. Preview it, then select Save Changes to publish it.')
+    } catch (error) {
+      setNotice(`Could not upload server banner: ${error.message || 'Unknown error'}`)
+    } finally {
+      setCommunityBannerUploading(false)
     }
   }
 
@@ -4202,7 +4245,17 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 <input ref={communityIconInputRef} type="file" accept={userRole === 'owner' || userRole === 'admin' ? 'image/png,image/jpeg,image/webp,image/gif' : 'image/png,image/jpeg,image/webp'} onChange={uploadCommunityIcon} hidden />
               </div>
               {isCommunityOwnerOrGlobalOwner && <>
-                <label>SERVER BANNER URL<input type="url" value={communitySettings.banner_url} onChange={event => setCommunitySettings(current => ({ ...current, banner_url: event.target.value }))} placeholder="https://example.com/banner.jpg"/></label>
+                <div className="nexora-community-banner-upload">
+                  <div className="nexora-community-icon-upload-copy"><strong>SERVER BANNER</strong><span>PNG, JPG or WebP · Up to 8 MB{(userRole === 'owner' || userRole === 'admin' || isNexoraPlusMax) ? ' · Animated GIF supported' : ''}</span></div>
+                  <div className="nexora-community-banner-actions">
+                    <button type="button" onClick={() => communityBannerInputRef.current?.click()} disabled={communityBannerUploading}>
+                      {communityBannerUploading ? 'Uploading…' : 'Upload banner'}
+                    </button>
+                    {communitySettings.banner_url && <button type="button" className="secondary" onClick={() => setCommunitySettings(current => ({ ...current, banner_url: '' }))} disabled={communityBannerUploading}>Remove</button>}
+                  </div>
+                  <input ref={communityBannerInputRef} type="file" accept={(userRole === 'owner' || userRole === 'admin' || isNexoraPlusMax) ? 'image/png,image/jpeg,image/webp,image/gif' : 'image/png,image/jpeg,image/webp'} onChange={uploadCommunityBanner} hidden />
+                </div>
+                <label>OR USE A BANNER URL<input type="url" value={communitySettings.banner_url} onChange={event => setCommunitySettings(current => ({ ...current, banner_url: event.target.value }))} placeholder="https://example.com/banner.jpg"/></label>
                 <div className="nexora-settings-footer"><span>Changes apply to this community only.</span><button type="submit" disabled={communitySettingsSaving || !communitySettings.name.trim()}>{communitySettingsSaving ? 'Saving…' : 'Save Changes'}</button></div>
               </>}
               {userRole === 'admin' && !isCommunityOwnerOrGlobalOwner && <p className="nexora-community-icon-staff-note">As a Nexora Admin, you can update this server's icon. Other server settings remain under its owner's control.</p>}
