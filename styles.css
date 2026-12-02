@@ -5136,3 +5136,9 @@ body { font-size: 13px; }
 .app-shell:has(.nexora-admin-shell) {
   grid-template-columns: 76px 250px minmax(0, 1fr) !important;
 }
+
+
+/* Server Settings also replaces the unused right-hand member roster column. */
+.app-shell:has(.nexora-server-settings) {
+  grid-template-columns: 76px 250px minmax(0, 1fr) !important;
+}
