@@ -4565,7 +4565,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               </span>
               <span className="nexora-server-roster-identity">
                 <strong style={bucket.role.isDefault ? undefined : { color: bucket.role.color || '#aeb3c2' }}>
-                  {member.display_name || 'Nexora user'}{renderMemberBadge(member.id)}{member.id === session.user.id ? ' (You)' : ''}
+                  {member.display_name || 'Nexora user'}{member.id === session.user.id ? ' (You)' : ''}
                 </strong>
               </span>
             </button>)}
