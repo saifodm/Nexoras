@@ -26,7 +26,6 @@ revoke insert, update, delete on public.nexora_elevate_boosts from anon, authent
 grant select on public.nexora_elevate_boosts to authenticated;
 
 create or replace view public.nexora_elevate_active_boosts
-with (security_invoker = true)
 as
 select
   b.id,
