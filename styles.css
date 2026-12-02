@@ -5130,3 +5130,9 @@ body { font-size: 13px; }
 .app-shell:has(.nexora-admin-shell) {
   grid-template-columns: 76px 250px minmax(0, 1fr);
 }
+
+
+/* Must override the later premium-shell !important grid declaration. */
+.app-shell:has(.nexora-admin-shell) {
+  grid-template-columns: 76px 250px minmax(0, 1fr) !important;
+}
