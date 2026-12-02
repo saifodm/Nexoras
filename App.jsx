@@ -377,15 +377,23 @@ export default function App() {
   const [roleLoading, setRoleLoading] = useState(false)
 
   useEffect(() => {
-    if (!session || userSettingsTab !== 'premium') return
+    if (!session?.user?.id) {
+      setPremiumMembership(null)
+      setPremiumMemberships([])
+      setPremiumMembershipLoading(false)
+      return
+    }
     let cancelled = false
     async function loadPremiumMemberships() {
       setPremiumMembershipLoading(true)
+      const isStaff = userRole === 'owner' || userRole === 'admin'
       let query = supabase
         .from('nexora_memberships')
         .select('user_id, plan, status, source, granted_by, starts_at, expires_at, updated_at')
         .order('updated_at', { ascending: false })
-      if (userRole !== 'owner' && userRole !== 'admin') query = query.eq('user_id', session.user.id)
+      // Always load the signed-in user's entitlement so feature checks work outside Settings.
+      // Only fetch the full membership list when staff open the membership management page.
+      if (!isStaff || userSettingsTab !== 'premium') query = query.eq('user_id', session.user.id)
       const { data, error } = await query
       if (cancelled) return
       if (error) {
@@ -393,18 +401,20 @@ export default function App() {
         setPremiumMemberships([])
         setNotice(error.code === '42P01'
           ? 'Nexora Plus needs its SQL migration. Run the migration included with this PR in Supabase SQL Editor.'
-          : `Could not load Nexora Plus memberships: ${error.message}`)
+          : 'Could not load Nexora Plus memberships: ' + error.message)
       } else {
         const rows = data || []
-        setPremiumMemberships(rows)
+        setPremiumMemberships(isStaff && userSettingsTab === 'premium' ? rows : [])
         setPremiumMembership(rows.find(item => item.user_id === session.user.id) || null)
-        setPremiumTargetUserId(current => current || allMembers[0]?.id || '')
+        if (isStaff && userSettingsTab === 'premium') {
+          setPremiumTargetUserId(current => current || allMembers[0]?.id || '')
+        }
       }
       setPremiumMembershipLoading(false)
     }
     loadPremiumMemberships()
     return () => { cancelled = true }
-  }, [session, userSettingsTab, userRole, allMembers])
+  }, [session?.user?.id, userSettingsTab, userRole, allMembers])
   const [adminTab, setAdminTab] = useState('overview')
   const [adminCommunities, setAdminCommunities] = useState([])
   const [adminCommunitiesLoading, setAdminCommunitiesLoading] = useState(false)
@@ -3621,16 +3631,16 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </section>
             <div className="nexora-plus-plan-grid">
               <article className={premiumMembershipActive && premiumMembership.plan === 'plus' ? 'nexora-plus-plan is-current' : 'nexora-plus-plan'}>
-                <div className="nexora-plus-plan-top"><span className="nexora-plus-plan-icon"><Sparkles size={19}/></span><span className="nexora-plus-plan-label">ESSENTIAL</span></div>
-                <h2>Nexora Plus</h2><p className="nexora-plus-plan-subtitle">A little more personality for your profile.</p>
-                <ul><li>Animated GIF profile pictures</li><li>Premium membership status</li><li>Access to upcoming profile themes and decorations</li></ul>
-                <span className="nexora-plus-plan-foot">Core premium membership</span>
+                <div className="nexora-plus-plan-top"><span className="nexora-plus-plan-icon"><Sparkles size={19}/></span><span className="nexora-plus-plan-label">CLASSIC</span></div>
+                <h2>Nexora Plus</h2><p className="nexora-plus-plan-subtitle">The classic premium experience for your Nexora identity.</p>
+                <ul><li>Animated GIF profile pictures</li><li>Premium membership status</li></ul>
+                <span className="nexora-plus-plan-foot">Classic perks · Profile themes and decorations are planned, not enabled yet</span>
               </article>
               <article className={premiumMembershipActive && premiumMembership.plan === 'plus_max' ? 'nexora-plus-plan is-current max' : 'nexora-plus-plan max'}>
-                <div className="nexora-plus-plan-top"><span className="nexora-plus-plan-icon"><Crown size={19}/></span><span className="nexora-plus-plan-label">ALL ACCESS</span></div>
-                <h2>Nexora Plus Max</h2><p className="nexora-plus-plan-subtitle">Everything in Plus, with extra creative tools.</p>
-                <ul><li>Everything included in Nexora Plus</li><li>Animated profile banners</li><li>Animated community icons for communities you own</li><li>Access to upcoming emoji and community perks</li></ul>
-                <span className="nexora-plus-plan-foot">Expanded premium membership</span>
+                <div className="nexora-plus-plan-top"><span className="nexora-plus-plan-icon"><Crown size={19}/></span><span className="nexora-plus-plan-label">NITRO GAMING</span></div>
+                <h2>Nexora Plus Max</h2><p className="nexora-plus-plan-subtitle">The full Nexora experience, with every Plus perk and Max-exclusive upgrades.</p>
+                <ul><li>Everything included in Nexora Plus</li><li>Animated profile banners</li><li>Animated icons for communities you own</li></ul>
+                <span className="nexora-plus-plan-foot">Max perks · Extra emoji, stickers and gaming upgrades are planned, not enabled yet</span>
               </article>
             </div>
             {['owner', 'admin'].includes(userRole) && <section className="nexora-account-card nexora-plus-admin-card">
