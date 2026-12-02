@@ -418,6 +418,8 @@ export default function App() {
   const [allMembers, setAllMembers] = useState([])
   const [selectedProfile, setSelectedProfile] = useState(null)
   const [selectedProfileAnchor, setSelectedProfileAnchor] = useState(null)
+  const [mutualProfileCommunities, setMutualProfileCommunities] = useState([])
+  const [mutualProfileCommunitiesLoading, setMutualProfileCommunitiesLoading] = useState(false)
   const [memberContextMenu, setMemberContextMenu] = useState(null)
   const [selectedProfileRoleIds, setSelectedProfileRoleIds] = useState([])
   const [profileRolesLoading, setProfileRolesLoading] = useState(false)
@@ -633,6 +635,35 @@ export default function App() {
     load()
     return () => { cancelled = true }
   }, [session])
+
+  useEffect(() => {
+    const targetUserId = selectedProfile?.id
+    const sharedCommunityIds = communities.map(community => community.id)
+    if (!targetUserId || !session?.user?.id || targetUserId === session.user.id || sharedCommunityIds.length === 0) {
+      setMutualProfileCommunities([])
+      setMutualProfileCommunitiesLoading(false)
+      return
+    }
+    let cancelled = false
+    async function loadMutualProfileCommunities() {
+      setMutualProfileCommunitiesLoading(true)
+      const { data, error } = await supabase
+        .from('community_members')
+        .select('community_id')
+        .eq('user_id', targetUserId)
+        .in('community_id', sharedCommunityIds)
+      if (cancelled) return
+      setMutualProfileCommunitiesLoading(false)
+      if (error) {
+        setMutualProfileCommunities([])
+        return
+      }
+      const mutualIds = new Set((data || []).map(row => row.community_id))
+      setMutualProfileCommunities(communities.filter(community => mutualIds.has(community.id)))
+    }
+    loadMutualProfileCommunities()
+    return () => { cancelled = true }
+  }, [selectedProfile?.id, session?.user?.id, communities])
 
   useEffect(() => {
     if (!session || !activeCommunityId || homeMode) { setChannels([]); setActiveChannel(null); setCommunityMemberIds([]); return }
@@ -4743,6 +4774,27 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             {(() => { const progress = memberProgress.xp[selectedProfile.id] || { xp: 0, level: 1 }; const level = Math.max(1, Number(progress.level) || 1); const xp = Number(progress.xp) || 0; const levelStart = 100 * (level - 1) ** 2; const nextLevel = 100 * level ** 2; const percent = Math.max(0, Math.min(100, ((xp - levelStart) / Math.max(1, nextLevel - levelStart)) * 100)); return <div className="nexora-profile-xp-progress"><div><strong>LEVEL {level}</strong><span>{xp.toLocaleString()} XP</span></div><i><span style={{ width: `${percent}%` }}/></i><small>{Math.max(0, nextLevel - xp).toLocaleString()} XP to level {level + 1}</small></div> })()}
             </div>
             <div className="nexora-profile-divider"/>
+            {selectedProfile.id !== session.user.id && (
+              <div className="nexora-profile-section nexora-profile-mutual-section">
+                <h3>MUTUAL SERVERS</h3>
+                {mutualProfileCommunitiesLoading ? (
+                  <p className="nexora-profile-roles-empty">Finding shared servers…</p>
+                ) : mutualProfileCommunities.length > 0 ? (
+                  <div className="nexora-profile-mutual-servers">
+                    {mutualProfileCommunities.map(community => (
+                      <span className="nexora-profile-mutual-server" key={community.id}>
+                        {community.icon_url
+                          ? <img src={community.icon_url} alt="" />
+                          : <span className="nexora-profile-mutual-server-fallback">{initials(community.name)}</span>}
+                        <span>{community.name}</span>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="nexora-profile-roles-empty">No shared servers yet</p>
+                )}
+              </div>
+            )}
             {activeCommunity && communityMemberIds.includes(selectedProfile.id) && (
               <div className="nexora-profile-section nexora-profile-roles-section">
                 <div className="nexora-profile-roles-heading">
@@ -4810,7 +4862,19 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <div className="nexora-profile-status-line">
                 <span className={`nexora-status-dot ${onlineIds.has(selectedProfile.id) ? 'is-online' : 'is-offline'}`}/>
                 {onlineIds.has(selectedProfile.id) ? 'Online' : 'Offline'}
+                {selectedProfile.id !== session.user.id && (
+              <div className="nexora-profile-actions nexora-profile-connection-actions">
+                <button type="button" className="nexora-profile-message-action" onClick={() => {
+                  const memberId = selectedProfile.id
+                  setSelectedProfile(null)
+                  setSelectedProfileAnchor(null)
+                  openDirectMessage(memberId)
+                }}>
+                  <MessageSquare size={15}/> Message
+                </button>
               </div>
+            )}
+          </div>
             </div>
           </div>
         </section>
