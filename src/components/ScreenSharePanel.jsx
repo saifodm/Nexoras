@@ -24,10 +24,8 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
   const streamRef = useRef(null)
   const remoteStreamsRef = useRef({})
   const liveHostsRef = useRef({})
-  const membersRef = useRef(members)
   const peersRef = useRef(new Map())
   const pendingOffersRef = useRef(new Set())
-  membersRef.current = members
 
   function sendSignal(targetId, payload) {
     const channel = channelRef.current
@@ -290,8 +288,10 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
   }, [localStream, remoteStreams, userId, onLiveSharesChange])
 
   useEffect(() => {
-    onLiveUsersChange?.(liveHosts)
-  }, [liveHosts, onLiveUsersChange])
+    const activeUsers = { ...liveHosts }
+    if (localStream && userId) activeUsers[userId] = true
+    onLiveUsersChange?.(activeUsers)
+  }, [liveHosts, localStream, userId, onLiveUsersChange])
 
   return <section className="nexora-screen-share-panel">
     <div className="nexora-screen-share-heading">
@@ -302,7 +302,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
     </div>
     {captureError && <p className="nexora-screen-share-error" role="alert">{captureError}</p>}
     {!localStream && !Object.keys(remoteStreams).length && !Object.keys(liveHosts).length && <div className="nexora-live-empty-stage"><span><MonitorUp size={28}/></span><strong>No one is sharing their screen</strong><p>When someone goes live, their stream will appear here.</p><button type="button" onClick={openSourcePicker} disabled={!ready || !roomId}><MonitorUp size={16}/> Share your screen</button></div>}
-    {!localStream && Object.keys(liveHosts).length > 0 && <div className="nexora-live-invite-list">
+    {Object.keys(liveHosts).length > 0 && <div className="nexora-live-invite-list">
       {Object.keys(liveHosts).map(hostId => {
         const host = members.find(member => member.user_id === hostId)
         const joined = Boolean(remoteStreams[hostId])
