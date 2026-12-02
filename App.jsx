@@ -3291,7 +3291,7 @@ export default function App() {
   useEffect(() => {
     if (!session?.user?.id) { setMemberProgress({ xp: {}, badges: {} }); return }
     refreshMemberProgress()
-    supabase.rpc('nexora_claim_daily_xp').then(({ error }) => { if (!error) refreshMemberProgress() })
+    supabase.rpc('nexora_claim_daily_xp').then(({ error }) => { if (!error) refreshMemberProgress() }).catch(() => {})
   }, [session?.user?.id])
 
   async function loadAdminAnalytics() {
