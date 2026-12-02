@@ -4469,7 +4469,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               </span>
               <span className="nexora-server-roster-identity">
                 <strong style={bucket.role.isDefault ? undefined : { color: bucket.role.color || '#aeb3c2' }}>
-                  {member.display_name || 'Nexora user'}{member.id === session.user.id ? ' (You)' : ''}
+                  {member.display_name || 'Nexora user'}{renderMemberBadge(member.id)}{member.id === session.user.id ? ' (You)' : ''}
                 </strong>
               </span>
             </button>)}
@@ -4524,6 +4524,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <div className="nexora-profile-identity">
               <h2 style={highestRoleForMember(selectedProfile.id) ? { color: highestRoleForMember(selectedProfile.id).color } : undefined}>{selectedProfile.display_name || 'Nexora user'}</h2>
               <p className="nexora-profile-user-tag">{renderMemberBadge(selectedProfile.id)}{userTagLabel(selectedProfile.user_tag)} · {selectedProfile.id === session.user.id ? session.user.email : 'Nexora member'}</p>
+            {(() => { const progress = memberProgress.xp[selectedProfile.id] || { xp: 0, level: 1 }; const level = Math.max(1, Number(progress.level) || 1); const xp = Number(progress.xp) || 0; const levelStart = 100 * (level - 1) ** 2; const nextLevel = 100 * level ** 2; const percent = Math.max(0, Math.min(100, ((xp - levelStart) / Math.max(1, nextLevel - levelStart)) * 100)); return <div className="nexora-profile-xp-progress"><div><strong>LEVEL {level}</strong><span>{xp.toLocaleString()} XP</span></div><i><span style={{ width: `${percent}%` }}/></i><small>{Math.max(0, nextLevel - xp).toLocaleString()} XP to level {level + 1}</small></div> })()}
             </div>
             <div className="nexora-profile-divider"/>
             {activeCommunity && communityMemberIds.includes(selectedProfile.id) && (
