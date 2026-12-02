@@ -242,6 +242,26 @@ $$;
 revoke all on function public.nexora_admin_manage_elevate_boost(uuid, boolean) from public, anon;
 grant execute on function public.nexora_admin_manage_elevate_boost(uuid, boolean) to authenticated;
 
+-- A boost stops counting if its owner leaves or is removed from the server.
+create or replace function public.nexora_elevate_unassign_on_member_leave()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  update public.nexora_elevate_boosts
+  set community_id = null, updated_at = now()
+  where user_id = old.user_id and community_id = old.community_id;
+  return old;
+end;
+$;
+
+drop trigger if exists nexora_elevate_member_leave on public.community_members;
+create trigger nexora_elevate_member_leave
+after delete on public.community_members
+for each row execute function public.nexora_elevate_unassign_on_member_leave();
+
 -- Existing Plus Max members receive their two account boosts immediately.
 do $$
 declare r record;
