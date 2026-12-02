@@ -23,7 +23,6 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
   const openSourcePickerRef = useRef(null)
   const streamRef = useRef(null)
   const remoteStreamsRef = useRef({})
-  const liveHostsRef = useRef({})
   const peersRef = useRef(new Map())
   const pendingOffersRef = useRef(new Set())
 
@@ -204,7 +203,6 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
         const next = { ...current }
         if (payload.live) next[payload.hostId] = true
         else delete next[payload.hostId]
-        liveHostsRef.current = next
         return next
       })
     })
@@ -251,7 +249,6 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
       })
       if (streamRef.current) channelRef.current?.send({ type: 'broadcast', event: 'screen-live', payload: { hostId: userId, live: false } })
       remoteStreamsRef.current = {}
-      liveHostsRef.current = {}
       onLiveSharesChange?.({})
       onLiveUsersChange?.({})
       setReady(false)
