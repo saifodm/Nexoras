@@ -3276,10 +3276,9 @@ export default function App() {
   }
   function renderMemberBadge(userId) {
     const badges = memberProgress.badges[userId] || []
-    const badge = badges.find(item => item.badge_key === 'gamer') || badges[0]
-    if (!badge) return null
+    if (!badges.length) return null
     const labels = { gamer: 'Gamer', creator: 'Creator', artist: 'Artist', developer: 'Developer', 'community-builder': 'Community Builder', 'active-member': 'Active Member', veteran: 'Veteran', legend: 'Legend' }
-    return <span className={`nexora-earned-badge badge-${badge.badge_key}`} title={badge.source === 'xp' ? 'Earned through Nexora XP' : 'Awarded by Nexora staff'}><Sparkles size={11}/>{labels[badge.badge_key] || 'Nexora Badge'}</span>
+    return <>{badges.map(badge => <span key={badge.badge_key} className={`nexora-earned-badge badge-${badge.badge_key}`} title={badge.source === 'xp' ? 'Earned through Nexora XP' : 'Awarded by Nexora staff'}><Sparkles size={11}/>{labels[badge.badge_key] || 'Nexora Badge'}</span>)}</>
   }
   async function manageGlobalBadge(targetUserId, badgeKey, grant) {
     if (!['owner', 'admin'].includes(userRole) || !targetUserId || badgeActionBusy) return
