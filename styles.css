@@ -5723,3 +5723,36 @@ body { font-size: 13px; }
 .nexora-decoration-options button strong { font-size:11px; }
 .nexora-decoration-options button small { color:#a0a2b1; font-size:10px; text-align:center; }
 @media(prefers-reduced-motion:reduce){.nexora-avatar-decoration::after{animation:none!important}.nexora-decoration-options button{transition:none!important}}
+
+
+/* Nexora profile themes */
+.nexora-profile-theme-picker { margin:16px 0; padding:16px; border:1px solid rgba(255,255,255,.08); border-radius:13px; background:rgba(255,255,255,.025); }
+.nexora-profile-theme-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(104px,1fr)); gap:9px; }
+.nexora-profile-theme-options button { display:flex; min-width:0; flex-direction:column; align-items:center; gap:7px; padding:11px 8px; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:#191b25; color:#f2f3f5; cursor:pointer; }
+.nexora-profile-theme-options button.selected { border-color:#9b83ff; background:rgba(123,104,238,.12); box-shadow:0 0 0 1px rgba(143,124,255,.18); }
+.nexora-profile-theme-options button:disabled { opacity:.42; cursor:not-allowed; }
+.nexora-profile-theme-options button strong { font-size:11px; }
+.nexora-profile-theme-options button small { color:#a0a2b1; font-size:10px; text-align:center; }
+.nexora-theme-swatch { display:block; width:100%; height:34px; border-radius:7px; background:linear-gradient(120deg,#34306f,#5550b8,#242b55); }
+.nexora-theme-swatch.theme-violet { background:linear-gradient(120deg,#3b246f,#9b72f4,#271b48); }
+.nexora-theme-swatch.theme-ocean { background:linear-gradient(120deg,#123b58,#38a8c8,#182c55); }
+.nexora-theme-swatch.theme-sunset { background:linear-gradient(120deg,#71354f,#f08b62,#42254e); }
+.nexora-theme-swatch.theme-aurora { background:linear-gradient(120deg,#155b65,#8064d8,#d16ba5); }
+.nexora-theme-swatch.theme-prism { background:linear-gradient(120deg,#d45dba,#6b62db,#3bbbd2,#8fcf8c); }
+.nexora-theme-live-preview { overflow:hidden; margin-top:12px; border:1px solid rgba(255,255,255,.1); border-radius:11px; background:#20222b; }
+.nexora-theme-preview-banner { height:54px; background:linear-gradient(120deg,#34306f,#5550b8,#242b55); }
+.nexora-theme-live-preview>div:last-child { display:flex; flex-direction:column; gap:4px; padding:10px 12px; }
+.nexora-theme-live-preview strong { color:#f5f0ff; font-size:12px; }
+.nexora-theme-live-preview small { color:#a9a2bb; font-size:10px; }
+.nexora-profile-card.profile-theme-violet { background:#211a32; border-color:rgba(174,132,255,.42); }
+.nexora-profile-card.profile-theme-violet .nexora-profile-banner:not(.has-custom-banner),.nexora-theme-live-preview.profile-theme-violet .nexora-theme-preview-banner { background:linear-gradient(115deg,#3b246f,#9b72f4 52%,#271b48); }
+.nexora-profile-card.profile-theme-ocean { background:#142532; border-color:rgba(83,190,224,.4); }
+.nexora-profile-card.profile-theme-ocean .nexora-profile-banner:not(.has-custom-banner),.nexora-theme-live-preview.profile-theme-ocean .nexora-theme-preview-banner { background:linear-gradient(115deg,#123b58,#38a8c8 52%,#182c55); }
+.nexora-profile-card.profile-theme-sunset { background:#30202c; border-color:rgba(240,139,98,.4); }
+.nexora-profile-card.profile-theme-sunset .nexora-profile-banner:not(.has-custom-banner),.nexora-theme-live-preview.profile-theme-sunset .nexora-theme-preview-banner { background:linear-gradient(115deg,#71354f,#f08b62 52%,#42254e); }
+.nexora-profile-card.profile-theme-aurora { background:#182b30; border-color:rgba(87,230,208,.42); }
+.nexora-profile-card.profile-theme-aurora .nexora-profile-banner:not(.has-custom-banner),.nexora-theme-live-preview.profile-theme-aurora .nexora-theme-preview-banner { background:linear-gradient(115deg,#155b65,#8064d8 52%,#d16ba5); }
+.nexora-profile-card.profile-theme-prism { background:#29223a; border-color:rgba(181,139,255,.5); }
+.nexora-profile-card.profile-theme-prism .nexora-profile-banner:not(.has-custom-banner),.nexora-theme-live-preview.profile-theme-prism .nexora-theme-preview-banner { background:linear-gradient(115deg,#d45dba,#6b62db 45%,#3bbbd2 75%,#8fcf8c); }
+.nexora-profile-card[class*="profile-theme-"] .nexora-profile-divider { background:rgba(255,255,255,.14); }
+@media(prefers-reduced-motion:reduce){.nexora-profile-theme-options button{transition:none!important}}
