@@ -3868,6 +3868,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           </div>
         </>}
       </div>
+      {activeCommunity?.banner_url && !homeMode && <div className="nexora-server-sidebar-banner"><img src={activeCommunity.banner_url} alt="" /></div>}
       <div className="sidebar-search" onClick={() => setSearchOpen(v => !v)}><Search size={15}/><span>Search messages</span><kbd>Ctrl K</kbd></div>
       {searchOpen && <input className="search-input" autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder="Search this channel…"/>}
       {homeMode && <>
