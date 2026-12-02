@@ -343,6 +343,7 @@ export default function App() {
   const [profileRoleSaving, setProfileRoleSaving] = useState(false)
   const [profileRolePickerOpen, setProfileRolePickerOpen] = useState(false)
   const [mainView, setMainView] = useState('channels')
+  const [userSettingsTab, setUserSettingsTab] = useState('account')
   const [homeMode, setHomeMode] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [userRole, setUserRole] = useState(null)
@@ -3158,7 +3159,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           <aside className="nexora-voice-settings-nav nexora-user-settings-nav">
             <div className="nexora-voice-settings-brand"><span><Settings size={18}/></span><div><strong>USER SETTINGS</strong><small>Manage your Nexora experience</small></div></div>
             <div className="nexora-user-settings-group"><span>MY ACCOUNT</span>
-              <button type="button" disabled><Users size={15}/> My Account <small>Coming soon</small></button>
+              <button type="button" className={userSettingsTab === 'account' ? 'active' : ''} onClick={() => setUserSettingsTab('account')}><Users size={15}/> My Account</button>
               <button type="button" disabled><Info size={15}/> Profiles <small>Coming soon</small></button>
               <button type="button" disabled><ShieldCheck size={15}/> Privacy &amp; Safety <small>Coming soon</small></button>
               <button type="button" disabled><ClipboardList size={15}/> Authorized Apps <small>Coming soon</small></button>
@@ -3168,12 +3169,30 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" disabled><MessageSquare size={15}/> Chat &amp; Messages <small>Coming soon</small></button>
               <button type="button" disabled><Sparkles size={15}/> Appearance <small>Coming soon</small></button>
               <button type="button" disabled><Settings size={15}/> Accessibility <small>Coming soon</small></button>
-              <button type="button" className="nexora-voice-settings-nav-item active"><Mic size={15}/> Voice &amp; Video</button>
+              <button type="button" className={userSettingsTab === 'voice' ? 'active' : ''} onClick={() => setUserSettingsTab('voice')}><Mic size={15}/> Voice &amp; Video</button>
               <button type="button" disabled><Zap size={15}/> Advanced <small>Coming soon</small></button>
             </div>
             <div className="nexora-voice-settings-nav-note">Voice settings are saved on this device.</div>
           </aside>
-          <section className="nexora-voice-settings-content">
+          {userSettingsTab === 'account' ? <section className="nexora-voice-settings-content nexora-account-settings-content">
+            <div className="nexora-voice-settings-heading"><span>MY ACCOUNT</span><h1>Account Information</h1><p>Manage your Nexora identity and the details connected to your account.</p></div>
+            <section className="nexora-account-card">
+              <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">PROFILE</span><h2>Your Nexora identity</h2><p>This is how other members see you across Nexora.</p></div><button type="button" onClick={openOwnProfileEditor}>Edit Profile</button></div>
+              <div className="nexora-account-identity">
+                <div className="nexora-account-avatar-wrap"><Avatar name={profile?.display_name || 'Nexora user'} url={profile?.avatar_url} className="nexora-account-avatar"/><button type="button" onClick={() => avatarInputRef.current?.click()} disabled={uploadingAvatar}>{uploadingAvatar ? 'Uploading…' : 'Change avatar'}</button></div>
+                <div className="nexora-account-identity-copy"><strong>{profile?.display_name || 'Nexora user'}</strong><span>{userTagLabel(profile?.user_tag)}</span><small>Your display name and profile details are visible to other Nexora members.</small></div>
+              </div>
+            </section>
+            <section className="nexora-account-card">
+              <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">ACCOUNT DETAILS</span><h2>Personal information</h2><p>Information associated with your signed-in account.</p></div></div>
+              <div className="nexora-account-detail-list">
+                <div className="nexora-account-detail"><span>EMAIL ADDRESS</span><strong>{session?.user?.email || 'Not available'}</strong><small>Your sign-in email address.</small></div>
+                <div className="nexora-account-detail"><span>DISPLAY NAME</span><strong>{profile?.display_name || 'Nexora user'}</strong><small>Change this from the Edit Profile button above.</small></div>
+                <div className="nexora-account-detail"><span>NEXORA TAG</span><strong>{userTagLabel(profile?.user_tag)}</strong><small>Share this tag so friends can find the right account.</small></div>
+              </div>
+            </section>
+            <div className="nexora-account-settings-footer">Your account is secured by Supabase authentication. Never share your password or sign-in codes with anyone.</div>
+          </section> : <section className="nexora-voice-settings-content">
             <div className="nexora-voice-settings-heading"><span>VOICE &amp; VIDEO</span><h1>Audio Settings</h1><p>Choose your microphone and speakers, adjust levels, and fine-tune how Nexora processes your voice.</p></div>
             <div className="nexora-voice-settings-grid">
               <section className="nexora-audio-card nexora-audio-device-card">
@@ -3211,7 +3230,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </section>
             {voiceSettingsError && <div className="nexora-audio-error"><AlertCircle size={16}/>{voiceSettingsError}</div>}
             <div className="nexora-audio-settings-footer">Nexora audio settings are stored locally on this device. Your microphone is only accessed when you test it or join a voice room.</div>
-          </section>
+          </section>}
         </div>
       </> : mainView === 'server-settings' ? <>
         <header className="chat-header"><div className="channel-heading"><Settings size={20}/><strong>Server Settings</strong><span className="header-separator"/><span className="channel-description">{activeCommunity?.name || 'Community'}</span></div><button type="button" className="nexora-settings-back" onClick={() => setMainView('channels')}>Back to server</button></header>
