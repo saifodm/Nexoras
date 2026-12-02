@@ -6070,3 +6070,64 @@ body { font-size: 13px; }
 .nexora-friend-row .nexora-favorite-button:hover { color:#f3c969; background:rgba(243,201,105,.1); }
 .nexora-friend-row .nexora-favorite-button.active { color:#f3c969; border-color:rgba(243,201,105,.24); background:rgba(243,201,105,.09); }
 @media (max-width: 1050px) { .nexora-friends-list-heading { align-items:flex-start; flex-direction:column; } .nexora-friends-list-search { width:100%; } }
+
+
+/* Nexora v0.9 — richer member profile connections */
+.nexora-profile-mutual-servers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nexora-profile-mutual-server {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 9px 6px 6px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 9px;
+  background: rgba(255,255,255,.045);
+  color: #e3e5ed;
+  font-size: 11px;
+}
+.nexora-profile-mutual-server > img,
+.nexora-profile-mutual-server-fallback {
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.nexora-profile-mutual-server-fallback {
+  display: grid;
+  place-items: center;
+  background: #39304f;
+  color: #d7c8ff;
+  font-size: 9px;
+  font-weight: 800;
+}
+.nexora-profile-mutual-server > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nexora-profile-connection-actions {
+  padding-top: 4px;
+}
+.nexora-profile-message-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: #5865f2;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.nexora-profile-message-action:hover {
+  background: #4752c4;
+}
