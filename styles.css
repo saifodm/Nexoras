@@ -4965,3 +4965,72 @@ button:focus-visible, [role="button"]:focus-visible, input:focus-visible, textar
     transform: none !important;
   }
 }
+
+
+/* Nexora — clickable member profile preview triggers */
+.nexora-member-profile-trigger,
+.nexora-message-author {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.nexora-member-profile-trigger:focus-visible,
+.nexora-message-author:focus-visible {
+  outline: 2px solid #a98aff;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.nexora-message-profile-trigger {
+  display: inline-flex;
+  align-self: flex-start;
+  flex: 0 0 auto;
+  border-radius: 12px;
+}
+.nexora-message-profile-trigger .avatar {
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.nexora-message-profile-trigger:hover .avatar {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 2px rgba(169,138,255,.45);
+}
+.nexora-message-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 750;
+  line-height: inherit;
+}
+.nexora-message-author:hover {
+  text-decoration: underline;
+  text-decoration-color: rgba(190,166,255,.75);
+  text-underline-offset: 3px;
+}
+.nexora-voice-profile-trigger {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  color: inherit;
+  text-align: left;
+}
+.nexora-voice-profile-trigger > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nexora-voice-profile-trigger:hover > span:last-child {
+  color: #c4adff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.nexora-sidebar-voice-member .nexora-voice-profile-trigger {
+  flex: 1 1 auto;
+}
+.nexora-voice-presence-member .nexora-voice-profile-trigger {
+  flex: 1 1 auto;
+}
