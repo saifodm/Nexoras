@@ -4249,7 +4249,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <span className="nexora-voice-participant-avatar"><Avatar name={member.display_name} url={member.avatar_url}/></span>
               <strong>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</strong>
               {voiceLiveShares[member.user_id] && <span className="nexora-live-badge"><i/> LIVE</span>}
-              <span className="nexora-voice-participant-flags">{member.mic_muted && <MicOff size={15}/ >}{member.deafened && <VolumeX size={15}/>}</span>
+              <span className="nexora-voice-participant-flags">{member.mic_muted && <MicOff size={15}/>}{member.deafened && <VolumeX size={15}/>}</span>
             </div>)}
           </div>}
           {joinedVoiceChannelId && <div className="nexora-voice-bottom-dock">
