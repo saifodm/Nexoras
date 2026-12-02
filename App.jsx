@@ -3082,12 +3082,25 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
     </aside>
     <section className={`chat-panel ${mainView === 'voice-settings' ? 'nexora-chat-panel-voice-settings' : ''}`}>
       {mainView === 'voice-settings' ? <>
-        <header className="chat-header"><div className="channel-heading"><AudioLines size={20}/><strong>Voice &amp; Audio Settings</strong><span className="header-separator"/><span className="channel-description">Personal audio controls</span></div><button type="button" className="nexora-settings-back" onClick={() => setMainView(joinedVoiceChannelId ? 'voice-room' : 'channels')}>Back</button></header>
+        <header className="chat-header nexora-user-settings-header"><div className="channel-heading"><Settings size={20}/><strong>User Settings</strong><span className="header-separator"/><span className="channel-description">Personal preferences</span></div><button type="button" className="nexora-settings-close" aria-label="Close settings" title="Close settings" onClick={() => setMainView(joinedVoiceChannelId ? 'voice-room' : 'channels')}><X size={19}/></button></header>
         <div className="nexora-voice-settings-page">
-          <aside className="nexora-voice-settings-nav">
-            <div className="nexora-voice-settings-brand"><span><AudioLines size={18}/></span><div><strong>VOICE SETTINGS</strong><small>Personal preferences</small></div></div>
-            <div className="nexora-voice-settings-nav-item active"><Mic size={16}/> Voice &amp; Video</div>
-            <div className="nexora-voice-settings-nav-note">Changes are saved automatically on this device.</div>
+          <aside className="nexora-voice-settings-nav nexora-user-settings-nav">
+            <div className="nexora-voice-settings-brand"><span><Settings size={18}/></span><div><strong>USER SETTINGS</strong><small>Manage your Nexora experience</small></div></div>
+            <div className="nexora-user-settings-group"><span>MY ACCOUNT</span>
+              <button type="button" disabled><Users size={15}/> My Account <small>Coming soon</small></button>
+              <button type="button" disabled><Info size={15}/> Profiles <small>Coming soon</small></button>
+              <button type="button" disabled><ShieldCheck size={15}/> Privacy &amp; Safety <small>Coming soon</small></button>
+              <button type="button" disabled><ClipboardList size={15}/> Authorized Apps <small>Coming soon</small></button>
+            </div>
+            <div className="nexora-user-settings-group"><span>APP SETTINGS</span>
+              <button type="button" disabled><Bell size={15}/> Notifications <small>Coming soon</small></button>
+              <button type="button" disabled><MessageSquare size={15}/> Chat &amp; Messages <small>Coming soon</small></button>
+              <button type="button" disabled><Sparkles size={15}/> Appearance <small>Coming soon</small></button>
+              <button type="button" disabled><Settings size={15}/> Accessibility <small>Coming soon</small></button>
+              <button type="button" className="nexora-voice-settings-nav-item active"><Mic size={15}/> Voice &amp; Video</button>
+              <button type="button" disabled><Zap size={15}/> Advanced <small>Coming soon</small></button>
+            </div>
+            <div className="nexora-voice-settings-nav-note">Voice settings are saved on this device.</div>
           </aside>
           <section className="nexora-voice-settings-content">
             <div className="nexora-voice-settings-heading"><span>VOICE &amp; VIDEO</span><h1>Audio Settings</h1><p>Choose your microphone and speakers, adjust levels, and fine-tune how Nexora processes your voice.</p></div>
