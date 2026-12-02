@@ -3831,7 +3831,9 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       <div className="rail-bottom"><button onClick={() => setNotice('Nexora support is coming soon')}><CircleHelp size={18}/></button></div>
     </aside>
     <aside className="channel-sidebar">
-      <div className="workspace-switch-wrap">
+      <div className={`nexora-server-header ${activeCommunity?.banner_url && !homeMode ? "has-banner" : ""}`}>
+        {activeCommunity?.banner_url && !homeMode && <div className="nexora-server-sidebar-banner"><img src={activeCommunity.banner_url} alt="" /></div>}
+          <div className="workspace-switch-wrap">
         <button type="button" className="workspace-switch" aria-expanded={communityMenuOpen} onClick={() => setCommunityMenuOpen(open => !open)}>
           <span className="workspace-logo">{activeCommunity?.icon_url ? <img src={activeCommunity.icon_url} alt=""/> : (activeCommunity?.name || 'N').slice(0, 1).toUpperCase()}</span>
           <span className="workspace-name">{activeCommunity?.name || 'Community'}<small>Community</small></span>
@@ -3869,7 +3871,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           </div>
         </>}
       </div>
-      {activeCommunity?.banner_url && !homeMode && <div className="nexora-server-sidebar-banner"><img src={activeCommunity.banner_url} alt="" /></div>}
+</div>
       {!homeMode && activeCommunity && <section className="nexora-server-boost-goal" aria-label="Server boost goal">
         <div className="nexora-server-boost-heading"><span><Zap size={13}/> Boost Goal</span><strong>0 / 2</strong></div>
         <div className="nexora-server-boost-track" role="progressbar" aria-label="Server boost goal progress" aria-valuemin={0} aria-valuemax={2} aria-valuenow={0}><span /></div>
