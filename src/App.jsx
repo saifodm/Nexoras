@@ -282,6 +282,11 @@ export default function App() {
   const communityBannerInputRef = useRef(null)
   const [communityBannerUploading, setCommunityBannerUploading] = useState(false)
   const [serverSettingsTab, setServerSettingsTab] = useState('overview')
+  const [automodSettings, setAutomodSettings] = useState({ block_invites: false, block_external_links: false, block_banned_words: false, anti_spam: false, max_messages_per_10_seconds: 6, banned_words: [] })
+  const [automodWordsDraft, setAutomodWordsDraft] = useState('')
+  const [automodEvents, setAutomodEvents] = useState([])
+  const [automodLoading, setAutomodLoading] = useState(false)
+  const [automodSaving, setAutomodSaving] = useState(false)
   const [serverMemberSearch, setServerMemberSearch] = useState('')
   const [serverRosterSearch, setServerRosterSearch] = useState('')
   const [auditLogs, setAuditLogs] = useState([])
@@ -1453,8 +1458,9 @@ export default function App() {
     setBusy(true)
     const payload = { channel_id: activeChannel, user_id: session.user.id, content }
     if (channelReplyTo?.id) payload.reply_to_id = channelReplyTo.id
-    const { error } = await supabase.from('messages').insert(payload)
+    const { data: insertedMessage, error } = await supabase.from('messages').insert(payload).select('id').maybeSingle()
     if (error) setNotice(`Message not sent: ${error.message}`)
+    else if (!insertedMessage?.id) setNotice('AutoMod blocked that message. Check the server rules before trying again.')
     else { setChannelReplyTo(null); handleChannelDraftChange(''); refreshMemberProgress() }
     setBusy(false)
   }
@@ -1646,6 +1652,51 @@ export default function App() {
     setModerationDialog(null)
     setModerationReason('')
     setNotice(`${target?.display_name || 'Member'} ${action === 'ban' ? 'banned' : 'kicked'} from the community.`)
+  }
+
+  async function loadCommunityAutomod() {
+    if (!activeCommunityId || !(isCommunityOwnerOrGlobalOwner || userRole === 'admin')) {
+      setAutomodEvents([])
+      return
+    }
+    setAutomodLoading(true)
+    const [settingsResult, eventsResult] = await Promise.all([
+      supabase.from('nexora_automod_settings').select('block_invites, block_external_links, block_banned_words, anti_spam, max_messages_per_10_seconds, banned_words').eq('community_id', activeCommunityId).maybeSingle(),
+      supabase.from('nexora_automod_events').select('id, user_id, channel_id, rule_key, reason, content_excerpt, created_at').eq('community_id', activeCommunityId).order('created_at', { ascending: false }).limit(100)
+    ])
+    setAutomodLoading(false)
+    if (settingsResult.error || eventsResult.error) {
+      const error = settingsResult.error || eventsResult.error
+      setNotice(`Could not load AutoMod: ${error.message}`)
+      return
+    }
+    const defaults = { block_invites: false, block_external_links: false, block_banned_words: false, anti_spam: false, max_messages_per_10_seconds: 6, banned_words: [] }
+    const settings = { ...defaults, ...(settingsResult.data || {}) }
+    setAutomodSettings(settings)
+    setAutomodWordsDraft((settings.banned_words || []).join('\n'))
+    setAutomodEvents(eventsResult.data || [])
+  }
+
+  async function saveCommunityAutomod(event) {
+    event.preventDefault()
+    if (!activeCommunityId || automodSaving || !(isCommunityOwnerOrGlobalOwner || userRole === 'admin')) return
+    const bannedWords = [...new Set(automodWordsDraft.split(/[\n,]/).map(word => word.trim().toLowerCase()).filter(Boolean))].slice(0, 30)
+    setAutomodSaving(true)
+    const { error } = await supabase.rpc('nexora_automod_save_settings', {
+      _community_id: activeCommunityId,
+      _block_invites: automodSettings.block_invites,
+      _block_external_links: automodSettings.block_external_links,
+      _block_banned_words: automodSettings.block_banned_words,
+      _anti_spam: automodSettings.anti_spam,
+      _max_messages_per_10_seconds: Number(automodSettings.max_messages_per_10_seconds) || 6,
+      _banned_words: bannedWords
+    })
+    setAutomodSaving(false)
+    if (error) { setNotice(`Could not save AutoMod settings: ${error.message}`); return }
+    setAutomodSettings(current => ({ ...current, banned_words: bannedWords }))
+    setAutomodWordsDraft(bannedWords.join('\n'))
+    setNotice('AutoMod settings saved.')
+    await loadCommunityAutomod()
   }
 
   async function createChannel(e) {
@@ -3004,6 +3055,7 @@ export default function App() {
     .sort((a, b) => (Number(b.position) || 0) - (Number(a.position) || 0))[0] || null
   const canManageCommunityRoles = Boolean(isCommunityOwnerOrGlobalOwner || (myHighestCommunityRole?.permissions?.manage_roles === true))
   const canViewAuditLog = Boolean(isCommunityOwnerOrGlobalOwner || communityRoles.some(role => myCommunityRoleIds.includes(role.id) && role.permissions?.view_audit_log === true))
+  const canManageAutomod = Boolean(isCommunityOwnerOrGlobalOwner || userRole === 'admin')
 
   function openMemberProfilePreview(memberOrId, event) {
     const source = typeof memberOrId === 'string'
@@ -4395,7 +4447,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </> : mainView === 'server-settings' ? <>
         <header className="chat-header"><div className="channel-heading"><Settings size={20}/><strong>Server Settings</strong><span className="header-separator"/><span className="channel-description">{activeCommunity?.name || 'Community'}</span></div><button type="button" className="nexora-settings-back" onClick={() => setMainView('channels')}>Back to server</button></header>
         <div className="nexora-server-settings">
-          <aside className="nexora-settings-nav"><span className="nexora-settings-nav-title">{activeCommunity?.name || 'SERVER'}</span>{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'overview' ? 'active' : ''} onClick={() => setServerSettingsTab('overview')}><Info size={16}/> Overview</button><button className={serverSettingsTab === 'members' ? 'active' : ''} onClick={() => setServerSettingsTab('members')}><Users size={16}/> Members</button></>}{canManageCommunityRoles && <button className={serverSettingsTab === 'roles' ? 'active' : ''} onClick={() => { setServerSettingsTab('roles'); setCommunityRoleEditorOpen(false); loadCommunityRoles() }}><ShieldCheck size={16}/> Roles</button>}{isCommunityOwnerOrGlobalOwner && <><button disabled><Hash size={16}/> Channels <small>Coming soon</small></button><button disabled><UserPlus size={16}/> Invites <small>Coming soon</small></button><button className={serverSettingsTab === 'moderation' ? 'active' : ''} onClick={() => { setServerSettingsTab('moderation'); loadCommunityBans() }}><Gavel size={16}/> Moderation</button></>}{canViewAuditLog && <button className={serverSettingsTab === 'audit-log' ? 'active' : ''} onClick={() => { setServerSettingsTab('audit-log'); setAuditFilter('all'); setAuditSearch('') }}><ClipboardList size={16}/> Audit Log</button>}</aside>
+          <aside className="nexora-settings-nav"><span className="nexora-settings-nav-title">{activeCommunity?.name || 'SERVER'}</span>{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'overview' ? 'active' : ''} onClick={() => setServerSettingsTab('overview')}><Info size={16}/> Overview</button><button className={serverSettingsTab === 'members' ? 'active' : ''} onClick={() => setServerSettingsTab('members')}><Users size={16}/> Members</button></>}{canManageCommunityRoles && <button className={serverSettingsTab === 'roles' ? 'active' : ''} onClick={() => { setServerSettingsTab('roles'); setCommunityRoleEditorOpen(false); loadCommunityRoles() }}><ShieldCheck size={16}/> Roles</button>}{isCommunityOwnerOrGlobalOwner && <><button disabled><Hash size={16}/> Channels <small>Coming soon</small></button><button disabled><UserPlus size={16}/> Invites <small>Coming soon</small></button><button className={serverSettingsTab === 'moderation' ? 'active' : ''} onClick={() => { setServerSettingsTab('moderation'); loadCommunityBans() }}><Gavel size={16}/> Moderation</button></>}{canManageAutomod && <button className={serverSettingsTab === 'automod' ? 'active' : ''} onClick={() => { setServerSettingsTab('automod'); loadCommunityAutomod() }}><ShieldAlert size={16}/> AutoMod</button>}{canViewAuditLog && <button className={serverSettingsTab === 'audit-log' ? 'active' : ''} onClick={() => { setServerSettingsTab('audit-log'); setAuditFilter('all'); setAuditSearch('') }}><ClipboardList size={16}/> Audit Log</button>}</aside>
           <section className="nexora-settings-content">
             {serverSettingsTab === 'overview' ? <>
             <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Overview</h1><p>Customize how your community appears to its members.</p></div>
@@ -4461,7 +4513,24 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   })}
                 </div> : <div className="nexora-community-bans-empty">There are no active bans in this community.</div>}
               </section>
-            </> : serverSettingsTab === 'audit-log' ? <>
+            </> : serverSettingsTab === 'automod' ? <>
+              <div className="nexora-settings-heading"><span>SERVER SAFETY</span><h1>AutoMod</h1><p>Automatically block invite links, unwanted links, banned words, and message flooding before they appear in chat.</p></div>
+              <form className="nexora-automod-form" onSubmit={saveCommunityAutomod}>
+                <div className="nexora-automod-rule-list">
+                  <label className="nexora-automod-rule"><span><strong>Block invite links</strong><small>Stop Discord invite links and Nexora invite codes from being posted.</small></span><input type="checkbox" checked={automodSettings.block_invites} onChange={event => setAutomodSettings(current => ({ ...current, block_invites: event.target.checked }))}/></label>
+                  <label className="nexora-automod-rule"><span><strong>Block external links</strong><small>Block messages containing HTTP or HTTPS links.</small></span><input type="checkbox" checked={automodSettings.block_external_links} onChange={event => setAutomodSettings(current => ({ ...current, block_external_links: event.target.checked }))}/></label>
+                  <label className="nexora-automod-rule"><span><strong>Block banned words</strong><small>Check messages against your server's word list.</small></span><input type="checkbox" checked={automodSettings.block_banned_words} onChange={event => setAutomodSettings(current => ({ ...current, block_banned_words: event.target.checked }))}/></label>
+                  {automodSettings.block_banned_words && <label className="nexora-automod-word-field">BANNED WORDS <small>Separate words or phrases with commas or new lines · Up to 30 entries</small><textarea value={automodWordsDraft} onChange={event => setAutomodWordsDraft(event.target.value)} rows={5} maxLength={1500} placeholder={'word to block\nanother phrase'}/></label>}
+                  <label className="nexora-automod-rule"><span><strong>Anti-spam protection</strong><small>Block rapid message flooding in the same channel.</small></span><input type="checkbox" checked={automodSettings.anti_spam} onChange={event => setAutomodSettings(current => ({ ...current, anti_spam: event.target.checked }))}/></label>
+                  {automodSettings.anti_spam && <label className="nexora-automod-limit">MESSAGE LIMIT <span><input type="number" min="3" max="12" value={automodSettings.max_messages_per_10_seconds} onChange={event => setAutomodSettings(current => ({ ...current, max_messages_per_10_seconds: Math.max(3, Math.min(12, Number(event.target.value) || 3)) }))}/> messages per 10 seconds</span></label>}
+                </div>
+                <div className="nexora-automod-save-row"><small>Rules are enforced by the database, not just the app interface.</small><button type="submit" disabled={automodSaving || automodLoading}>{automodSaving ? 'Saving…' : 'Save AutoMod rules'}</button></div>
+              </form>
+              <section className="nexora-automod-log-card">
+                <div className="nexora-automod-log-heading"><div><strong>Recent AutoMod activity</strong><small>{automodEvents.length} blocked messages · latest 100</small></div><button type="button" onClick={loadCommunityAutomod} disabled={automodLoading}><RefreshCw size={14}/> Refresh</button></div>
+                {automodLoading ? <div className="nexora-automod-empty">Loading AutoMod activity…</div> : automodEvents.length ? <div className="nexora-automod-log-list">{automodEvents.map(item => { const member = allMembers.find(person => person.id === item.user_id); const ruleLabel = item.rule_key === 'invite_link' ? 'Invite link blocked' : item.rule_key === 'external_link' ? 'External link blocked' : item.rule_key === 'banned_word' ? 'Banned word blocked' : 'Spam blocked'; return <article className="nexora-automod-log-row" key={item.id}><div><strong>{ruleLabel}</strong><small>{member?.display_name || 'Unknown member'} · {new Date(item.created_at).toLocaleString()}</small><p>{item.reason}</p>{item.content_excerpt && <blockquote>{item.content_excerpt}</blockquote>}</div></article> })}</div> : <div className="nexora-automod-empty"><ShieldAlert size={24}/><strong>No blocked messages yet</strong><span>When AutoMod blocks a message, the event will appear here.</span></div>}
+              </section>
+             : serverSettingsTab === 'audit-log' ? <>
               <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Audit Log</h1><p>Review recent activity and changes made in this community.</p></div>
               <div className="nexora-audit-toolbar">
                 <div className="nexora-audit-filters" role="group" aria-label="Filter audit events">
