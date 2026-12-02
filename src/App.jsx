@@ -3789,7 +3789,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </div>
         <div className="nexora-discord-voice-actions">
           <button type="button" title="Camera controls coming soon" onClick={() => setNotice('Camera sharing is coming soon to Nexora.')}><VideoOff size={19}/></button>
-          <button type="button" title="Screen sharing coming soon" onClick={() => setNotice('Screen sharing is coming soon to Nexora.')}><MonitorUp size={19}/></button>
+          <button type="button" title="Open screen sharing" aria-label="Open screen sharing" onClick={() => { if (joinedVoiceChannelId && voicePresenceStatus === 'connected') { setActiveVoiceChannelId(joinedVoiceChannelId); setMainView('voice-room') } else { setNotice('Join a voice room before sharing your screen.') } }}><MonitorUp size={19}/></button>
           <button type="button" title="Activities coming soon" onClick={() => setNotice('Voice activities are coming soon to Nexora.')}><Sparkles size={19}/></button>
           <button type="button" title="Soundboard coming soon" onClick={() => setNotice('The voice soundboard is coming soon to Nexora.')}><Volume2 size={19}/></button>
         </div>
