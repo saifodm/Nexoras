@@ -364,6 +364,7 @@ export default function App() {
   const [allMembers, setAllMembers] = useState([])
   const [selectedProfile, setSelectedProfile] = useState(null)
   const [selectedProfileAnchor, setSelectedProfileAnchor] = useState(null)
+  const [memberContextMenu, setMemberContextMenu] = useState(null)
   const [selectedProfileRoleIds, setSelectedProfileRoleIds] = useState([])
   const [profileRolesLoading, setProfileRolesLoading] = useState(false)
   const [profileRoleSaving, setProfileRoleSaving] = useState(false)
@@ -2702,6 +2703,20 @@ export default function App() {
     setSelectedProfile(targetProfile);
   }
 
+  function openMemberContextMenu(memberOrId, event) {
+    event?.preventDefault()
+    const source = typeof memberOrId === 'string' ? allMembers.find(item => item.id === memberOrId) : memberOrId
+    const userId = source?.id || source?.user_id
+    if (!userId) return
+    const knownProfile = allMembers.find(item => item.id === userId) || (profile?.id === userId ? profile : {})
+    const target = { ...knownProfile, ...(source || {}), id: userId }
+    const menuWidth = 236
+    const menuHeight = 330
+    const x = Math.max(8, Math.min(event?.clientX || 8, window.innerWidth - menuWidth - 8))
+    const y = Math.max(8, Math.min(event?.clientY || 8, window.innerHeight - menuHeight - 8))
+    setMemberContextMenu({ member: target, x, y })
+  }
+
   function highestRoleForMember(userId) {
     if (!userId) return null
     const assignedIds = communityRoleAssignments[userId] || (selectedProfile?.id === userId ? selectedProfileRoleIds : [])
@@ -4372,7 +4387,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               className="nexora-server-roster-member"
               key={member.id}
               onClick={event => openMemberProfilePreview(member, event)}
-              title={`View ${member.display_name || 'member'}'s profile`}
+              onContextMenu={event => openMemberContextMenu(member, event)}
+              title={`View ${member.display_name || 'member'}'s profile · right-click for actions`}
             >
               <span className="nexora-server-roster-avatar">
                 <Avatar name={member.display_name || 'Nexora user'} url={member.avatar_url}/>
@@ -4396,13 +4412,24 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         <section
           className={`nexora-profile-card profile-theme-${selectedProfile.profile_theme || 'default'} profile-effect-${selectedProfile.profile_effect || 'none'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''}`}
           style={selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : undefined}
-          role="dialog" aria-modal="true" aria-label="Member profile">
+          role="dialog" aria-modal="true" aria-label="Member profile"
+          onContextMenu={event => { if (selectedProfile.id !== session.user.id) openMemberContextMenu(selectedProfile, event) }}>
           <button type="button" className="nexora-profile-close" onClick={() => { setSelectedProfile(null); setSelectedProfileAnchor(null) }} aria-label="Close profile">
             <X size={18}/>
           </button>
           <div className={`nexora-profile-banner ${selectedProfile.banner_url ? 'has-custom-banner' : ''}`} style={selectedProfile.banner_url ? { backgroundImage: `url("${selectedProfile.banner_url}")`, backgroundPosition: `${selectedProfile.banner_position_x ?? 50}% ${selectedProfile.banner_position_y ?? 50}%`, backgroundSize: `${Number(selectedProfile.banner_zoom ?? 1) * 100}% auto` } : undefined}>
             <div className="nexora-profile-banner-glow"/>
             {!selectedProfile.banner_url && <span className="nexora-profile-brand">NEXORA</span>}
+            {selectedProfile.id !== session.user.id && (() => {
+              const outgoingRequest = friendRequests.find(request => request.user_id === session.user.id && request.friend_id === selectedProfile.id)
+              const incomingRequest = friendRequests.find(request => request.user_id === selectedProfile.id && request.friend_id === session.user.id)
+              const alreadyFriends = friends.includes(selectedProfile.id)
+              if (alreadyFriends || outgoingRequest) return null
+              return <button type="button" className="nexora-profile-banner-add"
+                onClick={() => incomingRequest ? respondFriendRequest(incomingRequest.id, 'accepted') : sendFriendRequest(selectedProfile.id)}
+                title={incomingRequest ? 'Accept friend request' : 'Add friend'}
+                aria-label={incomingRequest ? 'Accept friend request' : 'Add friend'}><UserPlus size={19}/></button>
+            })()}
           </div>
           <div className="nexora-profile-main">
             <div className="nexora-profile-avatar-wrap">
@@ -4415,53 +4442,11 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <span className={`nexora-profile-status ${onlineIds.has(selectedProfile.id) ? 'is-online' : 'is-offline'}`}/>
             </div>
             <div className="nexora-profile-actions">
-              {selectedProfile.id !== session.user.id && <button type="button" className="nexora-profile-friend-action" onClick={() => openDirectMessage(selectedProfile.id)} title="Send a direct message"><MessageSquare size={17}/><span>Message</span></button>}
-              {selectedProfile.id !== session.user.id && (() => {
-                const outgoingRequest = friendRequests.find(request => request.user_id === session.user.id && request.friend_id === selectedProfile.id)
-                const incomingRequest = friendRequests.find(request => request.user_id === selectedProfile.id && request.friend_id === session.user.id)
-                const alreadyFriends = friends.includes(selectedProfile.id)
-                if (alreadyFriends) return (
-                  <button type="button" className="nexora-profile-friend-action is-danger" onClick={() => unfriendMember(selectedProfile.id)} title="Remove this friend" aria-label="Unfriend">
-                    <UserMinus size={17}/><span>Unfriend</span>
-                  </button>
-                )
-                if (outgoingRequest) return (
-                  <button type="button" className="nexora-profile-friend-action is-pending" disabled title="Friend request sent" aria-label="Friend request sent">
-                    <Check size={17}/><span>Request Sent</span>
-                  </button>
-                )
-                if (incomingRequest) return (
-                  <button type="button" className="nexora-profile-friend-action" onClick={() => respondFriendRequest(incomingRequest.id, 'accepted')} title="Accept friend request">
-                    <UserPlus size={17}/><span>Accept Request</span>
-                  </button>
-                )
-                return (
-                  <button type="button" className="nexora-profile-friend-action" onClick={() => sendFriendRequest(selectedProfile.id)} title="Add friend" aria-label="Add friend">
-                    <UserPlus size={17}/><span>Add Friend</span>
-                  </button>
-                )
-              })()}
-              {selectedProfile.id !== session.user.id && activeCommunity && (activeCommunity.owner_id === session.user.id || userRole === 'owner') && communityMemberIds.includes(selectedProfile.id) && (
-                <>
-                  <button type="button" className="nexora-profile-friend-action is-danger" onClick={() => moderateCommunityMember(selectedProfile.id, 'kick')} title="Remove this member from the community">
-                    <UserMinus size={17}/><span>Kick from Community</span>
-                  </button>
-                  <button type="button" className="nexora-profile-friend-action is-danger" onClick={() => moderateCommunityMember(selectedProfile.id, 'ban')} title="Ban this member from the community">
-                    <ShieldCheck size={17}/><span>Ban from Community</span>
-                  </button>
-                </>
-              )}
-              {selectedProfile.id === session.user.id && (
-                <>
-                  <button type="button" className="nexora-profile-edit" onClick={() => avatarInputRef.current?.click()} disabled={uploadingAvatar}>
-                    {uploadingAvatar ? 'Uploading…' : 'Change avatar'}
-                  </button>
-                  <button type="button" className="nexora-profile-edit" onClick={() => bannerInputRef.current?.click()} disabled={uploadingBanner}>
-                    {uploadingBanner ? 'Uploading…' : 'Change banner'}
-                  </button>
-                  <button type="button" className="nexora-profile-edit" onClick={openOwnProfileEditor}>Edit profile</button>
-                </>
-              )}
+              {selectedProfile.id === session.user.id && <>
+                <button type="button" className="nexora-profile-edit" onClick={() => avatarInputRef.current?.click()} disabled={uploadingAvatar}>{uploadingAvatar ? 'Uploading…' : 'Change avatar'}</button>
+                <button type="button" className="nexora-profile-edit" onClick={() => bannerInputRef.current?.click()} disabled={uploadingBanner}>{uploadingBanner ? 'Uploading…' : 'Change banner'}</button>
+                <button type="button" className="nexora-profile-edit" onClick={openOwnProfileEditor}>Edit profile</button>
+              </>}
             </div>
             <div className="nexora-profile-identity">
               <h2 style={highestRoleForMember(selectedProfile.id) ? { color: highestRoleForMember(selectedProfile.id).color } : undefined}>{selectedProfile.display_name || 'Nexora user'}</h2>
@@ -4533,6 +4518,33 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </div>
           </div>
         </section>
+      </div>
+    )}
+    {memberContextMenu && (
+      <div className="nexora-member-context-dismiss" onMouseDown={event => { if (event.target === event.currentTarget) setMemberContextMenu(null) }} onContextMenu={event => { event.preventDefault(); setMemberContextMenu(null) }}>
+        <div className="nexora-member-context-menu" style={{ left: `${memberContextMenu.x}px`, top: `${memberContextMenu.y}px` }} role="menu" aria-label={`${memberContextMenu.member.display_name || 'Member'} actions`} onMouseDown={event => event.stopPropagation()} onContextMenu={event => event.preventDefault()}>
+          <div className="nexora-member-context-heading"><Avatar name={memberContextMenu.member.display_name || 'Nexora user'} url={memberContextMenu.member.avatar_url}/><span><strong>{memberContextMenu.member.display_name || 'Nexora user'}</strong><small>{userTagLabel(memberContextMenu.member.user_tag)}</small></span></div>
+          <button type="button" role="menuitem" onClick={() => { openMemberProfilePreview(memberContextMenu.member); setMemberContextMenu(null) }}><Users size={16}/> View Profile</button>
+          {memberContextMenu.member.id !== session.user.id && <>
+            <button type="button" role="menuitem" onClick={() => { const id = memberContextMenu.member.id; setMemberContextMenu(null); openDirectMessage(id) }}><MessageSquare size={16}/> Message</button>
+            {(() => {
+              const id = memberContextMenu.member.id
+              const outgoingRequest = friendRequests.find(request => request.user_id === session.user.id && request.friend_id === id)
+              const incomingRequest = friendRequests.find(request => request.user_id === id && request.friend_id === session.user.id)
+              const alreadyFriends = friends.includes(id)
+              if (alreadyFriends) return <button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); unfriendMember(id) }}><UserMinus size={16}/> Remove Friend</button>
+              if (incomingRequest) return <button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); respondFriendRequest(incomingRequest.id, 'accepted') }}><UserPlus size={16}/> Accept Friend Request</button>
+              if (outgoingRequest) return <button type="button" role="menuitem" disabled><Check size={16}/> Request Sent</button>
+              return <button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); sendFriendRequest(id) }}><UserPlus size={16}/> Add Friend</button>
+            })()}
+            <button type="button" role="menuitem" className="is-danger" onClick={() => { const id = memberContextMenu.member.id; setMemberContextMenu(null); blockUser(id) }}><ShieldAlert size={16}/> Block</button>
+            {activeCommunity && communityMemberIds.includes(memberContextMenu.member.id) && (activeCommunity.owner_id === session.user.id || userRole === 'owner') && <>
+              <div className="nexora-member-context-separator"/>
+              <button type="button" role="menuitem" className="is-danger" onClick={() => { const id = memberContextMenu.member.id; setMemberContextMenu(null); moderateCommunityMember(id, 'kick') }}><UserMinus size={16}/> Kick from Community</button>
+              <button type="button" role="menuitem" className="is-danger" onClick={() => { const id = memberContextMenu.member.id; setMemberContextMenu(null); moderateCommunityMember(id, 'ban') }}><ShieldCheck size={16}/> Ban from Community</button>
+            </>}
+          </>}
+        </div>
       </div>
     )}
     {reportDialogMessage && (
