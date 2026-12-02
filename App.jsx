@@ -2891,7 +2891,7 @@ export default function App() {
       setReportReason('')
       setNotice('Report submitted. Nexora staff can now review it.')
     } catch (error) {
-      setNotice(\`Could not submit report: \${error.message || 'Unknown error'}. Please check the reports table and permissions in Supabase.\`)
+      setNotice(`Could not submit report: ${error.message || 'Unknown error'}. Please check the reports table and permissions in Supabase.`)
     } finally {
       setReportSubmitting(false)
     }
