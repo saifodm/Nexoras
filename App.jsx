@@ -246,6 +246,9 @@ export default function App() {
   const [serverRosterSearch, setServerRosterSearch] = useState('')
   const [auditLogs, setAuditLogs] = useState([])
   const [auditLogsLoading, setAuditLogsLoading] = useState(false)
+  const [communityBans, setCommunityBans] = useState([])
+  const [communityBansLoading, setCommunityBansLoading] = useState(false)
+  const [communityUnbanBusyId, setCommunityUnbanBusyId] = useState('')
   const [auditFilter, setAuditFilter] = useState('all')
   const [auditSearch, setAuditSearch] = useState('')
   const [expandedAuditLogIds, setExpandedAuditLogIds] = useState(() => new Set())
@@ -1374,6 +1377,27 @@ export default function App() {
     }
   }
 
+  async function loadCommunityBans() {
+    if (!activeCommunityId || !(activeCommunity?.owner_id === session?.user?.id || userRole === 'owner')) return
+    setCommunityBansLoading(true)
+    const { data, error } = await supabase.from('community_bans')
+      .select('user_id, banned_by, reason, created_at')
+      .eq('community_id', activeCommunityId)
+      .order('created_at', { ascending: false })
+    setCommunityBansLoading(false)
+    if (error) { setNotice(`Could not load community bans: ${error.message}`); return }
+    setCommunityBans(data || [])
+  }
+
+  async function unbanCommunityMember(memberId) {
+    if (!activeCommunityId || !memberId || communityUnbanBusyId) return
+    setCommunityUnbanBusyId(memberId)
+    const { error } = await supabase.rpc('nexora_unban_community_member', { _community_id: activeCommunityId, _target_user_id: memberId })
+    setCommunityUnbanBusyId('')
+    if (error) { setNotice(`Could not remove community ban: ${error.message}`); return }
+    setCommunityBans(current => current.filter(item => item.user_id !== memberId))
+    setNotice('Community ban removed. The member can join again if they have a valid invite.')
+  }
   function openCommunitySettings() {
     if (!activeCommunity) return
     if (!isCommunityOwnerOrGlobalOwner && userRole !== 'admin' && !canManageCommunityRoles && !canViewAuditLog) {
@@ -3634,7 +3658,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </> : mainView === 'server-settings' ? <>
         <header className="chat-header"><div className="channel-heading"><Settings size={20}/><strong>Server Settings</strong><span className="header-separator"/><span className="channel-description">{activeCommunity?.name || 'Community'}</span></div><button type="button" className="nexora-settings-back" onClick={() => setMainView('channels')}>Back to server</button></header>
         <div className="nexora-server-settings">
-          <aside className="nexora-settings-nav"><span className="nexora-settings-nav-title">{activeCommunity?.name || 'SERVER'}</span>{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'overview' ? 'active' : ''} onClick={() => setServerSettingsTab('overview')}><Info size={16}/> Overview</button><button className={serverSettingsTab === 'members' ? 'active' : ''} onClick={() => setServerSettingsTab('members')}><Users size={16}/> Members</button></>}{canManageCommunityRoles && <button className={serverSettingsTab === 'roles' ? 'active' : ''} onClick={() => { setServerSettingsTab('roles'); setCommunityRoleEditorOpen(false); loadCommunityRoles() }}><ShieldCheck size={16}/> Roles</button>}{isCommunityOwnerOrGlobalOwner && <><button disabled><Hash size={16}/> Channels <small>Coming soon</small></button><button disabled><UserPlus size={16}/> Invites <small>Coming soon</small></button><button disabled><Gavel size={16}/> Moderation <small>Coming soon</small></button></>}{canViewAuditLog && <button className={serverSettingsTab === 'audit-log' ? 'active' : ''} onClick={() => { setServerSettingsTab('audit-log'); setAuditFilter('all'); setAuditSearch('') }}><ClipboardList size={16}/> Audit Log</button>}</aside>
+          <aside className="nexora-settings-nav"><span className="nexora-settings-nav-title">{activeCommunity?.name || 'SERVER'}</span>{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'overview' ? 'active' : ''} onClick={() => setServerSettingsTab('overview')}><Info size={16}/> Overview</button><button className={serverSettingsTab === 'members' ? 'active' : ''} onClick={() => setServerSettingsTab('members')}><Users size={16}/> Members</button></>}{canManageCommunityRoles && <button className={serverSettingsTab === 'roles' ? 'active' : ''} onClick={() => { setServerSettingsTab('roles'); setCommunityRoleEditorOpen(false); loadCommunityRoles() }}><ShieldCheck size={16}/> Roles</button>}{isCommunityOwnerOrGlobalOwner && <><button disabled><Hash size={16}/> Channels <small>Coming soon</small></button><button disabled><UserPlus size={16}/> Invites <small>Coming soon</small></button><button className={serverSettingsTab === 'moderation' ? 'active' : ''} onClick={() => { setServerSettingsTab('moderation'); loadCommunityBans() }}><Gavel size={16}/> Moderation</button></>}{canViewAuditLog && <button className={serverSettingsTab === 'audit-log' ? 'active' : ''} onClick={() => { setServerSettingsTab('audit-log'); setAuditFilter('all'); setAuditSearch('') }}><ClipboardList size={16}/> Audit Log</button>}</aside>
           <section className="nexora-settings-content">
             {serverSettingsTab === 'overview' ? <>
             <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Overview</h1><p>Customize how your community appears to its members.</p></div>
@@ -3674,6 +3698,22 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 {communityRoster.filter(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(serverMemberSearch.trim().toLowerCase())).length === 0 && <p className="nexora-server-members-empty">{communityRoster.length ? 'No members match your search.' : 'No members found in this community.'}</p>}
               </div>
               <p className="nexora-server-members-note">Membership changes apply only to {activeCommunity?.name || 'this community'}. The community owner cannot be removed.</p>
+            </> : serverSettingsTab === 'moderation' ? <>
+              <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Moderation</h1><p>Review active bans for this community and restore access when appropriate.</p></div>
+              <section className="nexora-community-bans-card">
+                <div className="nexora-community-bans-heading"><div><strong>Active community bans</strong><small>{communityBans.length} banned {communityBans.length === 1 ? 'member' : 'members'}</small></div><button type="button" onClick={loadCommunityBans} disabled={communityBansLoading}><RefreshCw size={14}/> Refresh</button></div>
+                {communityBansLoading ? <div className="nexora-community-bans-empty">Loading community bans…</div> : communityBans.length ? <div className="nexora-community-bans-list">
+                  {communityBans.map(item => {
+                    const member = allMembers.find(person => person.id === item.user_id)
+                    const moderator = allMembers.find(person => person.id === item.banned_by)
+                    return <article className="nexora-community-ban-row" key={item.user_id}>
+                      <Avatar name={member?.display_name || 'Nexora member'} url={member?.avatar_url}/>
+                      <div><strong>{member?.display_name || 'Unknown member'}</strong><small>{userTagLabel(member?.user_tag)} · Banned by {moderator?.display_name || 'Community staff'}</small><p>{item.reason || 'No reason provided'} · {new Date(item.created_at).toLocaleString()}</p></div>
+                      <button type="button" onClick={() => unbanCommunityMember(item.user_id)} disabled={communityUnbanBusyId === item.user_id}>{communityUnbanBusyId === item.user_id ? 'Removing…' : 'Unban'}</button>
+                    </article>
+                  })}
+                </div> : <div className="nexora-community-bans-empty">There are no active bans in this community.</div>}
+              </section>
             </> : serverSettingsTab === 'audit-log' ? <>
               <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Audit Log</h1><p>Review recent activity and changes made in this community.</p></div>
               <div className="nexora-audit-toolbar">
