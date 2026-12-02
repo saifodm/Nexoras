@@ -10,6 +10,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
   const [ready, setReady] = useState(false)
   const [localStream, setLocalStream] = useState(null)
   const [remoteStreams, setRemoteStreams] = useState({})
+  const [captureError, setCaptureError] = useState('')
   const channelRef = useRef(null)
   const streamRef = useRef(null)
   const membersRef = useRef(members)
@@ -121,19 +122,32 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
 
   async function startSharing() {
     if (!ready || streamRef.current) return
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return
+    setCaptureError('')
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      setCaptureError('Screen sharing is not available in this app environment.')
+      return
+    }
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { ideal: 15, max: 30 } },
         audio: false
       })
+      const track = stream.getVideoTracks()[0]
+      if (!track) {
+        stream.getTracks().forEach(item => item.stop())
+        throw new Error('No screen video source was returned.')
+      }
       streamRef.current = stream
       setLocalStream(stream)
-      const track = stream.getVideoTracks()[0]
-      if (track) track.addEventListener('ended', stopSharing, { once: true })
+      track.addEventListener('ended', stopSharing, { once: true })
       membersRef.current.filter(member => member.user_id !== userId).forEach(member => offerTo(member.user_id))
     } catch (error) {
-      if (error && error.name !== 'NotAllowedError') console.warn('Nexora screen capture failed:', error)
+      if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') {
+        setCaptureError('Screen sharing was cancelled.')
+      } else {
+        console.error('Nexora screen capture failed:', error)
+        setCaptureError(error?.message || 'Could not start screen sharing. Please try again.')
+      }
     }
   }
 
@@ -170,6 +184,7 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
         ? <button type="button" className="stop" onClick={stopSharing}><X size={15} /> Stop sharing</button>
         : <button type="button" onClick={startSharing} disabled={!ready || !roomId}><MonitorUp size={15} /> Share screen</button>}
     </div>
+    {captureError && <p className="nexora-screen-share-error" role="alert">{captureError}</p>}
     {!localStream && !Object.keys(remoteStreams).length && <p className="nexora-screen-share-empty">Share your screen or an application window with everyone in this voice room.</p>}
     <div className="nexora-screen-share-grid">
       {localStream && <div className="nexora-screen-share-tile"><video autoPlay muted playsInline ref={element => { if (element && element.srcObject !== localStream) element.srcObject = localStream }} /><span>You · Sharing</span></div>}

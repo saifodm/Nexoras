@@ -5931,9 +5931,6 @@ body { font-size: 13px; }
 
 
 /* v1.22.0 — message formatting and screen sharing */
-.nexora-format-toolbar{display:flex;align-items:center;gap:5px;padding:7px 10px 3px}
-.nexora-format-toolbar button{min-width:28px;height:25px;padding:0 7px;border:1px solid rgba(255,255,255,.08);border-radius:6px;background:#1a1b29;color:#c8c3d9;font-size:11px}
-.nexora-format-toolbar button:hover{border-color:#8060cf;background:#29213d;color:#fff}
 .nexora-rendered-message{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
 .nexora-rendered-message p{margin:0 0 7px}
 .nexora-rendered-message p:last-child{margin-bottom:0}
@@ -5963,3 +5960,13 @@ body { font-size: 13px; }
 .nexora-code-string{color:#9ed6a7}
 .nexora-code-comment{color:#85899b;font-style:italic}
 .nexora-code-number{color:#f0c27b}
+
+/* Discord-style inline composer formatting */
+.nexora-formatted-composer-field{position:relative;display:flex;flex:1;min-width:0}
+.nexora-formatted-composer-field>input{width:100%;min-width:0}
+.nexora-selection-format-popover{position:absolute;z-index:80;left:8px;bottom:calc(100% + 9px);display:flex;align-items:center;gap:3px;padding:5px;border:1px solid rgba(255,255,255,.13);border-radius:9px;background:#20212c;box-shadow:0 9px 28px rgba(0,0,0,.42)}
+.nexora-selection-format-popover button{display:grid;place-items:center;min-width:30px;height:29px;padding:0 7px;border:0;border-radius:6px;background:transparent;color:#e3def0;font-size:14px;font-weight:750;cursor:pointer}
+.nexora-selection-format-popover button:hover{background:rgba(139,92,246,.24);color:#fff}
+.nexora-selection-format-popover button u{text-underline-offset:2px}
+.nexora-selection-format-popover button s{text-decoration-thickness:1.5px}
+.nexora-screen-share-error{margin:12px 0 0;padding:9px 11px;border:1px solid rgba(248,113,113,.24);border-radius:8px;background:rgba(127,29,29,.16);color:#ffc1c8;font-size:11px;line-height:1.5}
