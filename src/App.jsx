@@ -3870,8 +3870,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           </div>
         </>}
       </div>
-      {activeCommunity?.banner_url && !homeMode && <div className="nexora-server-sidebar-banner"><img src={activeCommunity.banner_url} alt="" /></div>}
-      </div>
+</div>
       {!homeMode && activeCommunity && <section className="nexora-server-boost-goal" aria-label="Server boost goal">
         <div className="nexora-server-boost-heading"><span><Zap size={13}/> Boost Goal</span><strong>0 / 2</strong></div>
         <div className="nexora-server-boost-track" role="progressbar" aria-label="Server boost goal progress" aria-valuemin={0} aria-valuemax={2} aria-valuenow={0}><span /></div>
