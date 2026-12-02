@@ -4,7 +4,7 @@ import {
   Hash, Plus, Search, Bell, Users, Inbox, Headphones, Sparkles,
   CircleHelp, LogOut, LoaderCircle, MessageCircle, Eye, EyeOff, X,
   Check, ChevronDown, AlertCircle, Send, Smile, UserPlus, UserMinus, MessageSquare, ArrowLeft, ShieldCheck,
-  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert
+  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 
@@ -368,6 +368,9 @@ export default function App() {
   const [newChannel, setNewChannel] = useState('')
   const [newChannelType, setNewChannelType] = useState('text')
   const [onlineMembers, setOnlineMembers] = useState([])
+  const [gameActivity, setGameActivity] = useState(null)
+  const onlinePresenceChannelRef = useRef(null)
+  const [onlinePresenceReady, setOnlinePresenceReady] = useState(false)
   const [allMembers, setAllMembers] = useState([])
   const [selectedProfile, setSelectedProfile] = useState(null)
   const [selectedProfileAnchor, setSelectedProfileAnchor] = useState(null)
@@ -1112,13 +1115,35 @@ export default function App() {
     setDmMenuMessageId('')
   }
 
+  // The desktop bridge exists only in Electron; normal browsers remain unaffected.
+  useEffect(() => {
+    let active = true
+    const desktop = window.nexoraDesktop
+    if (!desktop?.getGameActivity || !desktop?.onGameActivity) {
+      setGameActivity(null)
+      return undefined
+    }
+    const unsubscribe = desktop.onGameActivity(activity => {
+      if (active) setGameActivity(activity?.name ? { name: String(activity.name) } : null)
+    })
+    desktop.getGameActivity().then(activity => {
+      if (active) setGameActivity(activity?.name ? { name: String(activity.name) } : null)
+    }).catch(() => {})
+    return () => {
+      active = false
+      if (typeof unsubscribe === 'function') unsubscribe()
+    }
+  }, [])
+
   // Supabase Presence broadcasts who is currently connected to Nexora.
   useEffect(() => {
-    if (!session) { setOnlineMembers([]); return }
+    if (!session) { setOnlineMembers([]); setOnlinePresenceReady(false); onlinePresenceChannelRef.current = null; return }
     let cancelled = false
+    setOnlinePresenceReady(false)
     const presenceChannel = supabase.channel('nexora-online-members', {
       config: { presence: { key: session.user.id } }
     })
+    onlinePresenceChannelRef.current = presenceChannel
 
     const syncMembers = () => {
       if (cancelled) return
@@ -1142,17 +1167,33 @@ export default function App() {
             user_id: session.user.id,
             display_name: profile?.display_name || session.user.user_metadata?.display_name || session.user.email?.split('@')[0] || 'Nexora user',
             avatar_url: profile?.avatar_url || null,
-            online_at: new Date().toISOString()
+            online_at: new Date().toISOString(),
+            game_activity: null
           })
+          setOnlinePresenceReady(true)
           syncMembers()
         }
       })
 
     return () => {
       cancelled = true
+      setOnlinePresenceReady(false)
+      if (onlinePresenceChannelRef.current === presenceChannel) onlinePresenceChannelRef.current = null
       supabase.removeChannel(presenceChannel)
     }
   }, [session, profile?.display_name, profile?.avatar_url])
+
+  useEffect(() => {
+    const channel = onlinePresenceChannelRef.current
+    if (!onlinePresenceReady || !channel || !session?.user?.id) return
+    channel.track({
+      user_id: session.user.id,
+      display_name: profile?.display_name || session.user.user_metadata?.display_name || session.user.email?.split('@')[0] || 'Nexora user',
+      avatar_url: profile?.avatar_url || null,
+      online_at: new Date().toISOString(),
+      game_activity: gameActivity?.name ? { name: gameActivity.name } : null
+    }).catch(() => {})
+  }, [gameActivity, onlinePresenceReady, session, profile?.display_name, profile?.avatar_url])
 
   useEffect(() => {
     if (!session || !activeChannel || channels.find(channel => channel.id === activeChannel)?.type === 'voice') { setMessages([]); return }
@@ -4580,6 +4621,10 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               if (section === 'activities' && (selectedProfile.profile_showcase?.activities || []).length > 0) return <div className="nexora-profile-section" key="activities"><h3>FAVORITE ACTIVITIES</h3><div className="nexora-profile-showcase-tags">{selectedProfile.profile_showcase.activities.map(activity => <span key={activity}>{activity}</span>)}</div></div>
               return null
             })}
+            {onlineMembers.find(member => member.user_id === selectedProfile.id)?.game_activity?.name && <div className="nexora-profile-section nexora-game-activity">
+              <h3>PLAYING NOW</h3>
+              <div className="nexora-game-activity-card"><span className="nexora-game-activity-icon"><Gamepad2 size={19}/></span><span><strong>{onlineMembers.find(member => member.user_id === selectedProfile.id).game_activity.name}</strong><small>Playing on Nexora Desktop</small></span><i>LIVE</i></div>
+            </div>}
             {selectedProfile.custom_status && <div className="nexora-profile-section">
               <h3>CUSTOM STATUS</h3>
               <p className="nexora-profile-about">{selectedProfile.custom_status}</p>
