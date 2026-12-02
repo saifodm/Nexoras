@@ -322,7 +322,6 @@ export default function App() {
   const [editCustomStatus, setEditCustomStatus] = useState('')
   const [editFavoriteGames, setEditFavoriteGames] = useState('')
   const [editFavoriteActivities, setEditFavoriteActivities] = useState('')
-  const [editFeaturedBadge, setEditFeaturedBadge] = useState('none')
   const [editShowcaseOrder, setEditShowcaseOrder] = useState(['about', 'games', 'activities'])
   const [securityPasswordCurrent, setSecurityPasswordCurrent] = useState('')
   const [securityPasswordNew, setSecurityPasswordNew] = useState('')
@@ -340,6 +339,10 @@ export default function App() {
   const [premiumMembership, setPremiumMembership] = useState(null)
   const [premiumMemberships, setPremiumMemberships] = useState([])
   const [premiumMembershipLoading, setPremiumMembershipLoading] = useState(false)
+  const [memberProgress, setMemberProgress] = useState({ xp: {}, badges: {} })
+  const [badgeTargetUserId, setBadgeTargetUserId] = useState('')
+  const [badgeToGrant, setBadgeToGrant] = useState('creator')
+  const [badgeActionBusy, setBadgeActionBusy] = useState(false)
   const [premiumMembershipBusy, setPremiumMembershipBusy] = useState(false)
   const [premiumTargetUserId, setPremiumTargetUserId] = useState('')
   const [premiumSelectedPlan, setPremiumSelectedPlan] = useState('plus')
@@ -1064,6 +1067,7 @@ export default function App() {
       setDmReplyTo(null)
       handleDmDraftChange('')
       if (data) setDmMessages(previous => previous.some(message => message.id === data.id) ? previous : [...previous, data])
+      refreshMemberProgress()
     }
     setDmBusy(false)
   }
@@ -1217,7 +1221,7 @@ export default function App() {
     setBusy(true)
     const { error } = await supabase.from('messages').insert({ channel_id: activeChannel, user_id: session.user.id, content })
     if (error) setNotice(`Message not sent: ${error.message}`)
-    else handleChannelDraftChange('')
+    else { handleChannelDraftChange(''); refreshMemberProgress() }
     setBusy(false)
   }
 
@@ -3007,7 +3011,6 @@ export default function App() {
     setEditCustomStatus(profile?.custom_status || '')
     setEditFavoriteGames((profile?.profile_showcase?.games || []).join(', '))
     setEditFavoriteActivities((profile?.profile_showcase?.activities || []).join(', '))
-    setEditFeaturedBadge(profile?.profile_showcase?.featured_badge || 'none')
     setEditShowcaseOrder(profile?.profile_showcase?.section_order || ['about', 'games', 'activities'])
     setEditAvatarDecoration(profile?.avatar_decoration || 'none')
     setEditProfileEffect(profile?.profile_effect || 'none')
@@ -3099,7 +3102,6 @@ export default function App() {
         profile_showcase: {
           games: editFavoriteGames.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
           activities: editFavoriteActivities.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
-          featured_badge: editFeaturedBadge,
           section_order: editShowcaseOrder
         },
         avatar_decoration: editAvatarDecoration,
@@ -3225,7 +3227,6 @@ export default function App() {
     setEditCustomStatus(profile?.custom_status || '')
     setEditFavoriteGames((profile?.profile_showcase?.games || []).join(', '))
     setEditFavoriteActivities((profile?.profile_showcase?.activities || []).join(', '))
-    setEditFeaturedBadge(profile?.profile_showcase?.featured_badge || 'none')
     setEditShowcaseOrder(profile?.profile_showcase?.section_order || ['about', 'games', 'activities'])
     setEditAvatarDecoration(profile?.avatar_decoration || 'none')
     setEditProfileEffect(profile?.profile_effect || 'none')
@@ -3264,6 +3265,34 @@ export default function App() {
     loadAdminRoles()
     return () => { cancelled = true }
   }, [session, mainView, userRole])
+
+  async function refreshMemberProgress() {
+    if (!session?.user?.id) return
+    const [xpResult, badgeResult] = await Promise.all([supabase.from('nexora_xp_profiles').select('user_id, xp, level'), supabase.from('nexora_user_badges').select('user_id, badge_key, source')])
+    if (xpResult.error || badgeResult.error) { const error = xpResult.error || badgeResult.error; if (error.code !== '42P01') setNotice(`Could not load XP and badges: ${error.message}`); return }
+    const xp = Object.fromEntries((xpResult.data || []).map(row => [row.user_id, row]))
+    const badges = (badgeResult.data || []).reduce((result, row) => { (result[row.user_id] ||= []).push(row); return result }, {})
+    setMemberProgress({ xp, badges })
+  }
+  function renderMemberBadge(userId) {
+    const badges = memberProgress.badges[userId] || []
+    if (!badges.length) return null
+    const labels = { gamer: 'Gamer', creator: 'Creator', artist: 'Artist', developer: 'Developer', 'community-builder': 'Community Builder', 'active-member': 'Active Member', veteran: 'Veteran', legend: 'Legend' }
+    return <>{badges.map(badge => <span key={badge.badge_key} className={`nexora-earned-badge badge-${badge.badge_key}`} title={badge.source === 'xp' ? 'Earned through Nexora XP' : 'Awarded by Nexora staff'}><Sparkles size={11}/>{labels[badge.badge_key] || 'Nexora Badge'}</span>)}</>
+  }
+  async function manageGlobalBadge(targetUserId, badgeKey, grant) {
+    if (!['owner', 'admin'].includes(userRole) || !targetUserId || badgeActionBusy) return
+    setBadgeActionBusy(true)
+    const { error } = await supabase.rpc('nexora_admin_manage_badge', { _target_user_id: targetUserId, _badge_key: badgeKey, _grant: grant })
+    if (error) setNotice(`Could not ${grant ? 'grant' : 'revoke'} badge: ${error.message}`)
+    else { await refreshMemberProgress(); setNotice(`${badgeKey.replaceAll('-', ' ')} ${grant ? 'awarded' : 'revoked'}.`) }
+    setBadgeActionBusy(false)
+  }
+  useEffect(() => {
+    if (!session?.user?.id) { setMemberProgress({ xp: {}, badges: {} }); return }
+    refreshMemberProgress()
+    supabase.rpc('nexora_claim_daily_xp').then(({ error }) => { if (!error) refreshMemberProgress() }).catch(() => {})
+  }, [session?.user?.id])
 
   async function loadAdminAnalytics() {
     if (!session || !['owner', 'admin', 'moderator'].includes(userRole)) return
@@ -3852,9 +3881,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 <div className="nexora-decoration-picker-heading"><div><strong>Profile showcase</strong><small>Show people what you enjoy. Add up to five items in each list, separated by commas.</small></div><span>FREE</span></div>
                 <label>FAVORITE GAMES<input value={editFavoriteGames} onChange={event => setEditFavoriteGames(event.target.value)} maxLength={180} placeholder="Minecraft, Valorant, Roblox…"/></label>
                 <label>FAVORITE ACTIVITIES<input value={editFavoriteActivities} onChange={event => setEditFavoriteActivities(event.target.value)} maxLength={180} placeholder="Drawing, coding, music…"/></label>
-                <label>FEATURED LABEL<select value={editFeaturedBadge} onChange={event => setEditFeaturedBadge(event.target.value)}>
-                  <option value="none">None</option><option value="gamer">Gamer</option><option value="creator">Creator</option><option value="artist">Artist</option><option value="developer">Developer</option><option value="community-builder">Community Builder</option>
-                </select></label>
+                 <div className="nexora-showcase-badge-note"><Sparkles size={14}/> Badges are earned through XP or awarded by Nexora staff. You cannot assign your own badge.</div>
                 <div className="nexora-showcase-order"><strong>SECTION ORDER</strong><small>Choose the order shown on your profile.</small>
                   {editShowcaseOrder.map((section, index) => <div key={section}><span>{({ about: 'About Me', games: 'Favorite Games', activities: 'Favorite Activities' })[section]}</span><div><button type="button" onClick={() => moveShowcaseSection(section, -1)} disabled={index === 0} aria-label={`Move ${section} up`}>↑</button><button type="button" onClick={() => moveShowcaseSection(section, 1)} disabled={index === editShowcaseOrder.length - 1} aria-label={`Move ${section} down`}>↓</button></div></div>)}
                 </div>
@@ -4097,6 +4124,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button className={adminTab === 'overview' ? 'active' : ''} onClick={() => setAdminTab('overview')}><Activity size={17}/> Overview</button>
               <button className={adminTab === 'communities' ? 'active' : ''} onClick={() => setAdminTab('communities')}><MessageCircle size={17}/> Communities</button>
               <button className={adminTab === 'members' ? 'active' : ''} onClick={() => setAdminTab('members')}><Users size={17}/> Members</button>
+              <button className={adminTab === 'badges' ? 'active' : ''} onClick={() => setAdminTab('badges')}><Sparkles size={17}/> Badges &amp; XP</button>
               <div className="nexora-admin-nav-divider"/>
               <span className="nexora-admin-nav-label">ADMIN TOOLS</span>
               <button className="nexora-admin-nav-disabled" type="button" disabled><ShieldCheck size={17}/> Roles &amp; Permissions <small>Coming soon</small></button>
@@ -4201,6 +4229,10 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   })}
                   {!allMembers.some(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(roleSearch.toLowerCase())) && <p className="nexora-friends-empty">No members found.</p>}
                 </div>
+              </section> : adminTab === 'badges' ? <section className="nexora-admin-badges-page">
+                <div className="nexora-admin-section-heading"><div><span>COMMUNITY REWARDS</span><h2>Badges &amp; XP</h2><p>Members earn XP automatically. Staff can also award or revoke profile badges.</p></div><button type="button" className="nexora-admin-refresh" onClick={refreshMemberProgress}><RefreshCw size={15}/> Refresh</button></div>
+                <div className="nexora-admin-badge-grant-card"><div><strong>Award a badge</strong><small>Only Nexora Owner and Admin accounts can manage official badges.</small></div><select value={badgeTargetUserId} onChange={event => setBadgeTargetUserId(event.target.value)}><option value="">Choose a member…</option>{allMembers.map(member => <option key={member.id} value={member.id}>{member.display_name || 'Nexora user'} · #{member.user_tag || '----'}</option>)}</select><select value={badgeToGrant} onChange={event => setBadgeToGrant(event.target.value)}><option value="gamer">Gamer</option><option value="creator">Creator</option><option value="artist">Artist</option><option value="developer">Developer</option><option value="community-builder">Community Builder</option></select><button type="button" disabled={!badgeTargetUserId || badgeActionBusy || !['owner','admin'].includes(userRole)} onClick={() => manageGlobalBadge(badgeTargetUserId, badgeToGrant, true)}>{badgeActionBusy ? 'Saving…' : 'Grant badge'}</button></div>
+                <div className="nexora-admin-badge-member-list">{allMembers.map(member => { const xp = memberProgress.xp[member.id] || { xp: 0, level: 1 }; const badges = memberProgress.badges[member.id] || []; return <article key={member.id}><div className="nexora-admin-badge-member-identity"><Avatar name={member.display_name || 'Nexora user'} url={member.avatar_url}/><span><strong>{member.display_name || 'Nexora user'}</strong><small>Level {xp.level || 1} · {xp.xp || 0} XP</small></span></div><div className="nexora-admin-badge-pills">{badges.map(badge => <span key={badge.badge_key}>{badge.badge_key.replaceAll('-', ' ')}{badge.source === 'xp' ? ' · XP' : ''}{badge.source === 'admin' && <button type="button" disabled={badgeActionBusy || !['owner','admin'].includes(userRole)} onClick={() => manageGlobalBadge(member.id, badge.badge_key, false)} title="Revoke staff-awarded badge">×</button>}</span>)}{!badges.length && <small>No badges yet</small>}</div></article>})}</div>
               </section> : adminTab === 'moderation' ? <section className="nexora-admin-moderation-page">
                 <div className="nexora-admin-section-heading"><div><span>PLATFORM SAFETY</span><h2>Global Moderation</h2><p>Issue and review platform-wide warnings and bans.</p></div><button className="nexora-admin-refresh" onClick={loadGlobalModeration} disabled={moderationLoading}><RefreshCw size={15}/> {moderationLoading ? 'Refreshing…' : 'Refresh'}</button></div>
                 {!['owner', 'admin', 'moderator'].includes(userRole) ? <div className="nexora-admin-access-card"><ShieldCheck size={24}/><strong>Staff access required</strong><p>Global moderation history is available to platform staff.</p></div> : <>
@@ -4436,7 +4468,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               </span>
               <span className="nexora-server-roster-identity">
                 <strong style={bucket.role.isDefault ? undefined : { color: bucket.role.color || '#aeb3c2' }}>
-                  {member.display_name || 'Nexora user'}{member.id === session.user.id ? ' (You)' : ''}
+                  {member.display_name || 'Nexora user'}{renderMemberBadge(member.id)}{member.id === session.user.id ? ' (You)' : ''}
                 </strong>
               </span>
             </button>)}
@@ -4490,7 +4522,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </div>
             <div className="nexora-profile-identity">
               <h2 style={highestRoleForMember(selectedProfile.id) ? { color: highestRoleForMember(selectedProfile.id).color } : undefined}>{selectedProfile.display_name || 'Nexora user'}</h2>
-              <p className="nexora-profile-user-tag">{userTagLabel(selectedProfile.user_tag)} · {selectedProfile.id === session.user.id ? session.user.email : 'Nexora member'}</p>
+              <p className="nexora-profile-user-tag">{renderMemberBadge(selectedProfile.id)}{userTagLabel(selectedProfile.user_tag)} · {selectedProfile.id === session.user.id ? session.user.email : 'Nexora member'}</p>
+            {(() => { const progress = memberProgress.xp[selectedProfile.id] || { xp: 0, level: 1 }; const level = Math.max(1, Number(progress.level) || 1); const xp = Number(progress.xp) || 0; const levelStart = 100 * (level - 1) ** 2; const nextLevel = 100 * level ** 2; const percent = Math.max(0, Math.min(100, ((xp - levelStart) / Math.max(1, nextLevel - levelStart)) * 100)); return <div className="nexora-profile-xp-progress"><div><strong>LEVEL {level}</strong><span>{xp.toLocaleString()} XP</span></div><i><span style={{ width: `${percent}%` }}/></i><small>{Math.max(0, nextLevel - xp).toLocaleString()} XP to level {level + 1}</small></div> })()}
             </div>
             <div className="nexora-profile-divider"/>
             {activeCommunity && communityMemberIds.includes(selectedProfile.id) && (
@@ -4541,7 +4574,6 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 )}
               </div>
             )}
-            {selectedProfile.profile_showcase?.featured_badge && selectedProfile.profile_showcase.featured_badge !== 'none' && <div className="nexora-profile-featured-label"><Sparkles size={13}/>{({ gamer: 'Gamer', creator: 'Creator', artist: 'Artist', developer: 'Developer', 'community-builder': 'Community Builder' })[selectedProfile.profile_showcase.featured_badge] || 'Featured member'}</div>}
             {(selectedProfile.profile_showcase?.section_order || ['about', 'games', 'activities']).map(section => {
               if (section === 'about') return <div className="nexora-profile-section" key="about"><h3>ABOUT ME</h3><p className="nexora-profile-about">{selectedProfile.about_me || 'Part of the Nexora community.'}</p></div>
               if (section === 'games' && (selectedProfile.profile_showcase?.games || []).length > 0) return <div className="nexora-profile-section" key="games"><h3>FAVORITE GAMES</h3><div className="nexora-profile-showcase-tags">{selectedProfile.profile_showcase.games.map(game => <span key={game}>{game}</span>)}</div></div>
