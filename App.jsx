@@ -356,6 +356,8 @@ export default function App() {
   const [adminCommunityLoading, setAdminCommunityLoading] = useState(false)
   const [adminCommunityTab, setAdminCommunityTab] = useState('overview')
   const [adminRoles, setAdminRoles] = useState([])
+  const [adminAnalytics, setAdminAnalytics] = useState({ communities: [], auditLogs: [] })
+  const [adminAnalyticsLoading, setAdminAnalyticsLoading] = useState(false)
   const [roleSearch, setRoleSearch] = useState('')
   const [roleSavingId, setRoleSavingId] = useState('')
   const [globalWarnings, setGlobalWarnings] = useState([])
@@ -2744,6 +2746,25 @@ export default function App() {
     return () => { cancelled = true }
   }, [session, mainView, userRole])
 
+  async function loadAdminAnalytics() {
+    if (!session || !['owner', 'admin', 'moderator'].includes(userRole)) return
+    setAdminAnalyticsLoading(true)
+    const [communitiesResult, auditResult] = await Promise.all([
+      supabase.from('communities').select('id, created_at').order('created_at', { ascending: false }),
+      supabase.from('nexora_global_audit_logs').select('id, actor_id, target_user_id, action, reason, created_at').order('created_at', { ascending: false }).limit(200)
+    ])
+    if (communitiesResult.error || auditResult.error) {
+      const firstError = communitiesResult.error || auditResult.error
+      setNotice(`Some analytics could not be loaded: ${firstError.message}`)
+    }
+    setAdminAnalytics({ communities: communitiesResult.data || [], auditLogs: auditResult.data || [] })
+    setAdminAnalyticsLoading(false)
+  }
+
+  useEffect(() => {
+    if (mainView === 'admin' && adminTab === 'overview' && ['owner', 'admin', 'moderator'].includes(userRole)) loadAdminAnalytics()
+  }, [session, mainView, adminTab, userRole])
+
   async function loadAdminCommunities() {
     if (!session || !['owner', 'admin', 'moderator'].includes(userRole)) return
     setAdminCommunitiesLoading(true)
@@ -2902,6 +2923,17 @@ export default function App() {
 const communityRoster = allMembers.filter(member => communityMemberIds.includes(member.id))
 const onlineList = communityRoster.filter(member => onlineIds.has(member.id))
 const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
+  const adminAnalyticsDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date()
+    date.setHours(0, 0, 0, 0)
+    date.setDate(date.getDate() - (6 - index))
+    const key = date.toLocaleDateString('en-CA')
+    const communityCount = adminAnalytics.communities.filter(item => item.created_at && new Date(item.created_at).toLocaleDateString('en-CA') === key).length
+    const moderationCount = adminAnalytics.auditLogs.filter(item => item.created_at && new Date(item.created_at).toLocaleDateString('en-CA') === key).length
+    return { key, label: date.toLocaleDateString([], { weekday: 'short' }), communityCount, moderationCount }
+  })
+  const maxCommunityGrowth = Math.max(1, ...adminAnalyticsDays.map(day => day.communityCount))
+  const maxModerationActivity = Math.max(1, ...adminAnalyticsDays.map(day => day.moderationCount))
 
   if (!isSupabaseConfigured) return <SetupScreen/>
   if (authLoading) return <div className="loading-screen"><LoaderCircle className="spin" size={28}/><span>Connecting to Nexora…</span></div>
@@ -3260,10 +3292,27 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   <article className="nexora-admin-metric"><div className="nexora-admin-metric-icon violet"><ShieldCheck size={21}/></div><strong>{adminRoles.filter(item => item.role === 'moderator' || item.role === 'admin' || item.role === 'owner').length.toLocaleString()}</strong><span>Staff Members</span><small>Owner, admins &amp; moderators</small></article>
                   <article className="nexora-admin-metric"><div className="nexora-admin-metric-icon amber"><Hash size={21}/></div><strong>{textChannels.length.toLocaleString()}</strong><span>Text Channels</span><small>Across your communities</small></article>
                 </div>
+                <div className="nexora-admin-analytics-grid">
+                  <section className="nexora-admin-analytics-card">
+                    <div className="nexora-admin-card-heading"><div><Activity size={19}/><strong>Community Growth</strong></div><span>LAST 7 DAYS</span></div>
+                    <div className="nexora-admin-chart-summary"><strong>{adminAnalytics.communities.filter(item => item.created_at && new Date(item.created_at).getTime() >= Date.now() - 7 * 86400000).length}</strong><span>new communities this week</span></div>
+                    <div className="nexora-admin-bar-chart" role="img" aria-label="New communities created over the last seven days">
+                      {adminAnalyticsDays.map(day => <div className="nexora-admin-bar-column" key={day.key}><strong>{day.communityCount}</strong><div className="nexora-admin-bar-track"><i style={{ height: `${Math.max(day.communityCount ? 10 : 3, day.communityCount / maxCommunityGrowth * 100)}%` }}/></div><span>{day.label}</span></div>)}
+                    </div>
+                  </section>
+                  <section className="nexora-admin-analytics-card">
+                    <div className="nexora-admin-card-heading"><div><ShieldCheck size={19}/><strong>Moderation Activity</strong></div><span>LAST 7 DAYS</span></div>
+                    <div className="nexora-admin-chart-summary"><strong>{adminAnalyticsDays.reduce((total, day) => total + day.moderationCount, 0)}</strong><span>platform actions this week</span></div>
+                    <div className="nexora-admin-bar-chart moderation" role="img" aria-label="Moderation actions recorded over the last seven days">
+                      {adminAnalyticsDays.map(day => <div className="nexora-admin-bar-column" key={day.key}><strong>{day.moderationCount}</strong><div className="nexora-admin-bar-track"><i style={{ height: `${Math.max(day.moderationCount ? 10 : 3, day.moderationCount / maxModerationActivity * 100)}%` }}/></div><span>{day.label}</span></div>)}
+                    </div>
+                  </section>
+                </div>
+                {adminAnalyticsLoading && <div className="nexora-admin-analytics-loading"><LoaderCircle size={14} className="spin"/> Updating platform analytics…</div>}
                 <div className="nexora-admin-lower-grid">
                   <section className="nexora-admin-activity-card">
-                    <div className="nexora-admin-card-heading"><div><Activity size={19}/><strong>Platform Activity</strong></div><span>LIVE DATA</span></div>
-                    <div className="nexora-admin-activity-empty"><div><ClipboardList size={25}/></div><strong>Activity tracking is ready</strong><p>Platform-wide events will appear here when global audit logging is connected.</p></div>
+                    <div className="nexora-admin-card-heading"><div><Activity size={19}/><strong>Platform Activity</strong></div><span>{adminAnalytics.auditLogs.length} RECENT EVENTS</span></div>
+                    {adminAnalytics.auditLogs.length ? <div className="nexora-admin-recent-events">{adminAnalytics.auditLogs.slice(0, 5).map(log => <div className="nexora-admin-recent-event" key={log.id}><span className="nexora-admin-event-dot"/><div><strong>{String(log.action || 'Platform action').replaceAll('_', ' ')}</strong><small>{log.reason || 'No additional details'}</small></div><time>{log.created_at ? new Date(log.created_at).toLocaleDateString() : '—'}</time></div>)}</div> : <div className="nexora-admin-activity-empty"><div><ClipboardList size={25}/></div><strong>No platform activity yet</strong><p>Global moderation and administrative actions will appear here.</p></div>}
                   </section>
                   <section className="nexora-admin-staff-card">
                     <div className="nexora-admin-card-heading"><div><ShieldCheck size={19}/><strong>Online Staff</strong></div><span>{adminRoles.filter(item => ['owner','admin','moderator'].includes(item.role) && onlineIds.has(item.user_id)).length} ONLINE</span></div>
