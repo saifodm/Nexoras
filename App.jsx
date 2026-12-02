@@ -2046,9 +2046,42 @@ export default function App() {
     }).catch(() => {})
   }, [voiceMicMuted, voiceDeafened, voiceIsSpeaking, joinedVoiceChannelId, voicePresenceStatus, session?.user?.id])
 
+  function playVoiceMembershipSound(direction) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext
+    if (!AudioContextClass) return
+    let context
+    try {
+      context = new AudioContextClass()
+      const start = context.currentTime
+      const frequencies = direction === 'join'
+        ? [587.33, 739.99, 880]
+        : [880, 739.99, 587.33]
+      frequencies.forEach((frequency, index) => {
+        const oscillator = context.createOscillator()
+        const gain = context.createGain()
+        const noteStart = start + index * 0.085
+        oscillator.type = 'sine'
+        oscillator.frequency.setValueAtTime(frequency, noteStart)
+        gain.gain.setValueAtTime(0.0001, noteStart)
+        gain.gain.linearRampToValueAtTime(0.035, noteStart + 0.02)
+        gain.gain.exponentialRampToValueAtTime(0.0001, noteStart + 0.12)
+        oscillator.connect(gain)
+        gain.connect(context.destination)
+        oscillator.start(noteStart)
+        oscillator.stop(noteStart + 0.13)
+      })
+      context.resume().catch(() => {})
+      window.setTimeout(() => context.close().catch(() => {}), 500)
+    } catch {
+      context?.close().catch(() => {})
+    }
+  }
+
   async function joinVoiceRoom(channel = activeVoiceChannel) {
     if (!channel || channel.type !== 'voice' || !session?.user?.id) return
     if (joinedVoiceChannelId === channel.id || voiceJoinInProgressRef.current) return
+
+    playVoiceMembershipSound('join')
 
     // Prevent rapid room clicks from starting overlapping microphone requests.
     voiceJoinInProgressRef.current = true
@@ -2108,6 +2141,8 @@ export default function App() {
   }
 
   function leaveVoiceRoom() {
+    playVoiceMembershipSound('leave')
+
     // Invalidate any microphone permission request that is still in flight.
     voiceJoinAttemptRef.current += 1
     voiceJoinInProgressRef.current = false
