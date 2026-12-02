@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, session } = require('electron')
+const { app, BrowserWindow, ipcMain, desktopCapturer } = require('electron')
 const path = require('path')
 const { execFile } = require('child_process')
 
@@ -87,6 +87,10 @@ function pollRunningGames() {
 }
 
 ipcMain.handle('nexora:get-game-activity', () => currentGameActivity)
+ipcMain.handle('nexora:get-screen-sources', async () => {
+  const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 360, height: 220 }, fetchWindowIcons: true })
+  return sources.map(source => ({ id: source.id, name: source.name, type: source.id.startsWith('screen:') ? 'screen' : 'window', thumbnail: source.thumbnail && !source.thumbnail.isEmpty() ? source.thumbnail.toDataURL() : '', appIcon: source.appIcon && !source.appIcon.isEmpty() ? source.appIcon.toDataURL() : '' }))
+})
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -104,35 +108,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
-    try {
-      if (!request.videoRequested || !request.userGesture) return callback(null)
-      const sources = await desktopCapturer.getSources({
-        types: ['screen', 'window'],
-        thumbnailSize: { width: 0, height: 0 }
-      })
-      if (!sources.length) return callback(null)
-      const choices = sources.slice(0, 8)
-      const parent = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0] || null
-      const dialogOptions = {
-        type: 'question',
-        title: 'Share your screen',
-        message: 'Choose the screen or app window you want to share.',
-        buttons: [...choices.map(source => source.name), 'Cancel'],
-        cancelId: choices.length,
-        defaultId: 0,
-        noLink: true
-      }
-      const result = parent
-        ? await dialog.showMessageBox(parent, dialogOptions)
-        : await dialog.showMessageBox(dialogOptions)
-      if (result.response < 0 || result.response >= choices.length) return callback(null)
-      callback({ video: choices[result.response] })
-    } catch (error) {
-      console.error('Nexora screen source selection failed:', error)
-      callback(null)
-    }
-  })
+
   createWindow()
   pollRunningGames()
   gamePollTimer = setInterval(pollRunningGames, 15000)

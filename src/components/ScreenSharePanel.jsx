@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MonitorUp, X } from 'lucide-react'
+import { MonitorUp, X, Monitor, AppWindow, Check, RefreshCw } from 'lucide-react'
 
 const ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -11,6 +11,11 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
   const [localStream, setLocalStream] = useState(null)
   const [remoteStreams, setRemoteStreams] = useState({})
   const [captureError, setCaptureError] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerTab, setPickerTab] = useState('screen')
+  const [screenSources, setScreenSources] = useState([])
+  const [selectedSourceId, setSelectedSourceId] = useState('')
+  const [sourcesLoading, setSourcesLoading] = useState(false)
   const channelRef = useRef(null)
   const streamRef = useRef(null)
   const membersRef = useRef(members)
@@ -120,37 +125,53 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
     setRemoteStreams({})
   }
 
-  async function startSharing() {
+  async function openSourcePicker() {
     if (!ready || streamRef.current) return
     setCaptureError('')
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-      setCaptureError('Screen sharing is not available in this app environment.')
-      return
-    }
+    if (!window.nexoraDesktop?.getScreenSources) { await startBrowserSharing(); return }
+    setSourcesLoading(true)
+    setPickerOpen(true)
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: 15, max: 30 } },
-        audio: false
-      })
-      const track = stream.getVideoTracks()[0]
-      if (!track) {
-        stream.getTracks().forEach(item => item.stop())
-        throw new Error('No screen video source was returned.')
-      }
-      streamRef.current = stream
-      setLocalStream(stream)
-      track.addEventListener('ended', stopSharing, { once: true })
-      membersRef.current.filter(member => member.user_id !== userId).forEach(member => offerTo(member.user_id))
+      const sources = await window.nexoraDesktop.getScreenSources()
+      setScreenSources(sources)
+      const first = sources.find(source => source.type === 'screen') || sources[0]
+      setSelectedSourceId(first?.id || '')
+      if (!sources.length) setCaptureError('No screens or application windows were found.')
+    } catch (error) { setCaptureError(error?.message || 'Could not load screen sources.') }
+    finally { setSourcesLoading(false) }
+  }
+
+  async function startBrowserSharing() {
+    if (!ready || streamRef.current) return
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false })
+      await attachLocalStream(stream)
     } catch (error) {
-      if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') {
-        setCaptureError('Screen sharing was cancelled.')
-      } else {
-        console.error('Nexora screen capture failed:', error)
-        setCaptureError(error?.message || 'Could not start screen sharing. Please try again.')
-      }
+      if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') setCaptureError('Screen sharing was cancelled.')
+      else setCaptureError(error?.message || 'Could not start screen sharing. Please try again.')
     }
   }
 
+  async function attachLocalStream(stream) {
+    const track = stream.getVideoTracks()[0]
+    if (!track) { stream.getTracks().forEach(item => item.stop()); throw new Error('No screen video source was returned.') }
+    streamRef.current = stream
+    setLocalStream(stream)
+    setPickerOpen(false)
+    track.addEventListener('ended', stopSharing, { once: true })
+    membersRef.current.filter(member => member.user_id !== userId).forEach(member => offerTo(member.user_id))
+  }
+
+  async function startSharing() {
+    if (!ready || streamRef.current || !selectedSourceId) return
+    setCaptureError('')
+    const source = screenSources.find(item => item.id === selectedSourceId)
+    if (!source) return
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: source.id, maxFrameRate: 30 } } })
+      await attachLocalStream(stream)
+    } catch (error) { console.error('Nexora screen capture failed:', error); setCaptureError(error?.message || 'Could not start screen sharing. Please try again.') }
+  }
   useEffect(() => {
     if (!roomId || !userId || !signalChannel) return undefined
     let cancelled = false
@@ -181,10 +202,26 @@ export default function ScreenSharePanel({ roomId, members = [], userId, signalC
       <div><MonitorUp size={17} /><strong>SCREEN SHARING</strong><span>{ready ? 'ROOM READY' : 'CONNECTING'}</span></div>
       {localStream
         ? <button type="button" className="stop" onClick={stopSharing}><X size={15} /> Stop sharing</button>
-        : <button type="button" onClick={startSharing} disabled={!ready || !roomId}><MonitorUp size={15} /> Share screen</button>}
+        : <button type="button" onClick={openSourcePicker} disabled={!ready || !roomId}><MonitorUp size={15} /> Share screen</button>}
     </div>
     {captureError && <p className="nexora-screen-share-error" role="alert">{captureError}</p>}
     {!localStream && !Object.keys(remoteStreams).length && <p className="nexora-screen-share-empty">Share your screen or an application window with everyone in this voice room.</p>}
+    {pickerOpen && <div className="nexora-screen-picker-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setPickerOpen(false) }}>
+      <section className="nexora-screen-picker" role="dialog" aria-modal="true" aria-labelledby="nexora-screen-picker-title">
+        <header className="nexora-screen-picker-header"><div><span className="nexora-screen-picker-mark"><MonitorUp size={18}/></span><div><h2 id="nexora-screen-picker-title">Share your screen</h2><p>Choose what you want everyone in this voice room to see.</p></div></div><button type="button" aria-label="Close" onClick={() => setPickerOpen(false)}><X size={19}/></button></header>
+        <div className="nexora-screen-picker-tabs"><button type="button" className={pickerTab === 'screen' ? 'active' : ''} onClick={() => setPickerTab('screen')}><Monitor size={16}/> Entire Screen</button><button type="button" className={pickerTab === 'window' ? 'active' : ''} onClick={() => setPickerTab('window')}><AppWindow size={16}/> Application Windows</button></div>
+        <div className="nexora-screen-picker-content">
+          {sourcesLoading ? <div className="nexora-screen-picker-loading"><RefreshCw size={20}/> Loading available screens…</div> : <div className="nexora-screen-picker-grid">
+            {screenSources.filter(source => source.type === pickerTab).map(source => <button type="button" key={source.id} className={selectedSourceId === source.id ? 'nexora-screen-source selected' : 'nexora-screen-source'} onClick={() => setSelectedSourceId(source.id)}>
+              <span className="nexora-screen-source-preview">{source.thumbnail ? <img src={source.thumbnail} alt=""/> : <span className="nexora-screen-source-fallback">{source.type === 'screen' ? <Monitor size={34}/> : <AppWindow size={34}/>}</span>}{selectedSourceId === source.id && <i><Check size={15}/></i>}</span>
+              <span className="nexora-screen-source-name">{source.appIcon && <img src={source.appIcon} alt=""/>}{source.name}</span>
+            </button>)}
+            {!screenSources.some(source => source.type === pickerTab) && <div className="nexora-screen-picker-empty">{pickerTab === 'screen' ? 'No screens found.' : 'No application windows found.'}</div>}
+          </div>}
+        </div>
+        <footer className="nexora-screen-picker-footer"><span>Only the selected screen or window will be shared.</span><div><button type="button" className="cancel" onClick={() => setPickerOpen(false)}>Cancel</button><button type="button" className="share" onClick={startSharing} disabled={!selectedSourceId || sourcesLoading}><MonitorUp size={16}/> Share</button></div></footer>
+      </section>
+    </div>}
     <div className="nexora-screen-share-grid">
       {localStream && <div className="nexora-screen-share-tile"><video autoPlay muted playsInline ref={element => { if (element && element.srcObject !== localStream) element.srcObject = localStream }} /><span>You · Sharing</span></div>}
       {Object.entries(remoteStreams).map(([peerId, stream]) => {
