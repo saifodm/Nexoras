@@ -356,6 +356,11 @@ export default function App() {
   const [profileRolePickerOpen, setProfileRolePickerOpen] = useState(false)
   const [mainView, setMainView] = useState('channels')
   const [userSettingsTab, setUserSettingsTab] = useState('account')
+  const [notificationSettings, setNotificationSettings] = useState(() => {
+    const defaults = { desktopNotifications: false, messageSounds: true, directMessages: true, serverMessages: true }
+    try { return { ...defaults, ...(JSON.parse(localStorage.getItem('nexora-notification-settings') || '{}')) } } catch { return defaults }
+  })
+  const [notificationPermission, setNotificationPermission] = useState(() => typeof Notification !== 'undefined' ? Notification.permission : 'unsupported')
   const [homeMode, setHomeMode] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [userRole, setUserRole] = useState(null)
@@ -1474,6 +1479,114 @@ export default function App() {
     setVoiceAudioSettings(current => ({ ...current, [key]: value }))
     setVoiceSettingsError('')
   }
+
+  useEffect(() => {
+    try { localStorage.setItem('nexora-notification-settings', JSON.stringify(notificationSettings)) } catch {}
+  }, [notificationSettings])
+
+  function updateNotificationSetting(key, value) {
+    setNotificationSettings(current => ({ ...current, [key]: value }))
+  }
+
+  function playMessageNotificationSound() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext
+    if (!AudioContextClass) return
+    let context
+    try {
+      context = new AudioContextClass()
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.type = 'sine'
+      oscillator.frequency.setValueAtTime(740, context.currentTime)
+      gain.gain.setValueAtTime(0.0001, context.currentTime)
+      gain.gain.linearRampToValueAtTime(0.045, context.currentTime + 0.025)
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.19)
+      oscillator.connect(gain)
+      gain.connect(context.destination)
+      oscillator.onended = () => context.close().catch(() => {})
+      oscillator.start()
+      oscillator.stop(context.currentTime + 0.2)
+      context.resume().catch(() => {})
+    } catch {
+      context?.close?.().catch(() => {})
+    }
+  }
+
+  async function enableDesktopNotifications() {
+    if (typeof Notification === 'undefined') {
+      setNotificationPermission('unsupported')
+      setNotice('Desktop notifications are not supported in this environment.')
+      return
+    }
+    if (Notification.permission === 'denied') {
+      setNotificationPermission('denied')
+      setNotice('Notifications are blocked by your browser or desktop settings. Allow them there, then try again.')
+      return
+    }
+    try {
+      const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
+      setNotificationPermission(permission)
+      if (permission === 'granted') {
+        updateNotificationSetting('desktopNotifications', true)
+        setNotice('Desktop notifications enabled.')
+      } else {
+        setNotice('Desktop notification permission was not granted.')
+      }
+    } catch (error) {
+      setNotice(`Could not enable desktop notifications: ${error.message || 'Permission request failed'}`)
+    }
+  }
+
+  function notifyIncomingMessage(kind, row) {
+    if (!row) return
+    const isDm = kind === 'dm'
+    const senderId = isDm ? row.sender_id : row.user_id
+    if (!senderId || senderId === session?.user?.id) return
+    if (isDm ? !notificationSettings.directMessages : !notificationSettings.serverMessages) return
+    const isCurrentConversation = isDm
+      ? activeDm?.id === row.conversation_id && mainView !== 'voice-settings'
+      : activeChannel === row.channel_id && mainView !== 'voice-settings'
+    const isAway = document.hidden || !document.hasFocus()
+    if (isCurrentConversation && !isAway) return
+
+    if (notificationSettings.messageSounds) playMessageNotificationSound()
+
+    if (notificationSettings.desktopNotifications && isAway && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      let title = 'New message'
+      if (isDm) {
+        const conversation = dmConversations.find(item => item.id === row.conversation_id)
+        const otherUserId = conversation ? (conversation.user_one === session?.user?.id ? conversation.user_two : conversation.user_one) : senderId
+        const sender = allMembers.find(member => member.id === senderId) || allMembers.find(member => member.id === otherUserId)
+        title = sender?.display_name || 'New direct message'
+      } else {
+        const channel = channels.find(item => item.id === row.channel_id)
+        const sender = allMembers.find(member => member.id === senderId)
+        title = `${sender?.display_name || 'Someone'} in #${channel?.name || 'server'}`
+      }
+      const body = String(row.content || 'Sent a message').slice(0, 140)
+      try {
+        const desktopNotification = new Notification(title, { body, tag: `nexora-${kind}-${row.id}` })
+        desktopNotification.onclick = () => window.focus()
+      } catch {}
+    }
+  }
+
+  useEffect(() => {
+    if (!session?.user?.id) return undefined
+    let cancelled = false
+    const notificationChannel = supabase.channel(`nexora-notifications-${session.user.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+        if (!cancelled) notifyIncomingMessage('channel', payload.new)
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dm_messages' }, payload => {
+        if (!cancelled) notifyIncomingMessage('dm', payload.new)
+      })
+      .subscribe()
+    return () => {
+      cancelled = true
+      supabase.removeChannel(notificationChannel)
+    }
+  }, [session?.user?.id, notificationSettings, activeDm?.id, activeChannel, mainView, dmConversations, channels, allMembers])
 
   async function createConfiguredVoiceInput() {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone access is not available in this environment.')
@@ -3251,7 +3364,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" disabled><ClipboardList size={15}/> Authorized Apps <small>Coming soon</small></button>
             </div>
             <div className="nexora-user-settings-group"><span>APP SETTINGS</span>
-              <button type="button" disabled><Bell size={15}/> Notifications <small>Coming soon</small></button>
+              <button type="button" className={userSettingsTab === 'notifications' ? 'active' : ''} onClick={() => setUserSettingsTab('notifications')}><Bell size={15}/> Notifications</button>
               <button type="button" disabled><MessageSquare size={15}/> Chat &amp; Messages <small>Coming soon</small></button>
               <button type="button" disabled><Sparkles size={15}/> Appearance <small>Coming soon</small></button>
               <button type="button" disabled><Settings size={15}/> Accessibility <small>Coming soon</small></button>
@@ -3260,7 +3373,25 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </div>
             <div className="nexora-voice-settings-nav-note">Voice settings are saved on this device.</div>
           </aside>
-          {userSettingsTab === 'account' ? <section className="nexora-voice-settings-content nexora-account-settings-content">
+          {userSettingsTab === 'notifications' ? <section className="nexora-voice-settings-content nexora-notifications-settings-content">
+            <div className="nexora-voice-settings-heading"><span>APP SETTINGS</span><h1>Notifications</h1><p>Choose when Nexora alerts you about new messages.</p></div>
+            <section className="nexora-audio-card nexora-notification-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Bell size={19}/></span><div><h2>Desktop Notifications</h2><p>Show a system notification when Nexora is in the background.</p></div></div>
+              <div className="nexora-notification-permission-row"><div><strong>Browser permission</strong><small>{notificationPermission === 'granted' ? 'Permission granted' : notificationPermission === 'denied' ? 'Blocked by browser settings' : notificationPermission === 'unsupported' ? 'Not supported in this environment' : 'Permission not requested yet'}</small></div><button type="button" onClick={enableDesktopNotifications} disabled={notificationPermission === 'unsupported' || notificationPermission === 'granted'}>{notificationPermission === 'granted' ? 'Enabled' : notificationPermission === 'denied' ? 'Permission blocked' : 'Enable notifications'}</button></div>
+              <label className="nexora-notification-toggle"><span><strong>Desktop message notifications</strong><small>Display a notification when a new message arrives while Nexora is not focused.</small></span><input type="checkbox" checked={notificationSettings.desktopNotifications} onChange={event => updateNotificationSetting('desktopNotifications', event.target.checked)} disabled={notificationPermission !== 'granted'}/><i/></label>
+            </section>
+            <section className="nexora-audio-card nexora-notification-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Volume2 size={19}/></span><div><h2>Message Sounds</h2><p>Play a short sound when a new message needs your attention.</p></div></div>
+              <label className="nexora-notification-toggle"><span><strong>Play message sounds</strong><small>Play a sound when a new message arrives outside the conversation you're viewing.</small></span><input type="checkbox" checked={notificationSettings.messageSounds} onChange={event => updateNotificationSetting('messageSounds', event.target.checked)}/><i/></label>
+              <div className="nexora-notification-test-row"><span>Preview the notification sound.</span><button type="button" onClick={playMessageNotificationSound}><Volume2 size={15}/> Test sound</button></div>
+            </section>
+            <section className="nexora-audio-card nexora-notification-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><MessageSquare size={19}/></span><div><h2>Notify Me About</h2><p>Choose which kinds of messages can trigger alerts.</p></div></div>
+              <label className="nexora-notification-toggle"><span><strong>Direct messages</strong><small>Alerts for messages from your friends and conversations.</small></span><input type="checkbox" checked={notificationSettings.directMessages} onChange={event => updateNotificationSetting('directMessages', event.target.checked)}/><i/></label>
+              <label className="nexora-notification-toggle"><span><strong>Server messages</strong><small>Alerts for messages in community text channels.</small></span><input type="checkbox" checked={notificationSettings.serverMessages} onChange={event => updateNotificationSetting('serverMessages', event.target.checked)}/><i/></label>
+            </section>
+            <div className="nexora-notification-settings-footer">Notification preferences are saved on this device. Nexora listens for new messages your account is allowed to receive. Desktop alerts require browser permission and appear only when Nexora is not focused.</div>
+          </section> : userSettingsTab === 'account' ? <section className="nexora-voice-settings-content nexora-account-settings-content">
             {profileEditorOpen ? <form className="nexora-editor-card nexora-settings-profile-editor" onSubmit={saveProfile}>
               <div className="nexora-settings-editor-top"><div className="nexora-editor-heading"><span>MY ACCOUNT</span><h2>Edit Profile</h2><p>Customize how your profile appears to other Nexora members.</p></div><button type="button" className="nexora-settings-editor-back" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl('') }}>Back to account</button></div>
               <div className="nexora-settings-editor-preview">
