@@ -5957,3 +5957,9 @@ body { font-size: 13px; }
 .nexora-screen-share-tile video{display:block;width:100%;max-height:520px;aspect-ratio:16/9;object-fit:contain;background:#05060a}
 .nexora-screen-share-tile>span{display:block;padding:9px 12px;color:#c9c4d8;font-size:11px}
 @media(max-width:680px){.nexora-screen-share-panel{padding:12px}.nexora-screen-share-grid{grid-template-columns:1fr}}
+
+.nexora-code-line{display:block;min-height:1.55em}
+.nexora-code-keyword{color:#c4a4ff;font-weight:650}
+.nexora-code-string{color:#9ed6a7}
+.nexora-code-comment{color:#85899b;font-style:italic}
+.nexora-code-number{color:#f0c27b}
