@@ -3633,7 +3633,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <article className={premiumMembershipActive && premiumMembership.plan === 'plus' ? 'nexora-plus-plan is-current' : 'nexora-plus-plan'}>
                 <div className="nexora-plus-plan-top"><span className="nexora-plus-plan-icon"><Sparkles size={19}/></span><span className="nexora-plus-plan-label">CLASSIC</span></div>
                 <h2>Nexora Plus</h2><p className="nexora-plus-plan-subtitle">The classic premium experience for your Nexora identity.</p>
-                <ul><li>Animated GIF profile pictures</li><li>Premium membership badge and status</li></ul>
+                <ul><li>Animated GIF profile pictures</li><li>Premium membership status</li></ul>
                 <span className="nexora-plus-plan-foot">Classic perks · Profile themes and decorations are planned, not enabled yet</span>
               </article>
               <article className={premiumMembershipActive && premiumMembership.plan === 'plus_max' ? 'nexora-plus-plan is-current max' : 'nexora-plus-plan max'}>
