@@ -1321,14 +1321,21 @@
 .nexora-community-modal input { width:100%; box-sizing:border-box; }
 
 /* Discord-style community context menu */
-.workspace-switch-wrap { position:relative; z-index:30; display:flex; align-items:center; gap:5px; min-height:50px; }
-#root > .app-shell > .channel-sidebar .workspace-switch-wrap > .workspace-switch { height:42px; min-width:0; flex:1 1 auto; padding:0 9px; border:0; border-radius:9px; background:rgba(255,255,255,.055); }
-#root > .app-shell > .channel-sidebar .workspace-switch-wrap > .workspace-switch:hover { background:rgba(255,255,255,.09); }
-#root > .app-shell > .channel-sidebar .workspace-switch-wrap .workspace-name small { display:none; }
-.nexora-server-invite { width:34px; height:34px; flex:0 0 34px; display:grid; place-items:center; border-radius:9px; color:#d5c9f5; background:rgba(255,255,255,.055); }
-.nexora-server-invite:hover { color:#fff; background:rgba(255,255,255,.12); }
-.nexora-server-sidebar-banner { flex:0 0 auto; width:100%; height:80px; margin:0 0 12px; overflow:hidden; border:0; border-radius:8px; background:#1a1725; }
+.nexora-server-header { position:relative; flex:0 0 auto; width:100%; height:50px; margin:0 0 10px; border-radius:9px; background:rgba(255,255,255,.035); }
+.nexora-server-header.has-banner { height:116px; overflow:visible; background:#1a1725; }
+.nexora-server-sidebar-banner { position:absolute; inset:0; z-index:0; width:100%; height:100%; overflow:hidden; border-radius:9px; background:#1a1725; }
+.nexora-server-sidebar-banner::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.08) 12%,rgba(0,0,0,.18) 45%,rgba(0,0,0,.76) 100%); pointer-events:none; }
 .nexora-server-sidebar-banner img { display:block; width:100%; height:100%; object-fit:cover; }
+.workspace-switch-wrap { position:absolute; z-index:30; left:0; right:0; bottom:0; display:flex; align-items:center; gap:5px; min-height:48px; padding:5px 6px; box-sizing:border-box; border-radius:0 0 9px 9px; background:linear-gradient(180deg,transparent,rgba(0,0,0,.42)); }
+.nexora-server-header:not(.has-banner) .workspace-switch-wrap { top:0; bottom:0; background:transparent; }
+#root > .app-shell > .channel-sidebar .workspace-switch-wrap > .workspace-switch { height:40px; min-width:0; flex:1 1 auto; padding:0 7px; border:0; border-radius:7px; background:transparent; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.8); }
+#root > .app-shell > .channel-sidebar .workspace-switch-wrap > .workspace-switch:hover { background:rgba(0,0,0,.22); }
+#root > .app-shell > .channel-sidebar .workspace-switch-wrap .workspace-name small { display:none; }
+#root > .app-shell > .channel-sidebar .workspace-switch-wrap .workspace-name { font-weight:750; }
+.nexora-server-invite { width:34px; height:34px; flex:0 0 34px; display:grid; place-items:center; border-radius:8px; color:#fff; background:rgba(0,0,0,.3); }
+.nexora-server-invite:hover { color:#fff; background:rgba(0,0,0,.5); }
+.nexora-server-header:not(.has-banner) .nexora-server-invite { background:rgba(255,255,255,.055); color:#d5c9f5; }
+.nexora-server-header:not(.has-banner) .nexora-server-invite:hover { background:rgba(255,255,255,.12); }
 .workspace-switch-wrap > .workspace-switch { width:100%; min-width:0; border:0; text-align:left; color:inherit; background:transparent; padding:10px 12px; cursor:pointer; }
 .workspace-switch-wrap > .workspace-switch:hover { background:rgba(255,255,255,.06); }
 .workspace-switch-wrap .workspace-switch > svg:last-child { flex-shrink:0; opacity:.8; }
