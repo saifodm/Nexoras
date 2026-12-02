@@ -329,6 +329,12 @@ export default function App() {
   const [securityEmailError, setSecurityEmailError] = useState('')
   const [securityEmailMessage, setSecurityEmailMessage] = useState('')
   const [securitySessionBusy, setSecuritySessionBusy] = useState(false)
+  const [premiumMembership, setPremiumMembership] = useState(null)
+  const [premiumMemberships, setPremiumMemberships] = useState([])
+  const [premiumMembershipLoading, setPremiumMembershipLoading] = useState(false)
+  const [premiumMembershipBusy, setPremiumMembershipBusy] = useState(false)
+  const [premiumTargetUserId, setPremiumTargetUserId] = useState('')
+  const [premiumSelectedPlan, setPremiumSelectedPlan] = useState('plus')
   const [bannerAdjust, setBannerAdjust] = useState({ x: 50, y: 50, zoom: 1 })
   const [bannerDraftFile, setBannerDraftFile] = useState(null)
   const [bannerDraftUrl, setBannerDraftUrl] = useState('')
@@ -369,6 +375,36 @@ export default function App() {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [userRole, setUserRole] = useState(null)
   const [roleLoading, setRoleLoading] = useState(false)
+
+  useEffect(() => {
+    if (!session || userSettingsTab !== 'premium') return
+    let cancelled = false
+    async function loadPremiumMemberships() {
+      setPremiumMembershipLoading(true)
+      let query = supabase
+        .from('nexora_memberships')
+        .select('user_id, plan, status, source, granted_by, starts_at, expires_at, updated_at')
+        .order('updated_at', { ascending: false })
+      if (userRole !== 'owner' && userRole !== 'admin') query = query.eq('user_id', session.user.id)
+      const { data, error } = await query
+      if (cancelled) return
+      if (error) {
+        setPremiumMembership(null)
+        setPremiumMemberships([])
+        setNotice(error.code === '42P01'
+          ? 'Nexora Plus needs its SQL migration. Run the migration included with this PR in Supabase SQL Editor.'
+          : `Could not load Nexora Plus memberships: ${error.message}`)
+      } else {
+        const rows = data || []
+        setPremiumMemberships(rows)
+        setPremiumMembership(rows.find(item => item.user_id === session.user.id) || null)
+        setPremiumTargetUserId(current => current || allMembers[0]?.id || '')
+      }
+      setPremiumMembershipLoading(false)
+    }
+    loadPremiumMemberships()
+    return () => { cancelled = true }
+  }, [session, userSettingsTab, userRole, allMembers])
   const [adminTab, setAdminTab] = useState('overview')
   const [adminCommunities, setAdminCommunities] = useState([])
   const [adminCommunitiesLoading, setAdminCommunitiesLoading] = useState(false)
@@ -1426,8 +1462,9 @@ export default function App() {
     const allowedStatic = ['image/png', 'image/jpeg', 'image/webp']
     const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif')
     const isGlobalStaff = userRole === 'owner' || userRole === 'admin'
-    if (isGif && !isGlobalStaff) {
-      setNotice('Animated server icons are exclusive to Nexora Owner and Admin accounts.')
+    const canUseAnimatedServerIcon = isGlobalStaff || (isNexoraPlusMax && isCommunityOwnerOrGlobalOwner)
+    if (isGif && !canUseAnimatedServerIcon) {
+      setNotice('Animated server icons require Nexora Plus Max and community-owner permissions.')
       return
     }
     if (!isGif && !allowedStatic.includes(file.type)) {
@@ -1509,6 +1546,39 @@ export default function App() {
       setNotice(`Could not sign out other sessions: ${error.message || 'Unknown error'}`)
     } finally {
       setSecuritySessionBusy(false)
+    }
+  }
+
+  async function managePremiumMembership(active) {
+    if (!['owner', 'admin'].includes(userRole)) {
+      setNotice('Only Nexora Owner and Admin accounts can manage memberships.')
+      return
+    }
+    if (!premiumTargetUserId || premiumMembershipBusy) return
+    setPremiumMembershipBusy(true)
+    try {
+      const { error } = await supabase.rpc('nexora_admin_set_membership', {
+        _target_user_id: premiumTargetUserId,
+        _plan: premiumSelectedPlan,
+        _active: active
+      })
+      if (error) throw error
+      const { data, error: loadError } = await supabase
+        .from('nexora_memberships')
+        .select('user_id, plan, status, source, granted_by, starts_at, expires_at, updated_at')
+        .order('updated_at', { ascending: false })
+      if (loadError) throw loadError
+      const rows = data || []
+      setPremiumMemberships(rows)
+      setPremiumMembership(rows.find(item => item.user_id === session.user.id) || null)
+      const target = allMembers.find(item => item.id === premiumTargetUserId)
+      setNotice(active
+        ? `${target?.display_name || 'Member'} now has Nexora ${premiumSelectedPlan === 'plus_max' ? 'Plus Max' : 'Plus'}.`
+        : `${target?.display_name || 'Member'}'s Nexora Plus membership was revoked.`)
+    } catch (error) {
+      setNotice(`Could not update Nexora Plus membership: ${error.message || 'Unknown error'}`)
+    } finally {
+      setPremiumMembershipBusy(false)
     }
   }
 
@@ -2585,6 +2655,9 @@ export default function App() {
   const voiceChannels = channels.filter(channel => channel.type === 'voice')
   const activeCommunity = communities.find(c => c.id === activeCommunityId)
   const isCommunityOwnerOrGlobalOwner = Boolean(activeCommunity && (activeCommunity.owner_id === session?.user?.id || userRole === 'owner'))
+  const premiumMembershipActive = premiumMembership?.status === 'active' && (!premiumMembership.expires_at || new Date(premiumMembership.expires_at).getTime() > Date.now())
+  const isNexoraPlus = premiumMembershipActive
+  const isNexoraPlusMax = premiumMembershipActive && premiumMembership.plan === 'plus_max'
   const myCommunityRoleIds = communityRoleAssignments[session?.user?.id] || []
   const myHighestCommunityRole = communityRoles
     .filter(role => myCommunityRoleIds.includes(role.id))
@@ -2992,6 +3065,12 @@ export default function App() {
   const uploadAvatar = async (event) => {
   const file = event.target.files?.[0]
   if (!file || !session?.user?.id) return
+  const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif')
+  if (isGif && !isNexoraPlus) {
+    setNotice('Animated profile pictures require Nexora Plus or Nexora Plus Max.')
+    event.target.value = ''
+    return
+  }
 
   if (!file.type.startsWith('image/')) {
     setNotice('Please select an image.')
@@ -3056,6 +3135,12 @@ export default function App() {
   const uploadBanner = async (event) => {
     const file = event.target.files?.[0]
     if (!file) return
+    const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif')
+    if (isGif && !isNexoraPlusMax) {
+      setNotice('Animated profile banners require Nexora Plus Max.')
+      event.target.value = ''
+      return
+    }
     if (!file.type.startsWith('image/')) {
       setNotice('Please select an image.')
       event.target.value = ''
@@ -3515,6 +3600,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" disabled><Info size={15}/> Profiles <small>Coming soon</small></button>
               <button type="button" className={userSettingsTab === 'privacy' ? 'active' : ''} onClick={() => setUserSettingsTab('privacy')}><ShieldCheck size={15}/> Privacy &amp; Safety</button>
               <button type="button" className={userSettingsTab === 'security' ? 'active' : ''} onClick={() => setUserSettingsTab('security')}><ShieldAlert size={15}/> Security</button>
+              <button type="button" className={userSettingsTab === 'premium' ? 'active' : ''} onClick={() => setUserSettingsTab('premium')}><Sparkles size={15}/> Nexora Plus</button>
               <button type="button" disabled><ClipboardList size={15}/> Authorized Apps <small>Coming soon</small></button>
             </div>
             <div className="nexora-user-settings-group"><span>APP SETTINGS</span>
@@ -3527,7 +3613,37 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </div>
             <div className="nexora-voice-settings-nav-note">Voice settings are saved on this device.</div>
           </aside>
-          {userSettingsTab === 'security' ? <section className="nexora-voice-settings-content nexora-account-settings-content">
+          {userSettingsTab === 'premium' ? <section className="nexora-voice-settings-content nexora-plus-settings-content">
+            <div className="nexora-voice-settings-heading"><span>NEXORA MEMBERSHIP</span><h1>Nexora Plus</h1><p>Choose the membership that unlocks extra ways to personalize Nexora. Payments are not enabled yet.</p></div>
+            <section className="nexora-account-card nexora-plus-current-card">
+              <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">YOUR MEMBERSHIP</span><h2>{premiumMembershipActive ? (premiumMembership.plan === 'plus_max' ? 'Nexora Plus Max' : 'Nexora Plus') : 'Free membership'}</h2><p>{premiumMembershipActive ? 'Your premium entitlements are active on this account.' : 'You are currently using the standard Nexora experience.'}</p></div><span className={premiumMembershipActive ? 'nexora-plus-status active' : 'nexora-plus-status'}>{premiumMembershipActive ? 'ACTIVE' : 'FREE'}</span></div>
+              {premiumMembershipLoading ? <p className="nexora-plus-muted">Loading membership…</p> : premiumMembershipActive ? <div className="nexora-plus-membership-meta"><span>Plan: <strong>{premiumMembership.plan === 'plus_max' ? 'Plus Max' : 'Plus'}</strong></span><span>Granted: <strong>{premiumMembership.source === 'admin' ? 'By Nexora staff' : 'Subscription'}</strong></span></div> : <p className="nexora-plus-muted">A Nexora Owner or Admin can grant a membership while subscriptions are being prepared.</p>}
+            </section>
+            <div className="nexora-plus-plan-grid">
+              <article className={premiumMembershipActive && premiumMembership.plan === 'plus' ? 'nexora-plus-plan is-current' : 'nexora-plus-plan'}>
+                <div className="nexora-plus-plan-top"><span className="nexora-plus-plan-icon"><Sparkles size={19}/></span><span className="nexora-plus-plan-label">ESSENTIAL</span></div>
+                <h2>Nexora Plus</h2><p className="nexora-plus-plan-subtitle">A little more personality for your profile.</p>
+                <ul><li>Animated GIF profile pictures</li><li>Premium membership status</li><li>Access to upcoming profile themes and decorations</li></ul>
+                <span className="nexora-plus-plan-foot">Core premium membership</span>
+              </article>
+              <article className={premiumMembershipActive && premiumMembership.plan === 'plus_max' ? 'nexora-plus-plan is-current max' : 'nexora-plus-plan max'}>
+                <div className="nexora-plus-plan-top"><span className="nexora-plus-plan-icon"><Crown size={19}/></span><span className="nexora-plus-plan-label">ALL ACCESS</span></div>
+                <h2>Nexora Plus Max</h2><p className="nexora-plus-plan-subtitle">Everything in Plus, with extra creative tools.</p>
+                <ul><li>Everything included in Nexora Plus</li><li>Animated profile banners</li><li>Animated community icons for communities you own</li><li>Access to upcoming emoji and community perks</li></ul>
+                <span className="nexora-plus-plan-foot">Expanded premium membership</span>
+              </article>
+            </div>
+            {['owner', 'admin'].includes(userRole) && <section className="nexora-account-card nexora-plus-admin-card">
+              <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">STAFF CONTROLS</span><h2>Manage memberships</h2><p>Grant or revoke either plan. Only Nexora Owner and Admin accounts can use these controls.</p></div></div>
+              <div className="nexora-plus-admin-form">
+                <label>MEMBER<select value={premiumTargetUserId} onChange={event => setPremiumTargetUserId(event.target.value)}><option value="">Choose a member</option>{allMembers.map(member => <option key={member.id} value={member.id}>{member.display_name || 'Nexora member'} · {userTagLabel(member.user_tag)}</option>)}</select></label>
+                <label>PLAN<select value={premiumSelectedPlan} onChange={event => setPremiumSelectedPlan(event.target.value)}><option value="plus">Nexora Plus</option><option value="plus_max">Nexora Plus Max</option></select></label>
+                <div className="nexora-plus-admin-actions"><button type="button" onClick={() => managePremiumMembership(true)} disabled={!premiumTargetUserId || premiumMembershipBusy}>{premiumMembershipBusy ? 'Saving…' : 'Grant membership'}</button><button type="button" className="danger" onClick={() => managePremiumMembership(false)} disabled={!premiumTargetUserId || premiumMembershipBusy}>Revoke membership</button></div>
+              </div>
+              <div className="nexora-plus-admin-list"><div className="nexora-plus-admin-list-heading"><strong>Membership records</strong><span>{premiumMemberships.length}</span></div>{premiumMembershipLoading ? <p className="nexora-plus-muted">Loading records…</p> : premiumMemberships.length ? premiumMemberships.map(item => { const member = allMembers.find(entry => entry.id === item.user_id); return <div className="nexora-plus-admin-row" key={item.user_id}><div><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)} · {item.plan === 'plus_max' ? 'Plus Max' : 'Plus'}</small></div><span className={item.status === 'active' ? 'active' : 'revoked'}>{item.status}</span></div> }) : <p className="nexora-plus-muted">No membership records yet.</p>}</div>
+            </section>}
+            <p className="nexora-plus-footer">Memberships are currently granted by staff. Payment subscriptions will be added separately; no payment details are collected or processed by this version.</p>
+          </section> : userSettingsTab === 'security' ? <section className="nexora-voice-settings-content nexora-account-settings-content">
             <div className="nexora-voice-settings-heading"><span>MY ACCOUNT</span><h1>Security &amp; Sessions</h1><p>Review this sign-in and control access to your Nexora account.</p></div>
             <section className="nexora-account-card nexora-security-card">
               <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">CURRENT SESSION</span><h2>This device</h2><p>You are currently signed in as {session?.user?.email || 'your Nexora account'}.</p></div><span className="nexora-security-session-status"><i/> Active</span></div>
