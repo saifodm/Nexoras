@@ -5295,3 +5295,52 @@ body { font-size: 13px; }
 .nexora-admin-report-actions button.secondary { background:rgba(255,255,255,.04); color:#bdb5ce; }
 .nexora-admin-mod-status.resolved { color:#70ddb0; background:rgba(56,189,133,.1); }
 .nexora-dm-action-menu button.danger { color:#ff9b9b; }
+
+
+/* Nexora My Account settings page */
+.nexora-account-settings-content { display:flex; flex-direction:column; gap:18px; }
+.nexora-account-card {
+  max-width:900px;
+  padding:22px;
+  border:1px solid rgba(255,255,255,.075);
+  border-radius:14px;
+  background:linear-gradient(145deg,#1d1e2b,#191a25);
+}
+.nexora-account-card-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; }
+.nexora-account-card-heading h2 { margin:5px 0 4px; color:#f3efff; font-size:16px; }
+.nexora-account-card-heading p { margin:0; color:#9995aa; font-size:11px; }
+.nexora-account-eyebrow { color:#a98aff; font-size:9px; font-weight:850; letter-spacing:.14em; }
+.nexora-account-card-heading>button,
+.nexora-account-avatar-wrap>button {
+  min-height:34px;
+  padding:0 12px;
+  border:1px solid rgba(169,138,255,.3);
+  border-radius:8px;
+  background:rgba(132,94,218,.18);
+  color:#e7dcff;
+  font-size:11px;
+  font-weight:700;
+  cursor:pointer;
+}
+.nexora-account-card-heading>button:hover,
+.nexora-account-avatar-wrap>button:hover { background:rgba(132,94,218,.3); }
+.nexora-account-card-heading>button:disabled,
+.nexora-account-avatar-wrap>button:disabled { opacity:.55; cursor:wait; }
+.nexora-account-identity { display:flex; align-items:center; gap:17px; margin-top:22px; padding-top:20px; border-top:1px solid rgba(255,255,255,.065); }
+.nexora-account-avatar-wrap { display:flex; flex:0 0 auto; flex-direction:column; align-items:center; gap:8px; }
+.nexora-account-avatar { width:76px !important; height:76px !important; border-radius:22px !important; font-size:24px !important; }
+.nexora-account-identity-copy { display:flex; min-width:0; flex-direction:column; gap:5px; }
+.nexora-account-identity-copy>strong { color:#f5f1ff; font-size:18px; }
+.nexora-account-identity-copy>span { color:#b9a6e9; font-size:12px; }
+.nexora-account-identity-copy>small { color:#918ca3; font-size:10px; line-height:1.5; }
+.nexora-account-detail-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 22px; margin-top:18px; border-top:1px solid rgba(255,255,255,.065); }
+.nexora-account-detail { display:flex; min-width:0; flex-direction:column; gap:6px; padding:16px 0; border-bottom:1px solid rgba(255,255,255,.055); }
+.nexora-account-detail>span { color:#89849d; font-size:9px; font-weight:850; letter-spacing:.1em; }
+.nexora-account-detail>strong { overflow-wrap:anywhere; color:#eee9fa; font-size:13px; font-weight:700; }
+.nexora-account-detail>small { color:#8f8a9e; font-size:10px; line-height:1.45; }
+.nexora-account-settings-footer { max-width:900px; padding:13px 15px; border:1px solid rgba(169,138,255,.12); border-radius:10px; background:rgba(132,94,218,.055); color:#9690a8; font-size:10px; line-height:1.55; }
+@media(max-width:650px) {
+  .nexora-account-detail-list { grid-template-columns:1fr; }
+  .nexora-account-card { padding:17px; }
+  .nexora-account-card-heading { flex-direction:column; }
+}
