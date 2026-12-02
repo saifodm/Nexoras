@@ -3184,6 +3184,7 @@ export default function App() {
     setEditAboutMe(profile?.about_me || '')
     setEditCustomStatus(profile?.custom_status || '')
     setEditAvatarDecoration(profile?.avatar_decoration || 'none')
+    setEditProfileEffect(profile?.profile_effect || 'none')
     setEditProfileTheme(profile?.profile_theme || 'default')
     setUserSettingsTab('account')
     setMainView('voice-settings')
