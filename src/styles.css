@@ -5928,3 +5928,32 @@ body { font-size: 13px; }
 @media (hover: none) {
   .nexora-channel-reply-action { opacity: 1; }
 }
+
+
+/* v1.22.0 — message formatting and screen sharing */
+.nexora-format-toolbar{display:flex;align-items:center;gap:5px;padding:7px 10px 3px}
+.nexora-format-toolbar button{min-width:28px;height:25px;padding:0 7px;border:1px solid rgba(255,255,255,.08);border-radius:6px;background:#1a1b29;color:#c8c3d9;font-size:11px}
+.nexora-format-toolbar button:hover{border-color:#8060cf;background:#29213d;color:#fff}
+.nexora-rendered-message{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.nexora-rendered-message p{margin:0 0 7px}
+.nexora-rendered-message p:last-child{margin-bottom:0}
+.nexora-rendered-message blockquote{margin:6px 0;padding:4px 10px;border-left:3px solid #8b6ce2;color:#b9b4c9;background:rgba(139,108,226,.07);border-radius:0 5px 5px 0}
+.nexora-rendered-message pre{margin:8px 0;padding:12px 14px;overflow:auto;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:#090a12;color:#e5e0f3;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+.nexora-rendered-message code{padding:2px 5px;border-radius:4px;background:rgba(139,108,226,.13);color:#d8c8ff;font:.92em ui-monospace,SFMono-Regular,Consolas,monospace}
+.nexora-rendered-message pre code{padding:0;background:transparent;color:inherit}
+.nexora-rendered-message a{color:#b9a0ff;text-decoration:underline;text-underline-offset:2px}
+.nexora-screen-share-panel{width:min(100%,1100px);margin-top:22px;padding:17px;border:1px solid rgba(167,139,250,.17);border-radius:14px;background:rgba(18,19,30,.78);text-align:left}
+.nexora-screen-share-heading,.nexora-screen-share-heading>div{display:flex;align-items:center;gap:10px}
+.nexora-screen-share-heading{justify-content:space-between;flex-wrap:wrap}
+.nexora-screen-share-heading>div{color:#c8b7ff}
+.nexora-screen-share-heading strong{font-size:11px;letter-spacing:.1em}
+.nexora-screen-share-heading span{color:#8e8da3;font-size:9px;font-weight:800}
+.nexora-screen-share-heading button{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid rgba(167,139,250,.25);border-radius:8px;background:linear-gradient(110deg,#7044d4,#5548bc);color:#fff;font-size:11px;font-weight:750}
+.nexora-screen-share-heading button.stop{background:#49232e;border-color:rgba(248,113,113,.25);color:#ffc1c8}
+.nexora-screen-share-heading button:disabled{opacity:.45;cursor:not-allowed}
+.nexora-screen-share-empty{margin:14px 0 0;color:#8f8ea4;font-size:11px;line-height:1.6}
+.nexora-screen-share-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:13px;margin-top:14px}
+.nexora-screen-share-tile{min-width:0;overflow:hidden;border:1px solid rgba(167,139,250,.2);border-radius:10px;background:#080910}
+.nexora-screen-share-tile video{display:block;width:100%;max-height:520px;aspect-ratio:16/9;object-fit:contain;background:#05060a}
+.nexora-screen-share-tile>span{display:block;padding:9px 12px;color:#c9c4d8;font-size:11px}
+@media(max-width:680px){.nexora-screen-share-panel{padding:12px}.nexora-screen-share-grid{grid-template-columns:1fr}}
