@@ -2229,6 +2229,29 @@ export default function App() {
   const canManageCommunityRoles = Boolean(isCommunityOwnerOrGlobalOwner || (myHighestCommunityRole?.permissions?.manage_roles === true))
   const canViewAuditLog = Boolean(isCommunityOwnerOrGlobalOwner || communityRoles.some(role => myCommunityRoleIds.includes(role.id) && role.permissions?.view_audit_log === true))
 
+  function openMemberProfilePreview(memberOrId, event) {
+    const source = typeof memberOrId === 'string'
+      ? allMembers.find(item => item.id === memberOrId)
+      : memberOrId;
+    const userId = source?.id || source?.user_id;
+    if (!userId) return;
+    const knownProfile = allMembers.find(item => item.id === userId)
+      || (profile?.id === userId ? profile : {});
+    const targetProfile = { ...knownProfile, ...(source || {}), id: userId };
+    if (event?.currentTarget?.getBoundingClientRect) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const popoutWidth = 360;
+      const left = rect.right + popoutWidth + 16 <= window.innerWidth
+        ? rect.right + 12
+        : Math.max(12, rect.left - popoutWidth - 12);
+      const top = Math.max(12, Math.min(rect.top, window.innerHeight - 620));
+      setSelectedProfileAnchor({ top, left });
+    } else {
+      setSelectedProfileAnchor(null);
+    }
+    setSelectedProfile(targetProfile);
+  }
+
   function highestRoleForMember(userId) {
     if (!userId) return null
     const assignedIds = communityRoleAssignments[userId] || (selectedProfile?.id === userId ? selectedProfileRoleIds : [])
@@ -2980,7 +3003,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         <div className="sidebar-section voice-title"><span>VOICE ROOMS</span><button title="Create voice room" onClick={() => { setNewChannelType('voice'); setModal(true) }}><Plus size={16}/></button></div>
         {voiceChannels.map(c => <div className="nexora-sidebar-voice-group" key={c.id}>
           <button className={`channel-link voice-channel-link ${activeVoiceChannelId === c.id && mainView === 'voice-room' ? 'active' : ''}`} onClick={() => openVoiceChannel(c)}><Headphones size={17}/><span className="nexora-sidebar-voice-name">{c.name}</span>{(joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length) > 0 && <span className="nexora-sidebar-voice-count">{joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length}</span>}</button>
-          {(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).length > 0 && <div className="nexora-sidebar-voice-members">{(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).map(member => <div className="nexora-sidebar-voice-member" key={member.user_id}><span className={`nexora-speaking-avatar ${member.is_speaking ? 'is-speaking' : ''}`}><Avatar name={member.display_name} url={member.avatar_url}/></span><span title={member.display_name}>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</span><span className="nexora-voice-member-flags">{member.mic_muted && <MicOff size={13} title="Muted" aria-label="Muted"/>}{member.deafened && <VolumeX size={13} title="Deafened" aria-label="Deafened"/>}</span><i title="Connected"/></div>)}</div>}
+          {(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).length > 0 && <div className="nexora-sidebar-voice-members">{(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).map(member => <div className="nexora-sidebar-voice-member" key={member.user_id}><button type="button" className="nexora-member-profile-trigger nexora-voice-profile-trigger" onClick={event => openMemberProfilePreview(member, event)} title={`View ${member.display_name || 'member'}'s profile`}><span className={`nexora-speaking-avatar ${member.is_speaking ? 'is-speaking' : ''}`}><Avatar name={member.display_name} url={member.avatar_url}/></span><span>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</span></button><span className="nexora-voice-member-flags">{member.mic_muted && <MicOff size={13} title="Muted" aria-label="Muted"/>}{member.deafened && <VolumeX size={13} title="Deafened" aria-label="Deafened"/>}</span><i title="Connected"/></div>)}</div>}
         </div>)}
         {!voiceChannels.length && <div className="empty-sidebar voice-empty-sidebar">No voice rooms yet.</div>}
       </>}
@@ -3189,7 +3212,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           {activeVoiceChannel && <div className="nexora-voice-room-details"><span><Users size={16}/> {activeVoiceChannel.user_limit > 0 ? `Limit: ${activeVoiceChannel.user_limit} members` : 'No member limit'}</span><span><Headphones size={16}/> Voice room</span><span><Users size={16}/> {voiceMembers.length} connected</span></div>}
           {activeVoiceChannel && <div className="nexora-voice-presence-panel">
             <div className="nexora-voice-presence-heading"><strong>IN THIS ROOM</strong><span>{voicePresenceStatus === 'connected' ? 'LIVE' : voicePresenceStatus === 'connecting' ? 'CONNECTING' : voicePresenceStatus === 'error' ? 'CONNECTION ISSUE' : 'NOT JOINED'}</span></div>
-            {voiceMembers.length ? <div className="nexora-voice-presence-list">{voiceMembers.map(member => <div className="nexora-voice-presence-member" key={member.user_id}><span className={`nexora-speaking-avatar ${member.is_speaking ? 'is-speaking' : ''}`}><Avatar name={member.display_name} url={member.avatar_url}/></span><span>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</span><span className="nexora-voice-member-flags">{member.mic_muted && <MicOff size={14} title="Muted" aria-label="Muted"/>}{member.deafened && <VolumeX size={14} title="Deafened" aria-label="Deafened"/>}</span><i title="Connected"/></div>)}</div> : <div className="nexora-voice-presence-empty">No one is connected yet.</div>}
+            {voiceMembers.length ? <div className="nexora-voice-presence-list">{voiceMembers.map(member => <div className="nexora-voice-presence-member" key={member.user_id}><button type="button" className="nexora-member-profile-trigger nexora-voice-profile-trigger" onClick={event => openMemberProfilePreview(member, event)} title={`View ${member.display_name || 'member'}'s profile`}><span className={`nexora-speaking-avatar ${member.is_speaking ? 'is-speaking' : ''}`}><Avatar name={member.display_name} url={member.avatar_url}/></span><span>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</span></button><span className="nexora-voice-member-flags">{member.mic_muted && <MicOff size={14} title="Muted" aria-label="Muted"/>}{member.deafened && <VolumeX size={14} title="Deafened" aria-label="Deafened"/>}</span><i title="Connected"/></div>)}</div> : <div className="nexora-voice-presence-empty">No one is connected yet.</div>}
           </div>}
           <div className="nexora-voice-room-status"><span className="nexora-voice-status-dot"/> {voicePresenceStatus === 'connected' ? 'Live room presence connected' : voicePresenceStatus === 'connecting' ? 'Connecting to room presence…' : voicePresenceStatus === 'error' ? 'Presence connection needs attention' : 'Click a voice room in the sidebar to connect'}</div>
         </div>
@@ -3405,7 +3428,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </div>
       </> : <>
         <header className="chat-header"><div className="channel-heading"><Hash size={20}/><strong>{activeChannelName}</strong><span className="header-separator"/><span className="channel-description">A place for good conversations.</span></div><div className="header-actions"><button title="Notifications" onClick={() => setNotice('You are all caught up')}><Bell size={19}/></button><button title="Members" onClick={() => setNotice(`${onlineCount} member${onlineCount === 1 ? '' : 's'} online`)}><Users size={19}/></button><button title="Inbox" onClick={() => setMainView('dm')}><Inbox size={19}/></button><button title="Search" onClick={() => setSearchOpen(v => !v)}><Search size={19}/></button></div></header>
-        <div className="messages-area"><div className="channel-welcome"><div className="welcome-hash"><Hash size={28}/></div><h1>Welcome to #{activeChannelName}</h1><p>This is the beginning of this channel. Say hello to your community.</p></div><div className="day-divider"><span>{search ? 'Search results' : 'Messages'}</span></div>{visibleMessages.map(m => <article className="message" key={m.id}><Avatar name={m.profiles?.display_name || 'Nexora user'} url={m.profiles?.avatar_url} className={m.user_id === session.user.id ? 'violet' : 'blue'}/><div className="message-body"><div className="message-meta"><strong style={highestRoleForMember(m.user_id) ? { color: highestRoleForMember(m.user_id).color } : undefined}>{m.profiles?.display_name || 'Nexora user'}{activeCommunity?.owner_id === m.user_id && <Crown size={13} aria-label="Community owner" title="Community owner" style={{ display: 'inline-block', marginLeft: 5, color: '#f5c451', verticalAlign: '-2px' }}/>}</strong><time>{new Date(m.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</time></div><div className="nexora-rendered-message">{renderMessageContent(m.content)}</div>{renderReactions(m.id, 'channel')}</div></article>)}{!visibleMessages.length && <div className="empty-messages">{search ? 'No messages match your search.' : 'No messages yet. Start the conversation!'}</div>}</div>
+        <div className="messages-area"><div className="channel-welcome"><div className="welcome-hash"><Hash size={28}/></div><h1>Welcome to #{activeChannelName}</h1><p>This is the beginning of this channel. Say hello to your community.</p></div><div className="day-divider"><span>{search ? 'Search results' : 'Messages'}</span></div>{visibleMessages.map(m => <article className="message" key={m.id}><button type="button" className="nexora-message-profile-trigger nexora-member-profile-trigger" onClick={event => openMemberProfilePreview(m.user_id === session.user.id ? profile : (allMembers.find(member => member.id === m.user_id) || { ...m.profiles, id: m.user_id }), event)} title={`View ${m.profiles?.display_name || 'member'}'s profile`}><Avatar name={m.profiles?.display_name || 'Nexora user'} url={m.profiles?.avatar_url} className={m.user_id === session.user.id ? 'violet' : 'blue'}/></button><div className="message-body"><div className="message-meta"><button type="button" className="nexora-message-author" onClick={event => openMemberProfilePreview(m.user_id === session.user.id ? profile : (allMembers.find(member => member.id === m.user_id) || { ...m.profiles, id: m.user_id }), event)} style={highestRoleForMember(m.user_id) ? { color: highestRoleForMember(m.user_id).color } : undefined} title={`View ${m.profiles?.display_name || 'member'}'s profile`}>{m.profiles?.display_name || 'Nexora user'}{activeCommunity?.owner_id === m.user_id && <Crown size={13} aria-label="Community owner" title="Community owner" style={{ display: 'inline-block', marginLeft: 5, color: '#f5c451', verticalAlign: '-2px' }}/>}</button><time>{new Date(m.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</time></div><div className="nexora-rendered-message">{renderMessageContent(m.content)}</div>{renderReactions(m.id, 'channel')}</div></article>)}{!visibleMessages.length && <div className="empty-messages">{search ? 'No messages match your search.' : 'No messages yet. Start the conversation!'}</div>}</div>
         {channelTypingUsers.length > 0 && <div className="nexora-typing-indicator">{channelTypingUsers.length === 1 ? `${channelTypingUsers[0].displayName} is typing…` : `${channelTypingUsers.slice(0, 2).map(user => user.displayName).join(', ')} are typing…`}</div>}
         <form className="composer" onSubmit={sendMessage}><button type="button" title="Attachments coming soon" onClick={() => setNotice('File attachments are coming soon')}><Plus size={20}/></button><input value={draft} onChange={e => handleChannelDraftChange(e.target.value)} placeholder={activeChannel ? `Message #${activeChannelName}` : 'Select a channel first'} disabled={!activeChannel}/><EmojiGifTools kind="channel"/><button className="send-button" type="submit" disabled={!activeChannel || busy}><Send size={17}/></button></form><div className="composer-hint">Connected to Nexora · Messages sync for signed-in members</div>
       </>}
@@ -3499,16 +3522,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               type="button"
               className="nexora-server-roster-member"
               key={member.id}
-              onClick={event => {
-                const rect = event.currentTarget.getBoundingClientRect()
-                const popoutWidth = 360
-                const left = rect.right + popoutWidth + 16 <= window.innerWidth
-                  ? rect.right + 12
-                  : Math.max(12, rect.left - popoutWidth - 12)
-                const top = Math.max(12, Math.min(rect.top, window.innerHeight - 620))
-                setSelectedProfileAnchor({ top, left })
-                setSelectedProfile(member)
-              }}
+              onClick={event => openMemberProfilePreview(member, event)}
               title={`View ${member.display_name || 'member'}'s profile`}
             >
               <span className="nexora-server-roster-avatar">
