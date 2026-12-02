@@ -1,0 +1,4707 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  Hash, Plus, Search, Bell, Users, Inbox, Headphones, Sparkles,
+  CircleHelp, LogOut, LoaderCircle, MessageCircle, Eye, EyeOff, X,
+  Check, ChevronDown, AlertCircle, Send, Smile, UserPlus, UserMinus, MessageSquare, ArrowLeft, ShieldCheck,
+  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert
+} from 'lucide-react'
+import { supabase, isSupabaseConfigured } from './lib/supabase'
+
+const COMMUNITY_ROLE_PERMISSIONS = [
+  { key: 'kick_members', label: 'Kick Members', description: 'Remove members from this community.' },
+  { key: 'ban_members', label: 'Ban Members', description: 'Ban members and prevent them from rejoining.' },
+  { key: 'timeout_members', label: 'Timeout Members', description: 'Temporarily restrict a member from participating.' },
+  { key: 'manage_messages', label: 'Manage Messages', description: 'Moderate or remove messages.' },
+  { key: 'manage_channels', label: 'Manage Channels', description: 'Create, edit, and remove channels.' },
+  { key: 'manage_invites', label: 'Manage Invites', description: 'Create and manage community invitations.' },
+  { key: 'manage_roles', label: 'Manage Roles', description: 'Create and edit community roles.' },
+  { key: 'view_audit_log', label: 'View Audit Log', description: 'View the community moderation and activity log.' },
+  { key: 'manage_server', label: 'Manage Server', description: 'Change community settings.' }
+]
+
+function NexoraSelect({ value, onChange, options = [], disabled = false, ariaLabel = 'Choose an option', className = '' }) {
+  const [open, setOpen] = useState(false)
+  const [menuStyle, setMenuStyle] = useState(null)
+  const rootRef = useRef(null)
+  const menuRef = useRef(null)
+  const selected = options.find(option => String(option.value) === String(value)) || options[0]
+
+  useEffect(() => {
+    if (!open) return
+    const updateMenuPosition = () => {
+      const trigger = rootRef.current?.querySelector('.nexora-select-trigger')
+      if (!trigger) return
+      const rect = trigger.getBoundingClientRect()
+      const estimatedHeight = Math.min(Math.max(options.length * 42 + 8, 48), 240)
+      const spaceBelow = window.innerHeight - rect.bottom - 8
+      const spaceAbove = rect.top - 8
+      const openUp = spaceBelow < Math.min(estimatedHeight, 150) && spaceAbove > spaceBelow
+      const availableHeight = Math.max(90, openUp ? spaceAbove : spaceBelow)
+      setMenuStyle({
+        position: 'fixed',
+        left: `${rect.left}px`,
+        width: `${rect.width}px`,
+        top: openUp ? 'auto' : `${rect.bottom + 6}px`,
+        bottom: openUp ? `${window.innerHeight - rect.top + 6}px` : 'auto',
+        maxHeight: `${Math.min(estimatedHeight, availableHeight, 240)}px`,
+        zIndex: 10050
+      })
+    }
+    const frame = requestAnimationFrame(updateMenuPosition)
+    const handlePointer = event => {
+      if (!rootRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) setOpen(false)
+    }
+    const handleKey = event => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', handlePointer)
+    document.addEventListener('keydown', handleKey)
+    window.addEventListener('resize', updateMenuPosition)
+    window.addEventListener('scroll', updateMenuPosition, true)
+    return () => {
+      cancelAnimationFrame(frame)
+      document.removeEventListener('pointerdown', handlePointer)
+      document.removeEventListener('keydown', handleKey)
+      window.removeEventListener('resize', updateMenuPosition)
+      window.removeEventListener('scroll', updateMenuPosition, true)
+    }
+  }, [open, options.length])
+
+  return <div ref={rootRef} className={`nexora-select ${open ? 'is-open' : ''} ${disabled ? 'is-disabled' : ''} ${className}`}>
+    <button type="button" className="nexora-select-trigger" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} disabled={disabled} onClick={() => setOpen(current => !current)}>
+      <span>{selected?.label ?? 'Select an option'}</span><ChevronDown size={15}/>
+    </button>
+    {open && menuStyle && createPortal(
+      <div ref={menuRef} className="nexora-select-menu" style={menuStyle} role="listbox" aria-label={ariaLabel}>
+        {options.map(option => <button type="button" role="option" aria-selected={String(option.value) === String(value)} key={String(option.value)} className={`nexora-select-option ${String(option.value) === String(value) ? 'selected' : ''}`} onClick={() => { onChange(option.value); setOpen(false) }}>
+          <span>{option.label}</span>{String(option.value) === String(value) && <Check size={14}/>}
+        </button>)}
+        {options.length === 0 && <div className="nexora-select-empty">No options available</div>}
+      </div>,
+      document.body
+    )}
+  </div>
+}
+function initials(name = 'Nexora user') {
+  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase() || 'N'
+}
+
+function userTagLabel(tag) {
+  return tag ? `#${tag}` : '#----'
+}
+
+function memberMatchesSearch(member, query) {
+  const value = query.trim().toLowerCase()
+  if (!value) return false
+  const hashIndex = value.lastIndexOf('#')
+  if (hashIndex >= 0) {
+    const namePart = value.slice(0, hashIndex).trim()
+    const tagPart = value.slice(hashIndex + 1).trim()
+    const tagMatches = tagPart ? String(member.user_tag || '').toLowerCase() === tagPart : true
+    const nameMatches = namePart ? (member.display_name || '').toLowerCase() === namePart : true
+    return tagMatches && nameMatches
+  }
+  return (member.display_name || '').toLowerCase().includes(value)
+}
+
+function Avatar({ name, url, className = '', decoration = 'none' }) {
+  const decorationClass = decoration && decoration !== 'none' ? `nexora-avatar-decoration decoration-${decoration}` : ''
+  return (
+    <div className={`avatar ${className} ${decorationClass}`} title={name}>
+      {url
+        ? <img src={url} alt="" className="nexora-avatar-image" />
+        : initials(name)}
+    </div>
+  )
+}
+
+function AuthScreen() {
+  const [mode, setMode] = useState('login')
+  const [email, setEmail] = useState('')
+  const [confirmEmail, setConfirmEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [sex, setSex] = useState('')
+  const [birthday, setBirthday] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  async function submit(e) {
+    e.preventDefault()
+    setBusy(true); setError(''); setSuccess('')
+    try {
+      if (mode === 'signup') {
+        if (email.trim().toLowerCase() !== confirmEmail.trim().toLowerCase()) {
+          throw new Error('Your email addresses do not match.')
+        }
+        if (!birthday) throw new Error('Please enter your birthday.')
+        if (birthday > new Date().toISOString().slice(0, 10)) {
+          throw new Error('Birthday cannot be in the future.')
+        }
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: {
+            display_name: displayName.trim() || email.split('@')[0],
+            birthday,
+            ...(sex ? { sex } : {})
+          } }
+        })
+        if (error) throw error
+        if (data.session) setSuccess('Account created! You are signing in…')
+        else setSuccess('Account created. Check your email to confirm your address, then sign in.')
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+        if (error) throw error
+      }
+    } catch (err) {
+      setError(err.message || 'Something went wrong. Please try again.')
+    } finally { setBusy(false) }
+  }
+
+  function switchMode(nextMode) {
+    setMode(nextMode); setError(''); setSuccess('')
+  }
+
+  return <div className={`nexora-auth-v2 ${mode === 'signup' ? 'nexora-auth-signup' : 'nexora-auth-login'}`}>
+    <div className="nexora-auth-orb nexora-auth-orb-one" />
+    <div className="nexora-auth-orb nexora-auth-orb-two" />
+    <div className="nexora-auth-stars" aria-hidden="true">✦　 ·　　 ✧　　　　 ·　✦　　　　✧</div>
+    <div className="nexora-auth-layout">
+      <section className="nexora-auth-brand-panel">
+        <div className="nexora-auth-brand-mark">N</div>
+        <div className="nexora-auth-wordmark">Nexora</div>
+        <div className="nexora-auth-tagline">Connect. Chat. Belong.</div>
+        <p className="nexora-auth-intro">Your communities, conversations, and people — all in one place.</p>
+        <div className="nexora-auth-feature-list">
+          <div className="nexora-auth-feature"><span>ϟ</span><div><strong>Fast &amp; secure</strong><small>Your conversations stay yours</small></div></div>
+          <div className="nexora-auth-feature"><span>♧</span><div><strong>Build your community</strong><small>Connect with people who share your interests</small></div></div>
+          <div className="nexora-auth-feature"><span>✧</span><div><strong>Powerful tools</strong><small>Roles, channels, and moderation</small></div></div>
+        </div>
+      </section>
+
+      <section className="nexora-auth-card">
+        <div className="nexora-auth-tabs">
+          <button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => switchMode('login')}>↪ <span>Sign In</span></button>
+          <button type="button" className={mode === 'signup' ? 'active' : ''} onClick={() => switchMode('signup')}>＋ <span>Create Account</span></button>
+        </div>
+        <div className="nexora-auth-card-heading">
+          <div className="nexora-auth-mini-mark">N</div>
+          <h1>{mode === 'login' ? 'Welcome back!' : 'Join Nexora'}</h1>
+          <p>{mode === 'login' ? 'Sign in to your Nexora account' : 'Create your account and find your people'}</p>
+        </div>
+        <form onSubmit={submit} className="nexora-auth-form">
+          {mode === 'signup' && <>
+            <label>DISPLAY NAME<input value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="How should we call you?" maxLength={32} autoComplete="nickname" /></label>
+            <label>EMAIL ADDRESS<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label>
+            <label>CONFIRM EMAIL<input type="email" autoComplete="email" required value={confirmEmail} onChange={e => setConfirmEmail(e.target.value)} placeholder="Enter your email again" /></label>
+            <div className="nexora-auth-field-grid">
+              <label>SEX <span className="nexora-auth-optional">OPTIONAL</span><NexoraSelect value={sex} onChange={setSex} ariaLabel="Sex" options={[{ value: "", label: "Prefer not to say" }, { value: "female", label: "Female" }, { value: "male", label: "Male" }, { value: "intersex", label: "Intersex" }]}/></label>
+              <label>BIRTHDAY<input type="date" required max={new Date().toISOString().slice(0, 10)} value={birthday} onChange={e => setBirthday(e.target.value)} /></label>
+            </div>
+          </>}
+          {mode === 'login' && <label>EMAIL ADDRESS<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label>}
+          <label>PASSWORD<div className="nexora-auth-password"><input type={showPassword ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={6} required value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 6 characters"/><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(v => !v)}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></label>
+          {error && <div className="auth-alert error"><AlertCircle size={16}/>{error}</div>}
+          {success && <div className="auth-alert success"><Check size={16}/>{success}</div>}
+          <button className="nexora-auth-submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={18}/> : null}<span>{mode === 'login' ? 'Sign In' : 'Create Account'}</span><b>→</b></button>
+        </form>
+        <div className="nexora-auth-switch">{mode === 'login' ? "Don't have an account?" : 'Already have an account?'} <button type="button" onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}>{mode === 'login' ? 'Create one now →' : 'Sign in'}</button></div>
+        <div className="nexora-auth-foot"><span /> Secure authentication powered by Supabase</div>
+      </section>
+    </div>
+  </div>
+}
+
+function SetupScreen() {
+  return <div className="setup-screen"><div className="setup-card">
+    <div className="auth-brand"><div className="brand-symbol">N<span>.</span></div><span>NEXORA</span></div>
+    <div className="setup-icon"><AlertCircle size={25}/></div><h1>Connect your Nexora backend</h1>
+    <p>The app is ready for online accounts and messaging. Add your Supabase project keys to activate the connection.</p>
+    <ol><li>Create a project at <a href="https://supabase.com" target="_blank" rel="noreferrer">supabase.com</a>.</li><li>In the Nexora project folder, make a copy of <code>.env.example</code> named <code>.env</code>.</li><li>Paste your Project URL and anon/public key into that file.</li><li>Run the SQL setup script in Supabase SQL Editor, then restart Nexora.</li></ol>
+    <div className="setup-note"><AlertCircle size={17}/> Never put your Supabase service-role key in this desktop app. Use only the anon/public key.</div>
+    <div className="setup-file">Files included: <b>supabase/schema.sql</b> and <b>.env.example</b></div>
+  </div></div>
+}
+
+export default function App() {
+  const [session, setSession] = useState(null)
+  const [authLoading, setAuthLoading] = useState(isSupabaseConfigured)
+  const [channels, setChannels] = useState([])
+  const [communities, setCommunities] = useState([])
+  const [activeCommunityId, setActiveCommunityId] = useState(null)
+  const [communityMemberIds, setCommunityMemberIds] = useState([])
+  const [communityModal, setCommunityModal] = useState(false)
+  const [communityMode, setCommunityMode] = useState('create')
+  const [communityName, setCommunityName] = useState('')
+  const [inviteInput, setInviteInput] = useState('')
+  const [communityBusy, setCommunityBusy] = useState(false)
+  const [communityMenuOpen, setCommunityMenuOpen] = useState(false)
+  const [communitySettings, setCommunitySettings] = useState({ name: '', description: '', icon_url: '', banner_url: '' })
+  const [communitySettingsSaving, setCommunitySettingsSaving] = useState(false)
+  const communityIconInputRef = useRef(null)
+  const [communityIconUploading, setCommunityIconUploading] = useState(false)
+  const [serverSettingsTab, setServerSettingsTab] = useState('overview')
+  const [serverMemberSearch, setServerMemberSearch] = useState('')
+  const [serverRosterSearch, setServerRosterSearch] = useState('')
+  const [auditLogs, setAuditLogs] = useState([])
+  const [auditLogsLoading, setAuditLogsLoading] = useState(false)
+  const [communityBans, setCommunityBans] = useState([])
+  const [communityBansLoading, setCommunityBansLoading] = useState(false)
+  const [communityUnbanBusyId, setCommunityUnbanBusyId] = useState('')
+  const [auditFilter, setAuditFilter] = useState('all')
+  const [auditSearch, setAuditSearch] = useState('')
+  const [expandedAuditLogIds, setExpandedAuditLogIds] = useState(() => new Set())
+  const [moderationDialog, setModerationDialog] = useState(null)
+  const [moderationReason, setModerationReason] = useState('')
+  const [moderationBusy, setModerationBusy] = useState(false)
+  const [communityRoles, setCommunityRoles] = useState([])
+  const [communityRoleAssignments, setCommunityRoleAssignments] = useState({})
+  const [draggedCommunityRoleId, setDraggedCommunityRoleId] = useState(null)
+  const [communityRolesLoading, setCommunityRolesLoading] = useState(false)
+  const [communityRoleSaving, setCommunityRoleSaving] = useState(false)
+  const [communityRoleEditorOpen, setCommunityRoleEditorOpen] = useState(false)
+  const [editingCommunityRoleId, setEditingCommunityRoleId] = useState(null)
+  const [communityRoleDraft, setCommunityRoleDraft] = useState({ name: '', color: '#99AAB5', permissions: {} })
+  const [activeChannel, setActiveChannel] = useState(null)
+  const [activeVoiceChannelId, setActiveVoiceChannelId] = useState(null)
+  const [joinedVoiceChannelId, setJoinedVoiceChannelId] = useState(null)
+  const [voiceMembers, setVoiceMembers] = useState([])
+  const [voiceMembersByChannel, setVoiceMembersByChannel] = useState({})
+  const [voicePresenceStatus, setVoicePresenceStatus] = useState('disconnected')
+  const [voiceMicMuted, setVoiceMicMuted] = useState(false)
+  const [voiceDeafened, setVoiceDeafened] = useState(false)
+  const voiceMicMutedRef = useRef(false)
+  const voiceDeafenedRef = useRef(false)
+  const [voiceIsSpeaking, setVoiceIsSpeaking] = useState(false)
+  const [voiceLocalStream, setVoiceLocalStream] = useState(null)
+  const voiceLocalStreamRef = useRef(null)
+  const [remoteVoiceStreams, setRemoteVoiceStreams] = useState({})
+  const voicePeerConnectionsRef = useRef(new Map())
+  const voiceOfferStartedRef = useRef(new Set())
+  const voicePresenceChannelRef = useRef(null)
+  const voiceJoinedAtRef = useRef(null)
+  const voicePeerRemovalTimersRef = useRef(new Map())
+  const voiceStatusOverridesRef = useRef(new Map())
+  const voiceMembershipOverridesRef = useRef(new Map())
+  const voiceJoinAttemptRef = useRef(0)
+  const voiceJoinInProgressRef = useRef(false)
+  const [voiceAudioSettings, setVoiceAudioSettings] = useState(() => {
+    const defaults = { inputDeviceId: 'default', outputDeviceId: 'default', inputVolume: 100, outputVolume: 100, echoCancellation: true, noiseSuppression: true, autoGainControl: false }
+    try { return { ...defaults, ...(JSON.parse(localStorage.getItem('nexora-voice-audio-settings') || '{}')) } } catch { return defaults }
+  })
+  const [audioInputDevices, setAudioInputDevices] = useState([])
+  const [audioOutputDevices, setAudioOutputDevices] = useState([])
+  const [audioDevicesLoading, setAudioDevicesLoading] = useState(false)
+  const [voiceSettingsApplying, setVoiceSettingsApplying] = useState(false)
+  const [voiceSettingsError, setVoiceSettingsError] = useState('')
+  const [micTestStream, setMicTestStream] = useState(null)
+  const [micTestRunning, setMicTestRunning] = useState(false)
+  const [micTestLevel, setMicTestLevel] = useState(0)
+  const voiceRawStreamRef = useRef(null)
+  const voiceInputAudioContextRef = useRef(null)
+  const voiceInputGainRef = useRef(null)
+  const micTestOwnedStreamRef = useRef(null)
+  const micTestAnimationRef = useRef(0)
+  const voiceAudioElementsRef = useRef(new Map())
+  const [messages, setMessages] = useState([])
+  const [draft, setDraft] = useState('')
+  const [profile, setProfile] = useState(null)
+  const avatarInputRef = useRef(null)
+  const bannerInputRef = useRef(null)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [uploadingBanner, setUploadingBanner] = useState(false)
+  const [profileEditorOpen, setProfileEditorOpen] = useState(false)
+  const [editAvatarDecoration, setEditAvatarDecoration] = useState('none')
+  const [editProfileEffect, setEditProfileEffect] = useState('none')
+  const [editProfileTheme, setEditProfileTheme] = useState('default')
+  const [profileSaving, setProfileSaving] = useState(false)
+  const [editDisplayName, setEditDisplayName] = useState('')
+  const [editAboutMe, setEditAboutMe] = useState('')
+  const [editCustomStatus, setEditCustomStatus] = useState('')
+  const [editFavoriteGames, setEditFavoriteGames] = useState('')
+  const [editFavoriteActivities, setEditFavoriteActivities] = useState('')
+  const [editShowcaseOrder, setEditShowcaseOrder] = useState(['about', 'games', 'activities'])
+  const [securityPasswordCurrent, setSecurityPasswordCurrent] = useState('')
+  const [securityPasswordNew, setSecurityPasswordNew] = useState('')
+  const [securityPasswordConfirm, setSecurityPasswordConfirm] = useState('')
+  const [securityPasswordBusy, setSecurityPasswordBusy] = useState(false)
+  const [securityPasswordError, setSecurityPasswordError] = useState('')
+  const [securityPasswordMessage, setSecurityPasswordMessage] = useState('')
+  const [securityEmailCurrentPassword, setSecurityEmailCurrentPassword] = useState('')
+  const [securityEmailNew, setSecurityEmailNew] = useState('')
+  const [securityEmailConfirm, setSecurityEmailConfirm] = useState('')
+  const [securityEmailBusy, setSecurityEmailBusy] = useState(false)
+  const [securityEmailError, setSecurityEmailError] = useState('')
+  const [securityEmailMessage, setSecurityEmailMessage] = useState('')
+  const [securitySessionBusy, setSecuritySessionBusy] = useState(false)
+  const [premiumMembership, setPremiumMembership] = useState(null)
+  const [premiumMemberships, setPremiumMemberships] = useState([])
+  const [premiumMembershipLoading, setPremiumMembershipLoading] = useState(false)
+  const [memberProgress, setMemberProgress] = useState({ xp: {}, badges: {} })
+  const [badgeTargetUserId, setBadgeTargetUserId] = useState('')
+  const [badgeToGrant, setBadgeToGrant] = useState('creator')
+  const [badgeActionBusy, setBadgeActionBusy] = useState(false)
+  const [premiumMembershipBusy, setPremiumMembershipBusy] = useState(false)
+  const [premiumTargetUserId, setPremiumTargetUserId] = useState('')
+  const [premiumSelectedPlan, setPremiumSelectedPlan] = useState('plus')
+  const [bannerAdjust, setBannerAdjust] = useState({ x: 50, y: 50, zoom: 1 })
+  const [bannerDraftFile, setBannerDraftFile] = useState(null)
+  const [bannerDraftUrl, setBannerDraftUrl] = useState('')
+  const bannerDragRef = useRef(null)
+
+  useEffect(() => {
+    if (!bannerDraftUrl) return
+    return () => URL.revokeObjectURL(bannerDraftUrl)
+  }, [bannerDraftUrl])
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    if (!notice) return
+    const timeoutId = setTimeout(() => setNotice(''), 5000)
+    return () => clearTimeout(timeoutId)
+  }, [notice])
+  const [busy, setBusy] = useState(false)
+  const [search, setSearch] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [modal, setModal] = useState(false)
+  const [newChannel, setNewChannel] = useState('')
+  const [newChannelType, setNewChannelType] = useState('text')
+  const [onlineMembers, setOnlineMembers] = useState([])
+  const [allMembers, setAllMembers] = useState([])
+  const [selectedProfile, setSelectedProfile] = useState(null)
+  const [selectedProfileAnchor, setSelectedProfileAnchor] = useState(null)
+  const [memberContextMenu, setMemberContextMenu] = useState(null)
+  const [selectedProfileRoleIds, setSelectedProfileRoleIds] = useState([])
+  const [profileRolesLoading, setProfileRolesLoading] = useState(false)
+  const [profileRoleSaving, setProfileRoleSaving] = useState(false)
+  const [profileRolePickerOpen, setProfileRolePickerOpen] = useState(false)
+  const [mainView, setMainView] = useState('channels')
+  const [userSettingsTab, setUserSettingsTab] = useState('account')
+  const [notificationSettings, setNotificationSettings] = useState(() => {
+    const defaults = { desktopNotifications: false, messageSounds: true, directMessages: true, serverMessages: true }
+    try { return { ...defaults, ...(JSON.parse(localStorage.getItem('nexora-notification-settings') || '{}')) } } catch { return defaults }
+  })
+  const [notificationPermission, setNotificationPermission] = useState(() => typeof Notification !== 'undefined' ? Notification.permission : 'unsupported')
+  const [homeMode, setHomeMode] = useState(false)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+  const [userRole, setUserRole] = useState(null)
+  const [roleLoading, setRoleLoading] = useState(false)
+
+  useEffect(() => {
+    if (!session?.user?.id) {
+      setPremiumMembership(null)
+      setPremiumMemberships([])
+      setPremiumMembershipLoading(false)
+      return
+    }
+    let cancelled = false
+    async function loadPremiumMemberships() {
+      setPremiumMembershipLoading(true)
+      const isStaff = userRole === 'owner' || userRole === 'admin'
+      let query = supabase
+        .from('nexora_memberships')
+        .select('user_id, plan, status, source, granted_by, starts_at, expires_at, updated_at')
+        .order('updated_at', { ascending: false })
+      // Always load the signed-in user's entitlement so feature checks work outside Settings.
+      // Only fetch the full membership list when staff open the membership management page.
+      if (!isStaff || userSettingsTab !== 'premium') query = query.eq('user_id', session.user.id)
+      const { data, error } = await query
+      if (cancelled) return
+      if (error) {
+        setPremiumMembership(null)
+        setPremiumMemberships([])
+        setNotice(error.code === '42P01'
+          ? 'Nexora Plus needs its SQL migration. Run the migration included with this PR in Supabase SQL Editor.'
+          : 'Could not load Nexora Plus memberships: ' + error.message)
+      } else {
+        const rows = data || []
+        setPremiumMemberships(isStaff && userSettingsTab === 'premium' ? rows : [])
+        setPremiumMembership(rows.find(item => item.user_id === session.user.id) || null)
+        if (isStaff && userSettingsTab === 'premium') {
+          setPremiumTargetUserId(current => current || allMembers[0]?.id || '')
+        }
+      }
+      setPremiumMembershipLoading(false)
+    }
+    loadPremiumMemberships()
+    return () => { cancelled = true }
+  }, [session?.user?.id, userSettingsTab, userRole, allMembers])
+  const [adminTab, setAdminTab] = useState('overview')
+  const [adminCommunities, setAdminCommunities] = useState([])
+  const [adminCommunitiesLoading, setAdminCommunitiesLoading] = useState(false)
+  const [adminCommunitySearch, setAdminCommunitySearch] = useState('')
+  const [selectedAdminCommunityId, setSelectedAdminCommunityId] = useState('')
+  const [adminCommunityData, setAdminCommunityData] = useState({ channels: [], members: [], roles: [], assignments: [], messages: [], auditLogs: [], bans: [], profiles: new Map() })
+  const [adminCommunityLoading, setAdminCommunityLoading] = useState(false)
+  const [adminCommunityTab, setAdminCommunityTab] = useState('overview')
+  const [adminRoles, setAdminRoles] = useState([])
+  const [adminAnalytics, setAdminAnalytics] = useState({ communities: [], auditLogs: [] })
+  const [adminAnalyticsLoading, setAdminAnalyticsLoading] = useState(false)
+  const [roleSearch, setRoleSearch] = useState('')
+  const [roleSavingId, setRoleSavingId] = useState('')
+  const [globalWarnings, setGlobalWarnings] = useState([])
+  const [globalBans, setGlobalBans] = useState([])
+  const [globalAuditLogs, setGlobalAuditLogs] = useState([])
+  const [moderationTargetId, setModerationTargetId] = useState('')
+  const [globalModerationReason, setGlobalModerationReason] = useState('')
+  const [moderationExpiresAt, setModerationExpiresAt] = useState('')
+  const [globalModerationBusy, setGlobalModerationBusy] = useState(false)
+  const [globalReports, setGlobalReports] = useState([])
+  const [reportsLoading, setReportsLoading] = useState(false)
+  const [reportStatusFilter, setReportStatusFilter] = useState('open')
+  const [reportDialogMessage, setReportDialogMessage] = useState(null)
+  const [reportReason, setReportReason] = useState('')
+  const [reportSubmitting, setReportSubmitting] = useState(false)
+  const [moderationLoading, setModerationLoading] = useState(false)
+  const [moderationListTab, setModerationListTab] = useState('warnings')
+  const [pendingGlobalWarnings, setPendingGlobalWarnings] = useState([])
+  const [warningAcknowledgingId, setWarningAcknowledgingId] = useState('')
+  const [friendRequests, setFriendRequests] = useState([])
+  const [friends, setFriends] = useState([])
+  const [blockedUsers, setBlockedUsers] = useState([])
+  const [blockTargetId, setBlockTargetId] = useState('')
+  const [privacySettings, setPrivacySettings] = useState({ friend_request_policy: 'everyone', dm_policy: 'everyone' })
+  const [privacySettingsSaving, setPrivacySettingsSaving] = useState(false)
+  const [friendSearch, setFriendSearch] = useState('')
+  const [friendsTab, setFriendsTab] = useState('all')
+  const [dmConversations, setDmConversations] = useState([])
+  const [activeDm, setActiveDm] = useState(null)
+  const [dmMessages, setDmMessages] = useState([])
+  const [dmDraft, setDmDraft] = useState('')
+  const [dmBusy, setDmBusy] = useState(false)
+  const [dmTab, setDmTab] = useState('messages')
+  const [dmReplyTo, setDmReplyTo] = useState(null)
+  const [dmEditingId, setDmEditingId] = useState('')
+  const [dmEditDraft, setDmEditDraft] = useState('')
+  const [dmPins, setDmPins] = useState([])
+  const [dmMenuMessageId, setDmMenuMessageId] = useState('')
+  const [dmMenuPosition, setDmMenuPosition] = useState({ x: 0, y: 0 })
+  const [dmTypingUsers, setDmTypingUsers] = useState([])
+  const dmTypingChannelRef = useRef(null)
+  const dmTypingTimersRef = useRef({})
+  const [channelTypingUsers, setChannelTypingUsers] = useState([])
+  const channelTypingChannelRef = useRef(null)
+  const channelTypingTimersRef = useRef({})
+  const [messageReactions, setMessageReactions] = useState({})
+  const [emojiPicker, setEmojiPicker] = useState('')
+  const [gifPicker, setGifPicker] = useState('')
+  const [gifQuery, setGifQuery] = useState('')
+  const [gifResults, setGifResults] = useState([])
+  const [gifLoading, setGifLoading] = useState(false)
+  const emojiChoices = ['😀','😂','🥹','😍','🥰','😎','😭','😡','🤔','🙌','👏','🔥','❤️','💜','💯','👍','👎','🎉','✨','👀','💀','🤝','🙏','🚀']
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return
+    let alive = true
+    supabase.auth.getSession().then(({ data }) => {
+      if (alive) { setSession(data.session); setAuthLoading(false) }
+    })
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+    })
+    return () => { alive = false; listener.subscription.unsubscribe() }
+  }, [])
+
+  // Load active global warnings for the signed-in user. They remain pending until acknowledged.
+  useEffect(() => {
+    if (!session?.user?.id) { setPendingGlobalWarnings([]); return }
+    let cancelled = false
+    async function loadPendingGlobalWarnings() {
+      const { data, error } = await supabase.rpc('nexora_get_pending_global_warnings')
+      if (cancelled) return
+      if (error) { setNotice(`Could not load Nexora system messages: ${error.message}`); return }
+      const warnings = data || []
+      setPendingGlobalWarnings(warnings)
+      if (warnings.length) { setHomeMode(true); setActiveDm(null); setMainView('system') }
+    }
+    loadPendingGlobalWarnings()
+    return () => { cancelled = true }
+  }, [session?.user?.id])
+
+  useEffect(() => {
+    if (!session) {
+      setUserRole(null)
+      setRoleLoading(false)
+      return
+    }
+    let cancelled = false
+    setRoleLoading(true)
+    async function loadRole() {
+      const { data, error } = await supabase
+        .from('nexora_user_roles')
+        .select('role')
+        .eq('user_id', session.user.id)
+        .maybeSingle()
+      if (cancelled) return
+      if (error) {
+        setUserRole(null)
+        setNotice(`Could not load your Nexora role: ${error.message}`)
+      } else {
+        setUserRole(data?.role || null)
+      }
+      setRoleLoading(false)
+    }
+    loadRole()
+    return () => { cancelled = true }
+  }, [session])
+
+  useEffect(() => {
+    if (!session) {
+      setChannels([]); setCommunities([]); setActiveCommunityId(null); setMessages([]); setProfile(null); setOnlineMembers([])
+      return
+    }
+    let cancelled = false
+    async function load() {
+      const [{ data: profileData, error: profileError }, { data: communityData, error: communityError }] = await Promise.all([
+        supabase.from('profiles').select('id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, profile_effect, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status, profile_showcase').eq('id', session.user.id).maybeSingle(),
+        supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url').order('created_at', { ascending: true })
+      ])
+      if (cancelled) return
+      if (profileError) setNotice(`Could not load profile: ${profileError.message}`)
+      if (communityError) setNotice(`Could not load communities: ${communityError.message}`)
+      const nextCommunities = communityData || []
+      setCommunities(nextCommunities)
+      setActiveCommunityId(current => current && nextCommunities.some(c => c.id === current) ? current : nextCommunities[0]?.id || null)
+      const { data: membersData, error: membersError } = await supabase
+        .from('profiles')
+        .select('id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, banner_url, banner_position_x, banner_position_y, banner_zoom, about_me, custom_status, profile_showcase')
+        .order('display_name', { ascending: true })
+
+      if (cancelled) return
+
+      if (membersError) {
+        setNotice(`Could not load members: ${membersError.message}`)
+      } else {
+        setAllMembers(membersData || [])
+      }
+      setProfile(profileData || {
+        id: session.user.id,
+        display_name: session.user.user_metadata?.display_name || session.user.email?.split('@')[0] || 'Nexora user',
+        avatar_url: null
+      })
+    }
+    load()
+    return () => { cancelled = true }
+  }, [session])
+
+  useEffect(() => {
+    if (!session || !activeCommunityId || homeMode) { setChannels([]); setActiveChannel(null); setCommunityMemberIds([]); return }
+    let cancelled = false
+    async function loadCommunityChannels() {
+      const [{ data, error }, { data: membershipData, error: membershipError }] = await Promise.all([
+        supabase.from('channels').select('id, name, type, user_limit, bitrate, created_at, community_id').eq('community_id', activeCommunityId).order('created_at', { ascending: true }),
+        supabase.from('community_members').select('user_id').eq('community_id', activeCommunityId)
+      ])
+      if (cancelled) return
+      if (error) { setNotice(`Could not load channels: ${error.message}`); setChannels([]); return }
+      if (membershipError) setNotice(`Could not load community members: ${membershipError.message}`)
+      setCommunityMemberIds((membershipData || []).map(member => member.user_id))
+      const channelRows = data || []
+      setChannels(channelRows)
+      const textRows = channelRows.filter(channel => channel.type !== 'voice')
+      const voiceRows = channelRows.filter(channel => channel.type === 'voice')
+      setActiveChannel(current => current && textRows.some(channel => channel.id === current) ? current : textRows[0]?.id || null)
+      setActiveVoiceChannelId(current => current && voiceRows.some(channel => channel.id === current) ? current : voiceRows[0]?.id || null)
+    }
+    loadCommunityChannels()
+    return () => { cancelled = true }
+  }, [session, activeCommunityId, homeMode])
+
+  // Load friend requests and accepted friends for the signed-in account.
+  useEffect(() => {
+    if (!session) {
+      setFriendRequests([]); setFriends([]); setDmConversations([]); setActiveDm(null)
+      return
+    }
+    let cancelled = false
+    async function loadFriends() {
+      const { data, error } = await supabase.from('friend_requests')
+        .select('id, user_id, friend_id, status, created_at')
+        .or(`user_id.eq.${session.user.id},friend_id.eq.${session.user.id}`)
+        .order('created_at', { ascending: false })
+      if (cancelled) return
+      if (error) { setNotice(`Could not load friends: ${error.message}`); return }
+      const rows = data || []
+      setFriendRequests(rows.filter(row => row.status === 'pending'))
+      const acceptedIds = rows.filter(row => row.status === 'accepted')
+        .map(row => row.user_id === session.user.id ? row.friend_id : row.user_id)
+      setFriends([...new Set(acceptedIds)])
+    }
+    loadFriends()
+    const sub = supabase.channel(`friend-requests-${session.user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests' }, loadFriends)
+      .subscribe()
+    return () => { cancelled = true; supabase.removeChannel(sub) }
+  }, [session])
+
+  useEffect(() => {
+    if (!session) { setBlockedUsers([]); setBlockTargetId(''); return }
+    let cancelled = false
+    async function loadBlockedUsers() {
+      const { data, error } = await supabase.from('nexora_user_blocks')
+        .select('id, blocked_user_id, created_at')
+        .eq('blocker_id', session.user.id)
+        .order('created_at', { ascending: false })
+      if (cancelled) return
+      if (error) { setNotice(`Could not load blocked users: ${error.message}`); return }
+      setBlockedUsers(data || [])
+    }
+    loadBlockedUsers()
+    const sub = supabase.channel(`nexora-user-blocks-${session.user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'nexora_user_blocks', filter: `blocker_id=eq.${session.user.id}` }, loadBlockedUsers)
+      .subscribe()
+    return () => { cancelled = true; supabase.removeChannel(sub) }
+  }, [session])
+
+  useEffect(() => {
+    if (!session) {
+      setPrivacySettings({ friend_request_policy: 'everyone', dm_policy: 'everyone' })
+      return
+    }
+    let cancelled = false
+    async function loadPrivacySettings() {
+      const { data, error } = await supabase.from('nexora_privacy_settings')
+        .select('friend_request_policy, dm_policy')
+        .eq('user_id', session.user.id)
+        .maybeSingle()
+      if (cancelled) return
+      if (error) {
+        setNotice(`Could not load privacy preferences: ${error.message}`)
+        return
+      }
+      setPrivacySettings({
+        friend_request_policy: data?.friend_request_policy || 'everyone',
+        dm_policy: data?.dm_policy || 'everyone'
+      })
+    }
+    loadPrivacySettings()
+    return () => { cancelled = true }
+  }, [session])
+
+  useEffect(() => {
+    if (!session) { setDmConversations([]); return }
+    let cancelled = false
+    async function loadConversations() {
+      const id = session.user.id
+      const { data, error } = await supabase.from('dm_conversations')
+        .select('id, user_one, user_two, status, requested_by, created_at')
+        .or(`user_one.eq.${id},user_two.eq.${id}`)
+        .order('created_at', { ascending: false })
+      if (cancelled) return
+      if (error) { setNotice(`Could not load direct messages: ${error.message}`); return }
+      const rows = data || []
+      setDmConversations(rows)
+      setActiveDm(current => current ? (rows.find(row => row.id === current.id) || null) : current)
+    }
+    loadConversations()
+    const sub = supabase.channel(`dm-conversations-${session.user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'dm_conversations' }, loadConversations)
+      .subscribe()
+    return () => { cancelled = true; supabase.removeChannel(sub) }
+  }, [session])
+
+  useEffect(() => {
+    if (!session || !activeDm) { setDmMessages([]); return }
+    let cancelled = false
+    async function loadDmMessages() {
+      const { data, error } = await supabase.from('dm_messages')
+        .select('id, conversation_id, sender_id, content, created_at, edited_at, reply_to_id')
+        .eq('conversation_id', activeDm.id).order('created_at', { ascending: true }).limit(200)
+      if (cancelled) return
+      if (error) { setNotice(`Could not load private messages: ${error.message}`); return }
+      setDmMessages(data || [])
+    }
+    loadDmMessages()
+    const sub = supabase.channel(`dm-messages-${activeDm.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dm_messages', filter: `conversation_id=eq.${activeDm.id}` }, payload => {
+        if (!cancelled) setDmMessages(previous => previous.some(m => m.id === payload.new.id) ? previous : [...previous, payload.new])
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'dm_messages', filter: `conversation_id=eq.${activeDm.id}` }, payload => {
+        if (!cancelled) setDmMessages(previous => previous.map(message => message.id === payload.new.id ? { ...message, ...payload.new } : message))
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'dm_messages', filter: `conversation_id=eq.${activeDm.id}` }, payload => {
+        if (!cancelled) setDmMessages(previous => previous.filter(message => message.id !== payload.old.id))
+      }).subscribe()
+    return () => { cancelled = true; supabase.removeChannel(sub) }
+  }, [session, activeDm?.id])
+
+  useEffect(() => {
+    if (!session || !activeDm || activeDm.status !== 'accepted') {
+      setDmPins([])
+      return
+    }
+    let cancelled = false
+    async function loadDmPins() {
+      const { data, error } = await supabase.from('dm_message_pins')
+        .select('id, message_id, conversation_id, pinned_by, created_at')
+        .eq('conversation_id', activeDm.id)
+        .order('created_at', { ascending: false })
+      if (cancelled) return
+      if (error) { setNotice(`Could not load pinned messages: ${error.message}`); return }
+      setDmPins(data || [])
+    }
+    loadDmPins()
+    const pinsChannel = supabase.channel(`dm-pins-${activeDm.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'dm_message_pins', filter: `conversation_id=eq.${activeDm.id}` }, loadDmPins)
+      .subscribe()
+    return () => { cancelled = true; supabase.removeChannel(pinsChannel) }
+  }, [session?.user?.id, activeDm?.id, activeDm?.status])
+
+  useEffect(() => {
+    if (!session || !activeDm || activeDm.status !== 'accepted') {
+      setDmTypingUsers([])
+      return
+    }
+    const typingChannel = supabase.channel(`dm-typing-${activeDm.id}`, { config: { broadcast: { self: false } } })
+      .on('broadcast', { event: 'typing' }, ({ payload }) => {
+        if (!payload?.userId || payload.userId === session.user.id) return
+        if (payload.isTyping) {
+          setDmTypingUsers(previous => [...previous.filter(user => user.userId !== payload.userId), { userId: payload.userId, displayName: payload.displayName || 'Someone' }])
+          clearTimeout(dmTypingTimersRef.current[payload.userId])
+          dmTypingTimersRef.current[payload.userId] = setTimeout(() => {
+            setDmTypingUsers(previous => previous.filter(user => user.userId !== payload.userId))
+          }, 3000)
+        } else {
+          clearTimeout(dmTypingTimersRef.current[payload.userId])
+          setDmTypingUsers(previous => previous.filter(user => user.userId !== payload.userId))
+        }
+      })
+      .subscribe()
+    dmTypingChannelRef.current = typingChannel
+    return () => {
+      dmTypingChannelRef.current = null
+      Object.values(dmTypingTimersRef.current).forEach(clearTimeout)
+      dmTypingTimersRef.current = {}
+      setDmTypingUsers([])
+      supabase.removeChannel(typingChannel)
+    }
+  }, [session?.user?.id, activeDm?.id, activeDm?.status])
+
+  function handleDmDraftChange(value) {
+    setDmDraft(value)
+    if (!session || !activeDm || !dmTypingChannelRef.current) return
+    dmTypingChannelRef.current.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: { userId: session.user.id, displayName: profile?.display_name || 'Someone', isTyping: Boolean(value.trim()) }
+    })
+  }
+
+  async function sendFriendRequest(memberId) {
+    if (!memberId || memberId === session.user.id) return
+    if (blockedUsers.some(item => item.blocked_user_id === memberId)) { setNotice('Unblock this member before sending a friend request.'); return }
+    const existing = friendRequests.some(r => [r.user_id, r.friend_id].includes(memberId)) || friends.includes(memberId)
+    if (existing) { setNotice('You already have a friend request or friendship with this member.'); return }
+    const { data, error } = await supabase.from('friend_requests')
+      .insert({ user_id: session.user.id, friend_id: memberId })
+      .select('id, user_id, friend_id, status, created_at')
+      .single()
+    if (error) setNotice(`Could not send friend request: ${error.message}`)
+    else {
+      setFriendRequests(previous => [data, ...previous.filter(row => row.id !== data.id)])
+      setFriendSearch('')
+      setNotice('Friend request sent!')
+    }
+  }
+
+  async function savePrivacySettings(nextSettings) {
+    if (!session || privacySettingsSaving) return
+    const previous = privacySettings
+    setPrivacySettings(nextSettings)
+    setPrivacySettingsSaving(true)
+    const { error } = await supabase.from('nexora_privacy_settings').upsert({
+      user_id: session.user.id,
+      friend_request_policy: nextSettings.friend_request_policy,
+      dm_policy: nextSettings.dm_policy,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' })
+    setPrivacySettingsSaving(false)
+    if (error) {
+      setPrivacySettings(previous)
+      setNotice(`Could not save privacy preferences: ${error.message}`)
+    } else {
+      setNotice('Privacy preferences saved.')
+    }
+  }
+
+  async function blockUser(memberId) {
+    if (!memberId || memberId === session.user.id || blockedUsers.some(item => item.blocked_user_id === memberId)) return
+    const { data, error } = await supabase.from('nexora_user_blocks')
+      .insert({ blocker_id: session.user.id, blocked_user_id: memberId })
+      .select('id, blocked_user_id, created_at').single()
+    if (error) { setNotice(`Could not block this member: ${error.message}`); return }
+    const me = session.user.id
+    const [friendResult, conversationResult] = await Promise.all([
+      supabase.from('friend_requests').delete().or(`and(user_id.eq.${me},friend_id.eq.${memberId}),and(user_id.eq.${memberId},friend_id.eq.${me})`),
+      supabase.from('dm_conversations').delete().eq('user_one', me < memberId ? me : memberId).eq('user_two', me < memberId ? memberId : me)
+    ])
+    setBlockedUsers(current => [data, ...current.filter(item => item.blocked_user_id !== memberId)])
+    setFriendRequests(current => current.filter(item => ![item.user_id, item.friend_id].includes(memberId)))
+    setFriends(current => current.filter(id => id !== memberId))
+    setDmConversations(current => current.filter(item => ![item.user_one, item.user_two].includes(memberId)))
+    if (activeDm && [activeDm.user_one, activeDm.user_two].includes(memberId)) { setActiveDm(null); setDmMessages([]) }
+    setBlockTargetId('')
+    setSelectedProfile(null)
+    if (friendResult.error || conversationResult.error) setNotice('Member blocked, but some existing conversation data could not be cleared. The database block still prevents new requests and messages.')
+    else setNotice('Member blocked. Existing friendship and direct conversation were removed.')
+  }
+
+  async function unblockUser(memberId) {
+    const { error } = await supabase.from('nexora_user_blocks').delete()
+      .eq('blocker_id', session.user.id).eq('blocked_user_id', memberId)
+    if (error) { setNotice(`Could not unblock this member: ${error.message}`); return }
+    setBlockedUsers(current => current.filter(item => item.blocked_user_id !== memberId))
+    setNotice('Member unblocked.')
+  }
+
+  async function respondFriendRequest(requestId, status) {
+    const { error } = await supabase.from('friend_requests').update({ status, updated_at: new Date().toISOString() }).eq('id', requestId)
+    if (error) setNotice(`Could not update friend request: ${error.message}`)
+    else setNotice(status === 'accepted' ? 'Friend added!' : 'Request declined.')
+    const { data } = await supabase.from('friend_requests').select('id, user_id, friend_id, status, created_at').or(`user_id.eq.${session.user.id},friend_id.eq.${session.user.id}`).order('created_at', { ascending: false })
+    if (data) { setFriendRequests(data.filter(row => row.status === 'pending')); setFriends([...new Set(data.filter(row => row.status === 'accepted').map(row => row.user_id === session.user.id ? row.friend_id : row.user_id))]) }
+  }
+
+  async function unfriendMember(memberId) {
+    if (!memberId || memberId === session.user.id) return
+    const { error } = await supabase.from('friend_requests')
+      .delete()
+      .eq('status', 'accepted')
+      .or(`and(user_id.eq.${session.user.id},friend_id.eq.${memberId}),and(user_id.eq.${memberId},friend_id.eq.${session.user.id})`)
+    if (error) {
+      setNotice(`Could not unfriend this member: ${error.message}`)
+      return
+    }
+    setFriends(previous => previous.filter(id => id !== memberId))
+    setFriendRequests(previous => previous.filter(row => !(
+      row.status === 'accepted' && [row.user_id, row.friend_id].includes(memberId)
+    )))
+    setSelectedProfile(null)
+    setNotice('Friend removed.')
+  }
+
+  async function openDirectMessage(memberId) {
+    if (!memberId || memberId === session.user.id) return
+    if (blockedUsers.some(item => item.blocked_user_id === memberId)) { setNotice('Unblock this member before opening a conversation.'); return }
+    const me = session.user.id
+    const user_one = me < memberId ? me : memberId
+    const user_two = me < memberId ? memberId : me
+    let conversation = dmConversations.find(c => c.user_one === user_one && c.user_two === user_two)
+    if (!conversation) {
+      const isFriend = friends.includes(memberId)
+      const payload = { user_one, user_two, status: isFriend ? 'accepted' : 'pending', requested_by: isFriend ? null : me }
+      const { data, error } = await supabase.from('dm_conversations').insert(payload).select().single()
+      if (error) {
+        const retry = await supabase.from('dm_conversations').select('id, user_one, user_two, status, requested_by, created_at').eq('user_one', user_one).eq('user_two', user_two).maybeSingle()
+        if (retry.error || !retry.data) { setNotice(`Could not open conversation: ${error.message}`); return }
+        conversation = retry.data
+      } else conversation = data
+      setDmConversations(previous => previous.some(c => c.id === conversation.id) ? previous : [conversation, ...previous])
+    }
+    setDmTab(conversation.status === 'pending' && conversation.requested_by !== me ? 'requests' : 'messages')
+    setActiveDm(conversation)
+    setSelectedProfile(null)
+    setMainView('dm')
+  }
+
+  async function acceptMessageRequest(conversation) {
+    const { data, error } = await supabase.from('dm_conversations')
+      .update({ status: 'accepted' }).eq('id', conversation.id)
+      .eq('status', 'pending').select('id, user_one, user_two, status, requested_by, created_at').single()
+    if (error) { setNotice(`Could not accept message request: ${error.message}`); return }
+    setDmConversations(previous => previous.map(item => item.id === data.id ? data : item))
+    setActiveDm(data)
+    setDmTab('messages')
+    setNotice('Message request accepted! You can now chat normally.')
+  }
+
+  async function declineMessageRequest(conversation) {
+    const { error } = await supabase.from('dm_conversations').delete().eq('id', conversation.id).eq('status', 'pending')
+    if (error) { setNotice(`Could not decline message request: ${error.message}`); return }
+    setDmConversations(previous => previous.filter(item => item.id !== conversation.id))
+    if (activeDm?.id === conversation.id) setActiveDm(null)
+    setNotice('Message request declined.')
+  }
+
+  function reactionKey(kind, id) { return `${kind}:${id}` }
+
+  async function refreshReactions() {
+    const channelIds = messages.map(message => message.id).filter(Boolean)
+    const dmIds = dmMessages.map(message => message.id).filter(Boolean)
+    const [channelRows, dmRows] = await Promise.all([
+      channelIds.length ? supabase.from('message_reactions').select('id, message_id, dm_message_id, user_id, emoji').in('message_id', channelIds) : Promise.resolve({ data: [] }),
+      dmIds.length ? supabase.from('message_reactions').select('id, message_id, dm_message_id, user_id, emoji').in('dm_message_id', dmIds) : Promise.resolve({ data: [] })
+    ])
+    if (channelRows.error || dmRows.error) return
+    const grouped = {}
+    ;[...(channelRows.data || []), ...(dmRows.data || [])].forEach(row => {
+      const key = row.message_id ? reactionKey('channel', row.message_id) : reactionKey('dm', row.dm_message_id)
+      grouped[key] ||= []
+      grouped[key].push(row)
+    })
+    setMessageReactions(grouped)
+  }
+
+  useEffect(() => { if (session) refreshReactions() }, [session?.user?.id, messages, dmMessages])
+
+  useEffect(() => {
+    if (!session) return
+    const sub = supabase.channel('nexora-message-reactions')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions' }, () => refreshReactions())
+      .subscribe()
+    return () => { supabase.removeChannel(sub) }
+  }, [session?.user?.id, messages, dmMessages])
+
+  async function toggleReaction(messageId, emoji, kind) {
+    const key = reactionKey(kind, messageId)
+    const existing = (messageReactions[key] || []).find(row => row.user_id === session.user.id && row.emoji === emoji)
+    const query = supabase.from('message_reactions')
+    const result = existing
+      ? await query.delete().eq('id', existing.id)
+      : await query.insert({ [kind === 'channel' ? 'message_id' : 'dm_message_id']: messageId, user_id: session.user.id, emoji })
+    if (result.error) setNotice(`Reaction could not be saved: ${result.error.message}`)
+    else refreshReactions()
+  }
+
+  function renderReactions(messageId, kind) {
+    const rows = messageReactions[reactionKey(kind, messageId)] || []
+    const grouped = Object.values(rows.reduce((acc, row) => {
+      acc[row.emoji] ||= { emoji: row.emoji, count: 0, mine: false, userIds: [] }
+      acc[row.emoji].count += 1
+      acc[row.emoji].userIds.push(row.user_id)
+      if (row.user_id === session.user.id) acc[row.emoji].mine = true
+      return acc
+    }, {}))
+    return <div className="nexora-reaction-row">
+      {grouped.map(item => {
+        const reactorNames = item.userIds.map(userId => {
+          if (userId === session.user.id) return 'me'
+          const reactor = allMembers.find(member => member.id === userId)
+          return reactor?.display_name || 'Nexora member'
+        })
+        const tooltip = [...new Set(reactorNames)].join(', ')
+        return <button key={item.emoji} className={`nexora-reaction-chip ${item.mine ? 'mine' : ''}`} title={tooltip} aria-label={`${item.emoji}, ${item.count} reactions. Reacted by ${tooltip}`} onClick={() => toggleReaction(messageId, item.emoji, kind)}>{item.emoji} <span>{item.count}</span></button>
+      })}
+      <button className="nexora-add-reaction" title="Add reaction" onClick={() => setEmojiPicker(emojiPicker === `${kind}:${messageId}` ? '' : `${kind}:${messageId}`)}>＋</button>
+      {emojiPicker === `${kind}:${messageId}` && <div className="nexora-emoji-popover">{emojiChoices.map(emoji => <button key={emoji} onClick={() => { toggleReaction(messageId, emoji, kind); setEmojiPicker('') }}>{emoji}</button>)}</div>}
+    </div>
+  }
+
+  async function searchGifs(query) {
+    const apiKey = import.meta.env.VITE_TENOR_API_KEY
+    if (!apiKey) { setNotice('Add VITE_TENOR_API_KEY to your .env file to enable GIF search.'); return }
+    if (!query.trim()) { setGifResults([]); return }
+    setGifLoading(true)
+    try {
+      const response = await fetch(`https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(query)}&key=${apiKey}&client_key=nexora&limit=18&media_filter=tinygif,gif`)
+      if (!response.ok) throw new Error(`Tenor returned ${response.status}`)
+      const data = await response.json()
+      setGifResults((data.results || []).map(item => ({ id: item.id, url: item.media_formats?.gif?.url || item.media_formats?.tinygif?.url, preview: item.media_formats?.tinygif?.url || item.media_formats?.gif?.url })).filter(item => item.url))
+    } catch (error) { setNotice(`Could not search GIFs: ${error.message}`) }
+    finally { setGifLoading(false) }
+  }
+
+  async function sendGif(url, kind) {
+    if (kind === 'channel') {
+      if (!activeChannel) return
+      setBusy(true)
+      const { error } = await supabase.from('messages').insert({ channel_id: activeChannel, user_id: session.user.id, content: `GIF:${url}` })
+      if (error) setNotice(`GIF not sent: ${error.message}`)
+      setBusy(false)
+    } else {
+      if (!activeDm || activeDm.status !== 'accepted') return
+      setDmBusy(true)
+      const { data, error } = await supabase.from('dm_messages').insert({ conversation_id: activeDm.id, sender_id: session.user.id, content: `GIF:${url}` }).select('id, conversation_id, sender_id, content, created_at').single()
+      if (error) setNotice(`GIF not sent: ${error.message}`)
+      else if (data) setDmMessages(previous => previous.some(message => message.id === data.id) ? previous : [...previous, data])
+      setDmBusy(false)
+    }
+    setGifPicker(''); setGifQuery(''); setGifResults([])
+  }
+
+  async function acknowledgeGlobalWarning(warning) {
+    if (!warning?.id || warningAcknowledgingId) return
+    setWarningAcknowledgingId(warning.id)
+    const { data, error } = await supabase.rpc('nexora_mark_warning_delivered', { _warning_id: warning.id })
+    if (error || data !== true) {
+      setNotice(error ? `Could not acknowledge warning: ${error.message}` : 'This warning could not be acknowledged. Please try again.')
+      setWarningAcknowledgingId('')
+      return
+    }
+    const remainingWarnings = pendingGlobalWarnings.filter(item => item.id !== warning.id)
+    setPendingGlobalWarnings(remainingWarnings)
+    if (remainingWarnings.length === 0) setMainView('friends')
+    setWarningAcknowledgingId('')
+  }
+
+  function renderMessageContent(content) {
+    if (content?.startsWith('GIF:')) return <img className="nexora-message-gif" src={content.slice(4)} alt="GIF" loading="lazy" />
+    return content
+  }
+
+  function EmojiGifTools({ kind }) {
+    return <>
+      <button type="button" title="Choose emoji" onClick={() => { setEmojiPicker(emojiPicker === `composer:${kind}` ? '' : `composer:${kind}`); setGifPicker('') }}><Smile size={19}/></button>
+      <button type="button" title="Search GIFs" onClick={() => { setGifPicker(gifPicker === kind ? '' : kind); setEmojiPicker(''); setGifQuery(''); setGifResults([]) }}>GIF</button>
+      {emojiPicker === `composer:${kind}` && <div className="nexora-composer-emoji-popover">{emojiChoices.map(emoji => <button type="button" key={emoji} onClick={() => { kind === 'channel' ? setDraft(value => value + emoji) : setDmDraft(value => value + emoji); setEmojiPicker('') }}>{emoji}</button>)}</div>}
+      {gifPicker === kind && <div className="nexora-gif-picker"><div className="nexora-gif-search"><input value={gifQuery} onChange={event => setGifQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); searchGifs(gifQuery) } }} placeholder="Search GIFs…"/><button type="button" onClick={() => searchGifs(gifQuery)}>Search</button></div><div className="nexora-gif-grid">{gifResults.map(gif => <button type="button" key={gif.id} onClick={() => sendGif(gif.url, kind)}><img src={gif.preview} alt="GIF result" loading="lazy"/></button>)}</div>{gifLoading && <p>Searching GIFs…</p>}{!gifLoading && !gifResults.length && <p>Search Tenor to find a GIF.</p>}</div>}
+    </>
+  }
+
+  async function sendDirectMessage(event) {
+    event.preventDefault()
+    const content = dmDraft.trim()
+    if (!content || !activeDm || dmBusy) return
+    const isPendingOutgoing = activeDm.status === 'pending' && activeDm.requested_by === session.user.id
+    if (activeDm.status === 'pending' && !isPendingOutgoing) { setNotice('Accept this message request before replying.'); return }
+    if (isPendingOutgoing && dmMessages.length > 0) { setNotice('Your message request has already been sent. Wait for them to accept.'); return }
+    setDmBusy(true)
+    const payload = { conversation_id: activeDm.id, sender_id: session.user.id, content }
+    if (activeDm.status === 'accepted' && dmReplyTo?.id) payload.reply_to_id = dmReplyTo.id
+    const { data, error } = await supabase.from('dm_messages').insert(payload)
+      .select('id, conversation_id, sender_id, content, created_at, edited_at, reply_to_id').single()
+    if (error) setNotice(`Private message not sent: ${error.message}`)
+    else {
+      setDmDraft('')
+      setDmReplyTo(null)
+      handleDmDraftChange('')
+      if (data) setDmMessages(previous => previous.some(message => message.id === data.id) ? previous : [...previous, data])
+      refreshMemberProgress()
+    }
+    setDmBusy(false)
+  }
+
+  async function saveDmMessageEdit(message) {
+    const content = dmEditDraft.trim()
+    if (!content || !message || message.sender_id !== session.user.id) return
+    const { data, error } = await supabase.from('dm_messages')
+      .update({ content, edited_at: new Date().toISOString() })
+      .eq('id', message.id)
+      .select('id, conversation_id, sender_id, content, created_at, edited_at, reply_to_id')
+      .single()
+    if (error) { setNotice(`Could not edit message: ${error.message}`); return }
+    setDmMessages(previous => previous.map(item => item.id === message.id ? { ...item, ...data } : item))
+    setDmEditingId('')
+    setDmEditDraft('')
+  }
+
+  async function deleteDmMessage(message) {
+    if (!message || message.sender_id !== session.user.id) return
+    const { error } = await supabase.from('dm_messages').delete().eq('id', message.id)
+    if (error) { setNotice(`Could not delete message: ${error.message}`); return }
+    setDmMessages(previous => previous.filter(item => item.id !== message.id))
+    setDmPins(previous => previous.filter(pin => pin.message_id !== message.id))
+    if (dmReplyTo?.id === message.id) setDmReplyTo(null)
+    setDmMenuMessageId('')
+  }
+
+  async function toggleDmPin(message) {
+    if (!message || !activeDm || activeDm.status !== 'accepted') return
+    const existing = dmPins.find(pin => pin.message_id === message.id)
+    const result = existing
+      ? await supabase.from('dm_message_pins').delete().eq('id', existing.id)
+      : await supabase.from('dm_message_pins').insert({
+          message_id: message.id,
+          conversation_id: activeDm.id,
+          pinned_by: session.user.id
+        }).select('id, message_id, conversation_id, pinned_by, created_at').single()
+    if (result.error) { setNotice(`Could not ${existing ? 'unpin' : 'pin'} message: ${result.error.message}`); return }
+    if (existing) setDmPins(previous => previous.filter(pin => pin.id !== existing.id))
+    else if (result.data) setDmPins(previous => [result.data, ...previous.filter(pin => pin.id !== result.data.id)])
+    setDmMenuMessageId('')
+  }
+
+  // Supabase Presence broadcasts who is currently connected to Nexora.
+  useEffect(() => {
+    if (!session) { setOnlineMembers([]); return }
+    let cancelled = false
+    const presenceChannel = supabase.channel('nexora-online-members', {
+      config: { presence: { key: session.user.id } }
+    })
+
+    const syncMembers = () => {
+      if (cancelled) return
+      const state = presenceChannel.presenceState()
+      const unique = new Map()
+      Object.values(state).flat().forEach(member => {
+        if (member.user_id) unique.set(member.user_id, member)
+      })
+      setOnlineMembers([...unique.values()].sort((a, b) =>
+        (a.display_name || '').localeCompare(b.display_name || '')
+      ))
+    }
+
+    presenceChannel
+      .on('presence', { event: 'sync' }, syncMembers)
+      .on('presence', { event: 'join' }, syncMembers)
+      .on('presence', { event: 'leave' }, syncMembers)
+      .subscribe(async status => {
+        if (status === 'SUBSCRIBED') {
+          await presenceChannel.track({
+            user_id: session.user.id,
+            display_name: profile?.display_name || session.user.user_metadata?.display_name || session.user.email?.split('@')[0] || 'Nexora user',
+            avatar_url: profile?.avatar_url || null,
+            online_at: new Date().toISOString()
+          })
+          syncMembers()
+        }
+      })
+
+    return () => {
+      cancelled = true
+      supabase.removeChannel(presenceChannel)
+    }
+  }, [session, profile?.display_name, profile?.avatar_url])
+
+  useEffect(() => {
+    if (!session || !activeChannel || channels.find(channel => channel.id === activeChannel)?.type === 'voice') { setMessages([]); return }
+    let cancelled = false
+    async function loadMessages() {
+      const { data, error } = await supabase.from('messages')
+        .select('id, content, created_at, user_id, profiles(display_name, avatar_url)')
+        .eq('channel_id', activeChannel).order('created_at', { ascending: true }).limit(100)
+      if (cancelled) return
+      if (error) { setNotice(`Could not load messages: ${error.message}`); return }
+      setMessages(data || [])
+    }
+    loadMessages()
+    const channel = supabase.channel(`messages-${activeChannel}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `channel_id=eq.${activeChannel}` }, async payload => {
+        const { data } = await supabase.from('profiles').select('display_name, avatar_url').eq('id', payload.new.user_id).maybeSingle()
+        if (!cancelled) setMessages(prev => prev.some(m => m.id === payload.new.id) ? prev : [...prev, { ...payload.new, profiles: data }])
+      }).subscribe()
+    return () => { cancelled = true; supabase.removeChannel(channel) }
+  }, [session, activeChannel, channels])
+
+  useEffect(() => {
+    if (!session || !activeChannel || channels.find(channel => channel.id === activeChannel)?.type === 'voice') {
+      setChannelTypingUsers([])
+      return
+    }
+    const typingChannel = supabase.channel(`typing-${activeChannel}`, { config: { broadcast: { self: false } } })
+      .on('broadcast', { event: 'typing' }, ({ payload }) => {
+        if (!payload?.userId || payload.userId === session.user.id) return
+        if (payload.isTyping) {
+          setChannelTypingUsers(previous => [...previous.filter(user => user.userId !== payload.userId), { userId: payload.userId, displayName: payload.displayName || 'Someone' }])
+          clearTimeout(channelTypingTimersRef.current[payload.userId])
+          channelTypingTimersRef.current[payload.userId] = setTimeout(() => {
+            setChannelTypingUsers(previous => previous.filter(user => user.userId !== payload.userId))
+          }, 3000)
+        } else {
+          clearTimeout(channelTypingTimersRef.current[payload.userId])
+          setChannelTypingUsers(previous => previous.filter(user => user.userId !== payload.userId))
+        }
+      })
+      .subscribe()
+    channelTypingChannelRef.current = typingChannel
+    return () => {
+      channelTypingChannelRef.current = null
+      Object.values(channelTypingTimersRef.current).forEach(clearTimeout)
+      channelTypingTimersRef.current = {}
+      setChannelTypingUsers([])
+      supabase.removeChannel(typingChannel)
+    }
+  }, [session?.user?.id, activeChannel])
+
+  function handleChannelDraftChange(value) {
+    setDraft(value)
+    if (!session || !activeChannel || !channelTypingChannelRef.current) return
+    channelTypingChannelRef.current.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: { userId: session.user.id, displayName: profile?.display_name || 'Someone', isTyping: Boolean(value.trim()) }
+    })
+  }
+
+  async function sendMessage(e) {
+    e.preventDefault()
+    const content = draft.trim()
+    if (!content || !activeChannel || busy) return
+    setBusy(true)
+    const { error } = await supabase.from('messages').insert({ channel_id: activeChannel, user_id: session.user.id, content })
+    if (error) setNotice(`Message not sent: ${error.message}`)
+    else { handleChannelDraftChange(''); refreshMemberProgress() }
+    setBusy(false)
+  }
+
+  async function createCommunity(e) {
+    e.preventDefault()
+    if (!communityName.trim() || communityBusy) return
+    setCommunityBusy(true)
+    const { data, error } = await supabase.rpc('create_community', { _name: communityName.trim() })
+    if (error) setNotice(`Could not create community: ${error.message}`)
+    else {
+      const { data: created, error: fetchError } = await supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url').eq('id', data).single()
+      if (fetchError) setNotice(`Community created, but could not load it: ${fetchError.message}`)
+      else { setCommunities(prev => [...prev, created]); setActiveCommunityId(created.id); setHomeMode(false); setMainView('channels'); setNotice(`${created.name} created`) }
+      setCommunityName(''); setCommunityModal(false)
+    }
+    setCommunityBusy(false)
+  }
+
+  async function joinCommunity(e) {
+    e.preventDefault()
+    if (!inviteInput.trim() || communityBusy) return
+    setCommunityBusy(true)
+    const match = inviteInput.trim().match(/(?:\/|invite[:/])([a-f0-9]{32})\/?$/i)
+    const code = (match?.[1] || inviteInput.trim()).replace(/[^a-f0-9]/gi, '')
+    const { data: joinedId, error } = await supabase.rpc('join_community_by_invite', { _code: code })
+    if (error) setNotice(`Could not join community: ${error.message}`)
+    else {
+      const { data: joined, error: fetchError } = await supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url').eq('id', joinedId).single()
+      if (fetchError) setNotice(`Joined, but could not load community: ${fetchError.message}`)
+      else { setCommunities(prev => prev.some(c => c.id === joined.id) ? prev : [...prev, joined]); setActiveCommunityId(joined.id); setHomeMode(false); setMainView('channels'); setNotice(`Joined ${joined.name}`) }
+      setInviteInput(''); setCommunityModal(false)
+    }
+    setCommunityBusy(false)
+  }
+
+  async function createCommunityInvite(copyInfo = false) {
+    if (!activeCommunityId) return
+    const { data: code, error } = await supabase.rpc('create_community_invite', { _community_id: activeCommunityId })
+    if (error) { setNotice(`Could not create invite: ${error.message}`); return }
+    const inviteLink = `nexora://invite/${code}`
+    const clipboardText = copyInfo ? `${activeCommunity?.name || 'Nexora community'}\nJoin my community on Nexora: ${inviteLink}` : inviteLink
+    try { await navigator.clipboard.writeText(clipboardText); setNotice(copyInfo ? 'Community info and invite link copied!' : 'Invite link copied! Paste it into Join a Community.') }
+    catch { setNotice(clipboardText) }
+    setCommunityMenuOpen(false)
+  }
+
+
+  async function loadCommunityRoles() {
+    if (!activeCommunityId) return
+    setCommunityRolesLoading(true)
+    const { data, error } = await supabase
+      .from('community_roles')
+      .select('id, community_id, name, color, position, permissions, created_at, updated_at')
+      .eq('community_id', activeCommunityId)
+      .order('position', { ascending: false })
+      .order('created_at', { ascending: true })
+    setCommunityRolesLoading(false)
+    if (error) {
+      setNotice(`Could not load roles: ${error.message}`)
+      return
+    }
+    setCommunityRoles(data || [])
+  }
+
+  function openNewCommunityRole() {
+    setEditingCommunityRoleId(null)
+    setCommunityRoleDraft({ name: '', color: '#99AAB5', permissions: {} })
+    setCommunityRoleEditorOpen(true)
+  }
+
+  function openEditCommunityRole(role) {
+    setEditingCommunityRoleId(role.id)
+    setCommunityRoleDraft({
+      name: role.name || '',
+      color: role.color || '#99AAB5',
+      permissions: role.permissions || {}
+    })
+    setCommunityRoleEditorOpen(true)
+  }
+
+  async function saveCommunityRole(event) {
+    event.preventDefault()
+    if (!activeCommunityId || communityRoleSaving) return
+    const name = communityRoleDraft.name.trim()
+    if (!name) {
+      setNotice('Enter a name for this role.')
+      return
+    }
+    setCommunityRoleSaving(true)
+    const permissions = Object.fromEntries(COMMUNITY_ROLE_PERMISSIONS.map(item => [item.key, communityRoleDraft.permissions[item.key] === true]))
+    let error = null
+    if (editingCommunityRoleId) {
+      ({ error } = await supabase.rpc('update_community_role', {
+        _community_id: activeCommunityId,
+        _role_id: editingCommunityRoleId,
+        _name: name,
+        _color: communityRoleDraft.color,
+        _position: communityRoles.find(role => role.id === editingCommunityRoleId)?.position ?? 0,
+        _permissions: permissions
+      }))
+    } else {
+      const nextPosition = communityRoles.length ? Math.max(...communityRoles.map(role => Number(role.position) || 0)) + 1 : 1
+      const result = await supabase.rpc('create_community_role', {
+        _community_id: activeCommunityId,
+        _name: name,
+        _color: communityRoleDraft.color,
+        _position: nextPosition,
+        _permissions: permissions
+      })
+      error = result.error
+    }
+    setCommunityRoleSaving(false)
+    if (error) {
+      setNotice(`Could not save role: ${error.message}`)
+      return
+    }
+    setCommunityRoleEditorOpen(false)
+    setNotice(editingCommunityRoleId ? 'Role updated.' : 'Role created.')
+    await loadCommunityRoles()
+  }
+
+  async function reorderCommunityRoles(draggedId, targetId) {
+    if (!activeCommunityId || !draggedId || !targetId || draggedId === targetId) return
+    const previous = [...communityRoles]
+    const next = [...communityRoles]
+    const from = next.findIndex(role => role.id === draggedId)
+    const to = next.findIndex(role => role.id === targetId)
+    if (from < 0 || to < 0) return
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
+    const normalized = next.map((role, index) => ({ ...role, position: next.length - index }))
+    setCommunityRoles(normalized)
+    setDraggedCommunityRoleId(null)
+    const { error } = await supabase.rpc('reorder_community_roles', {
+      _community_id: activeCommunityId,
+      _ordered_role_ids: normalized.map(role => role.id)
+    })
+    if (error) {
+      setCommunityRoles(previous)
+      setNotice(`Could not save role order: ${error.message}`)
+    } else {
+      setNotice('Role hierarchy saved.')
+      setCommunityRoles(normalized)
+    }
+  }
+
+  async function deleteCommunityRole(role) {
+    if (!activeCommunityId || !window.confirm(`Delete the ${role.name} role? Members assigned to it will lose this role.`)) return
+    const { error } = await supabase.rpc('delete_community_role', {
+      _community_id: activeCommunityId,
+      _role_id: role.id
+    })
+    if (error) {
+      setNotice(`Could not delete role: ${error.message}`)
+      return
+    }
+    setCommunityRoles(current => current.filter(item => item.id !== role.id))
+    if (editingCommunityRoleId === role.id) setCommunityRoleEditorOpen(false)
+    setNotice(`${role.name} role deleted.`)
+  }
+
+  function moderateCommunityMember(targetUserId, action) {
+    if (!activeCommunityId || !targetUserId || targetUserId === session.user.id) return
+    const target = allMembers.find(member => member.id === targetUserId)
+    setModerationReason('')
+    setModerationDialog({ targetUserId, action, target })
+  }
+
+  async function confirmModerateCommunityMember(event) {
+    event?.preventDefault()
+    if (!moderationDialog || moderationBusy || !activeCommunityId) return
+    const { targetUserId, action, target } = moderationDialog
+    const actionLabel = action === 'ban' ? 'ban' : 'kick'
+    setModerationBusy(true)
+    const { error } = await supabase.rpc('moderate_community_member', {
+      _community_id: activeCommunityId,
+      _target_user_id: targetUserId,
+      _action: action,
+      _reason: moderationReason.trim()
+    })
+    setModerationBusy(false)
+    if (error) {
+      setNotice(`Could not ${actionLabel} member: ${error.message}`)
+      return
+    }
+    setCommunityMemberIds(current => current.filter(id => id !== targetUserId))
+    setSelectedProfile(null)
+    setModerationDialog(null)
+    setModerationReason('')
+    setNotice(`${target?.display_name || 'Member'} ${action === 'ban' ? 'banned' : 'kicked'} from the community.`)
+  }
+
+  async function createChannel(e) {
+    e.preventDefault()
+    const name = newChannel.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-')
+    if (!name || !activeCommunityId) return
+    const channelType = newChannelType === 'voice' ? 'voice' : 'text'
+    const { data, error } = await supabase.from('channels').insert({ name, type: channelType, created_by: session.user.id, community_id: activeCommunityId }).select().single()
+    if (error) setNotice(`Could not create channel: ${error.message}`)
+    else {
+      setChannels(prev => [...prev, { ...data, type: data.type || channelType }])
+      if (channelType === 'voice') {
+        setActiveVoiceChannelId(data.id)
+        setMainView('voice-room')
+      } else {
+        setActiveChannel(data.id)
+        setMainView('channels')
+      }
+      setNewChannel('')
+      setNewChannelType('text')
+      setModal(false)
+      setNotice(`${channelType === 'voice' ? 'Voice room' : 'Text channel'} #${name} created`)
+    }
+  }
+
+  async function loadCommunityBans() {
+    if (!activeCommunityId || !(activeCommunity?.owner_id === session?.user?.id || userRole === 'owner')) return
+    setCommunityBansLoading(true)
+    const { data, error } = await supabase.from('community_bans')
+      .select('user_id, banned_by, reason, created_at')
+      .eq('community_id', activeCommunityId)
+      .order('created_at', { ascending: false })
+    setCommunityBansLoading(false)
+    if (error) { setNotice(`Could not load community bans: ${error.message}`); return }
+    setCommunityBans(data || [])
+  }
+
+  async function unbanCommunityMember(memberId) {
+    if (!activeCommunityId || !memberId || communityUnbanBusyId) return
+    setCommunityUnbanBusyId(memberId)
+    const { error } = await supabase.rpc('nexora_unban_community_member', { _community_id: activeCommunityId, _target_user_id: memberId })
+    setCommunityUnbanBusyId('')
+    if (error) { setNotice(`Could not remove community ban: ${error.message}`); return }
+    setCommunityBans(current => current.filter(item => item.user_id !== memberId))
+    setNotice('Community ban removed. The member can join again if they have a valid invite.')
+  }
+  function openCommunitySettings() {
+    if (!activeCommunity) return
+    if (!isCommunityOwnerOrGlobalOwner && userRole !== 'admin' && !canManageCommunityRoles && !canViewAuditLog) {
+      setNotice('You need permission to open these server settings.')
+      setCommunityMenuOpen(false)
+      return
+    }
+    setCommunitySettings({
+      name: activeCommunity.name || '',
+      description: activeCommunity.description || '',
+      icon_url: activeCommunity.icon_url || '',
+      banner_url: activeCommunity.banner_url || ''
+    })
+    setServerSettingsTab((isCommunityOwnerOrGlobalOwner || userRole === 'admin') ? 'overview' : canManageCommunityRoles ? 'roles' : 'audit-log')
+    setServerMemberSearch('')
+    setCommunityRoleEditorOpen(false)
+    setMainView('server-settings')
+    setCommunityMenuOpen(false)
+  }
+
+  async function uploadCommunityIcon(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !activeCommunityId || communityIconUploading) return
+    const allowedStatic = ['image/png', 'image/jpeg', 'image/webp']
+    const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif')
+    const isGlobalStaff = userRole === 'owner' || userRole === 'admin'
+    const canUseAnimatedServerIcon = isGlobalStaff || (isNexoraPlusMax && isCommunityOwnerOrGlobalOwner)
+    if (isGif && !canUseAnimatedServerIcon) {
+      setNotice('Animated server icons require Nexora Plus Max and community-owner permissions.')
+      return
+    }
+    if (!isGif && !allowedStatic.includes(file.type)) {
+      setNotice('Choose a PNG, JPG or WebP image' + (isGlobalStaff ? ', or a GIF.' : '.'))
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setNotice('Server icons must be 5 MB or smaller.')
+      return
+    }
+    setCommunityIconUploading(true)
+    try {
+      const extension = isGif ? 'gif' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+      const path = `${activeCommunityId}/server-icon.${extension}`
+      const { error: uploadError } = await supabase.storage
+        .from('community-icons')
+        .upload(path, file, { upsert: true, contentType: file.type, cacheControl: '3600' })
+      if (uploadError) throw uploadError
+      const { data: publicData } = supabase.storage.from('community-icons').getPublicUrl(path)
+      const iconUrl = `${publicData.publicUrl}?v=${Date.now()}`
+      const { error: saveError } = await supabase.rpc('update_community_icon', {
+        _community_id: activeCommunityId,
+        _icon_url: iconUrl
+      })
+      if (saveError) throw saveError
+      setCommunitySettings(current => ({ ...current, icon_url: iconUrl }))
+      setCommunities(current => current.map(item => item.id === activeCommunityId ? { ...item, icon_url: iconUrl } : item))
+      setNotice(isGif ? 'Animated server icon uploaded!' : 'Server icon uploaded!')
+    } catch (error) {
+      setNotice(`Could not upload server icon: ${error.message || 'Unknown error'}`)
+    } finally {
+      setCommunityIconUploading(false)
+    }
+  }
+
+  async function saveCommunitySettings(event) {
+    event.preventDefault()
+    if (!isCommunityOwnerOrGlobalOwner) {
+      setNotice('Only the community owner can change general server settings.')
+      return
+    }
+    if (!activeCommunityId || communitySettingsSaving) return
+    setCommunitySettingsSaving(true)
+    const { error } = await supabase.rpc('update_community_settings', {
+      _community_id: activeCommunityId,
+      _name: communitySettings.name.trim(),
+      _description: communitySettings.description,
+      _icon_url: communitySettings.icon_url.trim(),
+      _banner_url: communitySettings.banner_url.trim()
+    })
+    setCommunitySettingsSaving(false)
+    if (error) {
+      setNotice(`Could not save server settings: ${error.message}`)
+      return
+    }
+    setCommunities(current => current.map(item => item.id === activeCommunityId ? {
+      ...item,
+      name: communitySettings.name.trim(),
+      description: communitySettings.description,
+      icon_url: communitySettings.icon_url.trim(),
+      banner_url: communitySettings.banner_url.trim()
+    } : item))
+    setNotice('Server settings saved.')
+  }
+
+  async function signOut() {
+    const { error } = await supabase.auth.signOut()
+    if (error) setNotice(error.message)
+  }
+
+  async function signOutOtherSessions() {
+    if (securitySessionBusy) return
+    setSecuritySessionBusy(true)
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'others' })
+      if (error) throw error
+      setNotice('All other active sessions have been signed out. This device remains signed in.')
+    } catch (error) {
+      setNotice(`Could not sign out other sessions: ${error.message || 'Unknown error'}`)
+    } finally {
+      setSecuritySessionBusy(false)
+    }
+  }
+
+  async function managePremiumMembership(active) {
+    if (!['owner', 'admin'].includes(userRole)) {
+      setNotice('Only Nexora Owner and Admin accounts can manage memberships.')
+      return
+    }
+    if (!premiumTargetUserId || premiumMembershipBusy) return
+    setPremiumMembershipBusy(true)
+    try {
+      const { error } = await supabase.rpc('nexora_admin_set_membership', {
+        _target_user_id: premiumTargetUserId,
+        _plan: premiumSelectedPlan,
+        _active: active
+      })
+      if (error) throw error
+      const { data, error: loadError } = await supabase
+        .from('nexora_memberships')
+        .select('user_id, plan, status, source, granted_by, starts_at, expires_at, updated_at')
+        .order('updated_at', { ascending: false })
+      if (loadError) throw loadError
+      const rows = data || []
+      setPremiumMemberships(rows)
+      setPremiumMembership(rows.find(item => item.user_id === session.user.id) || null)
+      const target = allMembers.find(item => item.id === premiumTargetUserId)
+      setNotice(active
+        ? `${target?.display_name || 'Member'} now has Nexora ${premiumSelectedPlan === 'plus_max' ? 'Plus Max' : 'Plus'}.`
+        : `${target?.display_name || 'Member'}'s Nexora Plus membership was revoked.`)
+    } catch (error) {
+      setNotice(`Could not update Nexora Plus membership: ${error.message || 'Unknown error'}`)
+    } finally {
+      setPremiumMembershipBusy(false)
+    }
+  }
+
+  async function signOutEverywhere() {
+    if (securitySessionBusy) return
+    setSecuritySessionBusy(true)
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'global' })
+      if (error) throw error
+      setNotice('You have been signed out of all devices.')
+    } catch (error) {
+      setNotice(`Could not sign out of all devices: ${error.message || 'Unknown error'}`)
+    } finally {
+      setSecuritySessionBusy(false)
+    }
+  }
+
+  async function changeAccountPassword(event) {
+    event.preventDefault()
+    setSecurityPasswordError('')
+    setSecurityPasswordMessage('')
+    if (securityPasswordNew.length < 8) {
+      setSecurityPasswordError('Your new password must be at least 8 characters long.')
+      return
+    }
+    if (securityPasswordNew !== securityPasswordConfirm) {
+      setSecurityPasswordError('The new passwords do not match.')
+      return
+    }
+    if (!session?.user?.email) {
+      setSecurityPasswordError('Your signed-in email address is unavailable. Please sign in again.')
+      return
+    }
+    setSecurityPasswordBusy(true)
+    try {
+      const { error: verificationError } = await supabase.auth.signInWithPassword({
+        email: session.user.email,
+        password: securityPasswordCurrent
+      })
+      if (verificationError) throw new Error('Your current password is incorrect. Please try again.')
+      const { error } = await supabase.auth.updateUser({ password: securityPasswordNew })
+      if (error) throw error
+      setSecurityPasswordCurrent('')
+      setSecurityPasswordNew('')
+      setSecurityPasswordConfirm('')
+      setSecurityPasswordMessage('Your password has been updated successfully.')
+    } catch (error) {
+      setSecurityPasswordError(error.message || 'Could not update your password. Please try again.')
+    } finally {
+      setSecurityPasswordBusy(false)
+    }
+  }
+
+  async function changeAccountEmail(event) {
+    event.preventDefault()
+    setSecurityEmailError('')
+    setSecurityEmailMessage('')
+    const nextEmail = securityEmailNew.trim().toLowerCase()
+    if (nextEmail !== securityEmailConfirm.trim().toLowerCase()) {
+      setSecurityEmailError('The new email addresses do not match.')
+      return
+    }
+    if (nextEmail === session?.user?.email?.toLowerCase()) {
+      setSecurityEmailError('Your new email must be different from your current email.')
+      return
+    }
+    if (!session?.user?.email) {
+      setSecurityEmailError('Your signed-in email address is unavailable. Please sign in again.')
+      return
+    }
+    setSecurityEmailBusy(true)
+    try {
+      const { error: verificationError } = await supabase.auth.signInWithPassword({
+        email: session.user.email,
+        password: securityEmailCurrentPassword
+      })
+      if (verificationError) throw new Error('Your current password is incorrect. Please try again.')
+      const { error } = await supabase.auth.updateUser({ email: nextEmail })
+      if (error) throw error
+      setSecurityEmailCurrentPassword('')
+      setSecurityEmailNew('')
+      setSecurityEmailConfirm('')
+      setSecurityEmailMessage('Confirmation instructions have been sent. Your sign-in email will change after you complete the confirmation process.')
+    } catch (error) {
+      setSecurityEmailError(error.message || 'Could not request an email change. Please try again.')
+    } finally {
+      setSecurityEmailBusy(false)
+    }
+  }
+
+
+  useEffect(() => {
+    try { localStorage.setItem('nexora-voice-audio-settings', JSON.stringify(voiceAudioSettings)) } catch {}
+    if (voiceInputGainRef.current) voiceInputGainRef.current.gain.value = Math.max(0, Math.min(2, Number(voiceAudioSettings.inputVolume) / 100))
+  }, [voiceAudioSettings])
+
+  async function refreshAudioDevices() {
+    if (!navigator.mediaDevices?.enumerateDevices) return
+    setAudioDevicesLoading(true)
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices()
+      setAudioInputDevices(devices.filter(device => device.kind === 'audioinput'))
+      setAudioOutputDevices(devices.filter(device => device.kind === 'audiooutput'))
+    } catch (error) {
+      setVoiceSettingsError(`Could not list audio devices: ${error.message || 'Unknown error'}`)
+    } finally { setAudioDevicesLoading(false) }
+  }
+
+  useEffect(() => {
+    if (mainView !== 'voice-settings') return
+    refreshAudioDevices()
+    const onDeviceChange = () => refreshAudioDevices()
+    navigator.mediaDevices?.addEventListener?.('devicechange', onDeviceChange)
+    return () => {
+      navigator.mediaDevices?.removeEventListener?.('devicechange', onDeviceChange)
+      stopMicrophoneTest()
+    }
+  }, [mainView])
+
+  function updateVoiceAudioSetting(key, value) {
+    setVoiceAudioSettings(current => ({ ...current, [key]: value }))
+    setVoiceSettingsError('')
+  }
+
+  useEffect(() => {
+    try { localStorage.setItem('nexora-notification-settings', JSON.stringify(notificationSettings)) } catch {}
+  }, [notificationSettings])
+
+  function updateNotificationSetting(key, value) {
+    setNotificationSettings(current => ({ ...current, [key]: value }))
+  }
+
+  function playMessageNotificationSound() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext
+    if (!AudioContextClass) return
+    let context
+    try {
+      context = new AudioContextClass()
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.type = 'sine'
+      oscillator.frequency.setValueAtTime(740, context.currentTime)
+      gain.gain.setValueAtTime(0.0001, context.currentTime)
+      gain.gain.linearRampToValueAtTime(0.045, context.currentTime + 0.025)
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.19)
+      oscillator.connect(gain)
+      gain.connect(context.destination)
+      oscillator.onended = () => context.close().catch(() => {})
+      oscillator.start()
+      oscillator.stop(context.currentTime + 0.2)
+      context.resume().catch(() => {})
+    } catch {
+      context?.close?.().catch(() => {})
+    }
+  }
+
+  async function enableDesktopNotifications() {
+    if (typeof Notification === 'undefined') {
+      setNotificationPermission('unsupported')
+      setNotice('Desktop notifications are not supported in this environment.')
+      return
+    }
+    if (Notification.permission === 'denied') {
+      setNotificationPermission('denied')
+      setNotice('Notifications are blocked by your browser or desktop settings. Allow them there, then try again.')
+      return
+    }
+    try {
+      const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
+      setNotificationPermission(permission)
+      if (permission === 'granted') {
+        updateNotificationSetting('desktopNotifications', true)
+        setNotice('Desktop notifications enabled.')
+      } else {
+        setNotice('Desktop notification permission was not granted.')
+      }
+    } catch (error) {
+      setNotice(`Could not enable desktop notifications: ${error.message || 'Permission request failed'}`)
+    }
+  }
+
+  function notifyIncomingMessage(kind, row) {
+    if (!row) return
+    const isDm = kind === 'dm'
+    const senderId = isDm ? row.sender_id : row.user_id
+    if (!senderId || senderId === session?.user?.id) return
+    if (isDm ? !notificationSettings.directMessages : !notificationSettings.serverMessages) return
+    const isCurrentConversation = isDm
+      ? activeDm?.id === row.conversation_id && mainView !== 'voice-settings'
+      : activeChannel === row.channel_id && mainView !== 'voice-settings'
+    const isAway = document.hidden || !document.hasFocus()
+    if (isCurrentConversation && !isAway) return
+
+    if (notificationSettings.messageSounds) playMessageNotificationSound()
+
+    if (notificationSettings.desktopNotifications && isAway && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      let title = 'New message'
+      if (isDm) {
+        const conversation = dmConversations.find(item => item.id === row.conversation_id)
+        const otherUserId = conversation ? (conversation.user_one === session?.user?.id ? conversation.user_two : conversation.user_one) : senderId
+        const sender = allMembers.find(member => member.id === senderId) || allMembers.find(member => member.id === otherUserId)
+        title = sender?.display_name || 'New direct message'
+      } else {
+        const channel = channels.find(item => item.id === row.channel_id)
+        const sender = allMembers.find(member => member.id === senderId)
+        title = `${sender?.display_name || 'Someone'} in #${channel?.name || 'server'}`
+      }
+      const body = String(row.content || 'Sent a message').slice(0, 140)
+      try {
+        const desktopNotification = new Notification(title, { body, tag: `nexora-${kind}-${row.id}` })
+        desktopNotification.onclick = () => window.focus()
+      } catch {}
+    }
+  }
+
+  useEffect(() => {
+    if (!session?.user?.id) return undefined
+    let cancelled = false
+    const notificationChannel = supabase.channel(`nexora-notifications-${session.user.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+        if (!cancelled) notifyIncomingMessage('channel', payload.new)
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dm_messages' }, payload => {
+        if (!cancelled) notifyIncomingMessage('dm', payload.new)
+      })
+      .subscribe()
+    return () => {
+      cancelled = true
+      supabase.removeChannel(notificationChannel)
+    }
+  }, [session?.user?.id, notificationSettings, activeDm?.id, activeChannel, mainView, dmConversations, channels, allMembers])
+
+  async function createConfiguredVoiceInput() {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone access is not available in this environment.')
+    const constraints = {
+      echoCancellation: Boolean(voiceAudioSettings.echoCancellation),
+      noiseSuppression: Boolean(voiceAudioSettings.noiseSuppression),
+      autoGainControl: Boolean(voiceAudioSettings.autoGainControl),
+      latency: 0
+    }
+    if (voiceAudioSettings.inputDeviceId && voiceAudioSettings.inputDeviceId !== 'default') {
+      constraints.deviceId = { exact: voiceAudioSettings.inputDeviceId }
+    }
+    const rawStream = await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false })
+    rawStream.getAudioTracks().forEach(track => { track.contentHint = 'speech' })
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext
+    if (!AudioContextClass) return { stream: rawStream, rawStream, context: null, gain: null }
+    const context = new AudioContextClass({ latencyHint: 'interactive' })
+    const source = context.createMediaStreamSource(rawStream)
+    const gain = context.createGain()
+    const destination = context.createMediaStreamDestination()
+    gain.gain.value = Math.max(0, Math.min(2, Number(voiceAudioSettings.inputVolume) / 100))
+    source.connect(gain)
+    gain.connect(destination)
+    await context.resume().catch(() => {})
+    return { stream: destination.stream, rawStream, context, gain }
+  }
+
+  async function applyVoiceAudioSettings() {
+    setVoiceSettingsApplying(true)
+    setVoiceSettingsError('')
+    try {
+      if (joinedVoiceChannelId) {
+        const nextCapture = await createConfiguredVoiceInput()
+        const nextTrack = nextCapture.stream.getAudioTracks()[0]
+        if (!nextTrack) throw new Error('The selected microphone did not provide an audio track.')
+        const oldRaw = voiceRawStreamRef.current
+        const oldContext = voiceInputAudioContextRef.current
+        voiceRawStreamRef.current = nextCapture.rawStream
+        voiceInputAudioContextRef.current = nextCapture.context
+        voiceInputGainRef.current = nextCapture.gain
+        setVoiceLocalStream(nextCapture.stream)
+        oldRaw?.getTracks().forEach(track => track.stop())
+        oldContext?.close().catch(() => {})
+        setNotice('Voice settings applied to your active microphone.')
+      } else {
+        setNotice('Voice settings saved. They will be used the next time you join a voice room.')
+      }
+      await refreshAudioDevices()
+    } catch (error) {
+      setVoiceSettingsError(error.message || 'Could not apply voice settings.')
+    } finally { setVoiceSettingsApplying(false) }
+  }
+
+  async function startMicrophoneTest() {
+    try {
+      let stream = voiceLocalStream
+      if (!stream) {
+        const constraints = { echoCancellation: Boolean(voiceAudioSettings.echoCancellation), noiseSuppression: Boolean(voiceAudioSettings.noiseSuppression), autoGainControl: Boolean(voiceAudioSettings.autoGainControl) }
+        if (voiceAudioSettings.inputDeviceId && voiceAudioSettings.inputDeviceId !== 'default') constraints.deviceId = { exact: voiceAudioSettings.inputDeviceId }
+        stream = await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false })
+        micTestOwnedStreamRef.current = stream
+      }
+      setMicTestStream(stream)
+      setMicTestRunning(true)
+      setVoiceSettingsError('')
+      await refreshAudioDevices()
+    } catch (error) {
+      setVoiceSettingsError(`Microphone test failed: ${error.message || 'Permission denied'}`)
+    }
+  }
+
+  function stopMicrophoneTest() {
+    if (micTestOwnedStreamRef.current) {
+      micTestOwnedStreamRef.current.getTracks().forEach(track => track.stop())
+      micTestOwnedStreamRef.current = null
+    }
+    setMicTestStream(null)
+    setMicTestRunning(false)
+    setMicTestLevel(0)
+  }
+
+  useEffect(() => {
+    if (!micTestStream || !micTestRunning) return undefined
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext
+    if (!AudioContextClass) return undefined
+    let context
+    try {
+      context = new AudioContextClass({ latencyHint: 'interactive' })
+      const source = context.createMediaStreamSource(micTestStream)
+      const analyser = context.createAnalyser()
+      analyser.fftSize = 512
+      source.connect(analyser)
+      const samples = new Uint8Array(analyser.fftSize)
+      const measure = () => {
+        analyser.getByteTimeDomainData(samples)
+        let energy = 0
+        for (let index = 0; index < samples.length; index++) {
+          const value = (samples[index] - 128) / 128
+          energy += value * value
+        }
+        const rms = Math.sqrt(energy / samples.length)
+        setMicTestLevel(Math.min(100, Math.round(rms * 360)))
+        micTestAnimationRef.current = requestAnimationFrame(measure)
+      }
+      context.resume().catch(() => {})
+      measure()
+    } catch (error) { setVoiceSettingsError(`Microphone meter unavailable: ${error.message || 'Audio error'}`) }
+    return () => {
+      if (micTestAnimationRef.current) cancelAnimationFrame(micTestAnimationRef.current)
+      context?.close().catch(() => {})
+    }
+  }, [micTestStream, micTestRunning])
+
+  async function testSpeakers() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext
+    if (!AudioContextClass) { setVoiceSettingsError('Speaker testing is not supported in this environment.'); return }
+    let context
+    try {
+      context = new AudioContextClass({ latencyHint: 'interactive' })
+      const destination = context.createMediaStreamDestination()
+      const testAudio = new Audio()
+      testAudio.srcObject = destination.stream
+      testAudio.volume = 1
+      if (voiceAudioSettings.outputDeviceId !== 'default') {
+        if (typeof testAudio.setSinkId !== 'function') throw new Error('Selecting a separate speaker is not supported by this environment.')
+        await testAudio.setSinkId(voiceAudioSettings.outputDeviceId)
+      }
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.type = 'sine'
+      oscillator.frequency.value = 440
+      gain.gain.value = Math.max(0, Math.min(1, Number(voiceAudioSettings.outputVolume) / 100)) * 0.18
+      oscillator.connect(gain)
+      gain.connect(destination)
+      await context.resume()
+      await testAudio.play()
+      oscillator.start()
+      oscillator.stop(context.currentTime + 0.65)
+      oscillator.onended = () => {
+        testAudio.pause()
+        testAudio.srcObject = null
+        context.close().catch(() => {})
+      }
+      setVoiceSettingsError('')
+    } catch (error) {
+      context?.close().catch(() => {})
+      setVoiceSettingsError(`Speaker test failed: ${error.message || 'Could not play test tone'}`)
+    }
+  }
+
+  useEffect(() => {
+    voiceAudioElementsRef.current.forEach(element => {
+      element.volume = Math.max(0, Math.min(1, Number(voiceAudioSettings.outputVolume) / 100))
+      if (typeof element.setSinkId === 'function' && element.dataset.sinkId !== voiceAudioSettings.outputDeviceId) {
+        element.setSinkId(voiceAudioSettings.outputDeviceId === 'default' ? '' : voiceAudioSettings.outputDeviceId)
+          .then(() => { element.dataset.sinkId = voiceAudioSettings.outputDeviceId })
+          .catch(error => setVoiceSettingsError(`Could not select speaker: ${error.message || 'Unsupported device'}`))
+      }
+    })
+  }, [voiceAudioSettings.outputDeviceId, voiceAudioSettings.outputVolume, remoteVoiceStreams])
+
+  // Keep the locally captured microphone track disabled while muted/deafened.
+  useEffect(() => {
+    if (!voiceLocalStream) return
+    voiceLocalStream.getAudioTracks().forEach(track => {
+      track.enabled = !voiceMicMuted && !voiceDeafened
+    })
+  }, [voiceLocalStream, voiceMicMuted, voiceDeafened])
+
+  // Detect actual microphone activity for the Discord-style speaking ring.
+  useEffect(() => {
+    if (!voiceLocalStream || voiceMicMuted || voiceDeafened) {
+      setVoiceIsSpeaking(false)
+      return undefined
+    }
+
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext
+    if (!AudioContextClass) return undefined
+
+    let audioContext
+    let animationFrame = 0
+    let wasSpeaking = false
+    try {
+      audioContext = new AudioContextClass({ latencyHint: 'interactive' })
+      const source = audioContext.createMediaStreamSource(voiceLocalStream)
+      const analyser = audioContext.createAnalyser()
+      analyser.fftSize = 512
+      analyser.smoothingTimeConstant = 0.35
+      source.connect(analyser)
+      const samples = new Uint8Array(analyser.fftSize)
+
+      const detect = () => {
+        analyser.getByteTimeDomainData(samples)
+        let energy = 0
+        for (let i = 0; i < samples.length; i++) {
+          const value = (samples[i] - 128) / 128
+          energy += value * value
+        }
+        const rms = Math.sqrt(energy / samples.length)
+        const speaking = wasSpeaking ? rms > 0.022 : rms > 0.038
+        if (speaking !== wasSpeaking) {
+          wasSpeaking = speaking
+          setVoiceIsSpeaking(speaking)
+        }
+        animationFrame = window.requestAnimationFrame(detect)
+      }
+      audioContext.resume().catch(() => {})
+      detect()
+    } catch (error) {
+      console.warn('Voice activity detection unavailable:', error)
+    }
+
+    return () => {
+      if (animationFrame) window.cancelAnimationFrame(animationFrame)
+      audioContext?.close().catch(() => {})
+      setVoiceIsSpeaking(false)
+    }
+  }, [voiceLocalStream, voiceMicMuted, voiceDeafened])
+
+  // Stop microphone capture if the app unmounts.
+  useEffect(() => () => {
+    voiceLocalStream?.getTracks().forEach(track => track.stop())
+  }, [voiceLocalStream])
+
+  useEffect(() => () => {
+    voiceRawStreamRef.current?.getTracks().forEach(track => track.stop())
+    voiceInputAudioContextRef.current?.close().catch(() => {})
+    if (micTestOwnedStreamRef.current) micTestOwnedStreamRef.current.getTracks().forEach(track => track.stop())
+  }, [])
+
+  useEffect(() => {
+    voiceLocalStreamRef.current = voiceLocalStream
+    voicePeerConnectionsRef.current.forEach(connection => {
+      const audioTrack = voiceLocalStream?.getAudioTracks?.()[0] || null
+      const sender = connection.getSenders().find(item => item.track?.kind === 'audio')
+      if (sender) sender.replaceTrack(audioTrack).catch(() => {})
+      else if (audioTrack) connection.addTrack(audioTrack, voiceLocalStream)
+    })
+  }, [voiceLocalStream])
+
+  function closeVoicePeer(peerId) {
+    const connection = voicePeerConnectionsRef.current.get(peerId)
+    if (connection) {
+      connection.onicecandidate = null
+      connection.ontrack = null
+      connection.onconnectionstatechange = null
+      connection.close()
+      voicePeerConnectionsRef.current.delete(peerId)
+    }
+    voiceOfferStartedRef.current.delete(peerId)
+    setRemoteVoiceStreams(current => {
+      if (!current[peerId]) return current
+      const next = { ...current }
+      delete next[peerId]
+      return next
+    })
+  }
+
+  function closeAllVoicePeers() {
+    voicePeerConnectionsRef.current.forEach(connection => connection.close())
+    voicePeerConnectionsRef.current.clear()
+    voiceOfferStartedRef.current.clear()
+    setRemoteVoiceStreams({})
+  }
+
+  function applyPendingVoiceMembershipOverrides(roomId, members) {
+    const now = Date.now()
+    const next = new Map(members.map(member => [member.user_id, member]))
+    for (const [key, override] of voiceMembershipOverridesRef.current) {
+      if (!key.startsWith(`${roomId}:`)) continue
+      if (override.expiresAt <= now) {
+        voiceMembershipOverridesRef.current.delete(key)
+        continue
+      }
+      if (override.action === 'left') next.delete(override.userId)
+      else if (override.member) next.set(override.userId, override.member)
+    }
+    return Array.from(next.values())
+  }
+
+  function applyVoiceMembershipEvent(payload, roomId = joinedVoiceChannelId) {
+    if (!roomId || !payload?.action) return
+    const userId = payload.user_id || payload.member?.user_id
+    if (!userId) return
+    voiceMembershipOverridesRef.current.set(`${roomId}:${userId}`, {
+      action: payload.action,
+      userId,
+      member: payload.action === 'joined' ? payload.member : null,
+      expiresAt: Date.now() + 5000
+    })
+    setVoiceMembers(current => {
+      const filtered = current.filter(member => member.user_id !== userId)
+      return payload.action === 'joined' && payload.member ? [...filtered, payload.member] : filtered
+    })
+    setVoiceMembersByChannel(current => {
+      const filtered = (current[roomId] || []).filter(member => member.user_id !== userId)
+      return {
+        ...current,
+        [roomId]: payload.action === 'joined' && payload.member ? [...filtered, payload.member] : filtered
+      }
+    })
+  }
+
+  // Apply lightweight voice-status broadcasts without re-tracking Presence.
+  function applyVoiceMemberStatus(payload, roomId = joinedVoiceChannelId) {
+    if (!payload?.user_id || !roomId) return
+    const patch = {
+      mic_muted: Boolean(payload.mic_muted),
+      deafened: Boolean(payload.deafened),
+      is_speaking: Boolean(payload.is_speaking)
+    }
+    // Broadcast status is newer than the last Presence snapshot, so keep it as the source of truth.
+    voiceStatusOverridesRef.current.set(`${roomId}:${payload.user_id}`, patch)
+    setVoiceMembers(current => current.map(member =>
+      member.user_id === payload.user_id ? { ...member, ...patch } : member
+    ))
+    setVoiceMembersByChannel(current => ({
+      ...current,
+      [roomId]: (current[roomId] || []).map(member =>
+        member.user_id === payload.user_id ? { ...member, ...patch } : member
+      )
+    }))
+  }
+
+  async function sendVoiceSignal(targetUserId, signal) {
+    const channel = voicePresenceChannelRef.current
+    const from = session?.user?.id
+    if (!channel || !from || !targetUserId) return
+    const { error } = await channel.send({
+      type: 'broadcast',
+      event: 'webrtc-signal',
+      payload: { from, to: targetUserId, ...signal }
+    })
+    if (error) setNotice(`Voice signaling failed: ${error.message}`)
+  }
+
+  function createVoicePeerConnection(peerUserId) {
+    const existing = voicePeerConnectionsRef.current.get(peerUserId)
+    if (existing) return existing
+
+    const connection = new RTCPeerConnection({
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    })
+
+    const localStream = voiceLocalStreamRef.current
+    if (localStream) {
+      localStream.getAudioTracks().forEach(track => connection.addTrack(track, localStream))
+    }
+
+    connection.pendingIceCandidates = []
+
+    connection.onicecandidate = event => {
+      if (event.candidate) sendVoiceSignal(peerUserId, { signalType: 'ice', candidate: event.candidate.toJSON() })
+    }
+
+    connection.ontrack = event => {
+      // Ask supported browsers not to add unnecessary playout buffering.
+      try { if ('playoutDelayHint' in event.receiver) event.receiver.playoutDelayHint = 0 } catch {}
+      const stream = event.streams?.[0]
+      if (stream) setRemoteVoiceStreams(current => ({ ...current, [peerUserId]: stream }))
+    }
+
+    connection.onconnectionstatechange = () => {
+      if (connection.connectionState === 'failed' || connection.connectionState === 'closed') {
+        closeVoicePeer(peerUserId)
+      }
+    }
+
+    voicePeerConnectionsRef.current.set(peerUserId, connection)
+    return connection
+  }
+
+  async function startVoiceOffer(peerUserId) {
+    if (!session?.user?.id || session.user.id.localeCompare(peerUserId) >= 0) return
+    if (voiceOfferStartedRef.current.has(peerUserId)) return
+    voiceOfferStartedRef.current.add(peerUserId)
+    try {
+      const connection = createVoicePeerConnection(peerUserId)
+      if (connection.signalingState !== 'stable') return
+      const offer = await connection.createOffer()
+      await connection.setLocalDescription(offer)
+      await sendVoiceSignal(peerUserId, { signalType: 'offer', description: connection.localDescription.toJSON() })
+    } catch (error) {
+      voiceOfferStartedRef.current.delete(peerUserId)
+      setNotice(`Could not start voice connection: ${error.message || 'Unknown error'}`)
+    }
+  }
+
+  async function flushVoiceIceCandidates(connection) {
+    const queued = connection.pendingIceCandidates || []
+    connection.pendingIceCandidates = []
+    for (const candidate of queued) {
+      await connection.addIceCandidate(new RTCIceCandidate(candidate))
+    }
+  }
+
+  async function handleVoiceSignal(payload) {
+    if (!payload || payload.to !== session?.user?.id || !payload.from || payload.from === session?.user?.id) return
+    try {
+      const connection = createVoicePeerConnection(payload.from)
+      if (payload.signalType === 'offer' && payload.description) {
+        await connection.setRemoteDescription(new RTCSessionDescription(payload.description))
+        await flushVoiceIceCandidates(connection)
+        const answer = await connection.createAnswer()
+        await connection.setLocalDescription(answer)
+        await sendVoiceSignal(payload.from, { signalType: 'answer', description: connection.localDescription.toJSON() })
+      } else if (payload.signalType === 'answer' && payload.description) {
+        if (connection.signalingState === 'have-local-offer') {
+          await connection.setRemoteDescription(new RTCSessionDescription(payload.description))
+          await flushVoiceIceCandidates(connection)
+        }
+      } else if (payload.signalType === 'ice' && payload.candidate) {
+        if (connection.remoteDescription) {
+          await connection.addIceCandidate(new RTCIceCandidate(payload.candidate))
+        } else {
+          connection.pendingIceCandidates ||= []
+          connection.pendingIceCandidates.push(payload.candidate)
+        }
+      }
+    } catch (error) {
+      setNotice(`Voice connection error: ${error.message || 'Could not negotiate audio'}`)
+    }
+  }
+
+  // Observe every voice room in the active community without joining it.
+  // Observers subscribe to Presence but never call track(), so they do not appear as room members.
+  useEffect(() => {
+    if (!session?.user?.id || !activeCommunityId) {
+      setVoiceMembersByChannel({})
+      return undefined
+    }
+
+    const roomChannels = channels.filter(item => item.type === 'voice' && item.community_id === activeCommunityId && item.id !== joinedVoiceChannelId)
+    if (!roomChannels.length) {
+      setVoiceMembersByChannel(current => {
+        const next = {}
+        if (joinedVoiceChannelId && current[joinedVoiceChannelId]) next[joinedVoiceChannelId] = current[joinedVoiceChannelId]
+        return next
+      })
+      return undefined
+    }
+
+    let cancelled = false
+    const subscriptions = roomChannels.map(room => {
+      const observer = supabase.channel(`nexora-voice:${room.id}`, {
+        config: {
+          private: true,
+          presence: { key: `observer:${session.user.id}:${room.id}` },
+          broadcast: { self: false }
+        }
+      })
+
+      observer.on('broadcast', { event: 'voice-status' }, ({ payload }) => {
+        if (!cancelled) applyVoiceMemberStatus(payload, room.id)
+      })
+      observer.on('broadcast', { event: 'voice-member' }, ({ payload }) => {
+        if (!cancelled) applyVoiceMembershipEvent(payload, room.id)
+      })
+      observer.on('presence', { event: 'sync' }, () => {
+        if (cancelled) return
+        const state = observer.presenceState()
+        const members = Object.entries(state).flatMap(([presenceKey, entries]) =>
+          (entries || []).slice(-1).map(entry => ({
+            user_id: entry.user_id || presenceKey,
+            display_name: entry.display_name || 'Nexora member',
+            avatar_url: entry.avatar_url || null,
+            joined_at: entry.joined_at || null,
+            ...((voiceStatusOverridesRef.current.get(`${room.id}:${entry.user_id || presenceKey}`)) || {
+              mic_muted: Boolean(entry.mic_muted),
+              deafened: Boolean(entry.deafened),
+              is_speaking: Boolean(entry.is_speaking)
+            })
+          }))
+        )
+        let uniqueMembers = Array.from(new Map(members.map(member => [member.user_id, member])).values())
+        uniqueMembers = applyPendingVoiceMembershipOverrides(room.id, uniqueMembers)
+        setVoiceMembersByChannel(current => ({ ...current, [room.id]: uniqueMembers }))
+      })
+
+      observer.subscribe(status => {
+        if (cancelled) return
+        if (status === 'SUBSCRIBED') {
+          // Presence sync will populate the current occupants; do not track the observer.
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setVoiceMembersByChannel(current => ({ ...current, [room.id]: [] }))
+        }
+      })
+      return { id: room.id, channel: observer }
+    })
+
+    return () => {
+      cancelled = true
+      subscriptions.forEach(({ channel }) => supabase.removeChannel(channel))
+    }
+  }, [activeCommunityId, channels, joinedVoiceChannelId, session?.user?.id])
+
+  // Live voice-room presence and WebRTC audio transport.
+  useEffect(() => {
+    if (!session?.user?.id || !joinedVoiceChannelId) {
+      setVoiceMembers([])
+      setVoicePresenceStatus('disconnected')
+      return undefined
+    }
+
+    const channelInfo = channels.find(item => item.id === joinedVoiceChannelId && item.type === 'voice')
+    if (!channelInfo) {
+      setJoinedVoiceChannelId(null)
+      return undefined
+    }
+
+    let cancelled = false
+    const voiceChannel = supabase.channel(`nexora-voice:${joinedVoiceChannelId}`, {
+      config: {
+        private: true,
+        presence: { key: session.user.id },
+        broadcast: { self: false }
+      }
+    })
+
+    voicePresenceChannelRef.current = voiceChannel
+    setVoicePresenceStatus('connecting')
+    setVoiceMembers([])
+
+    voiceChannel
+      .on('broadcast', { event: 'voice-status' }, ({ payload }) => {
+        if (!cancelled) applyVoiceMemberStatus(payload, joinedVoiceChannelId)
+      })
+      .on('broadcast', { event: 'voice-member' }, ({ payload }) => {
+        if (!cancelled) applyVoiceMembershipEvent(payload, joinedVoiceChannelId)
+      })
+      .on('presence', { event: 'sync' }, () => {
+        if (cancelled) return
+        const state = voiceChannel.presenceState()
+        const members = Object.entries(state).flatMap(([presenceKey, entries]) =>
+          (entries || []).slice(-1).map(entry => ({
+            user_id: entry.user_id || presenceKey,
+            display_name: entry.display_name || 'Nexora member',
+            avatar_url: entry.avatar_url || null,
+            joined_at: entry.joined_at || null,
+            ...((voiceStatusOverridesRef.current.get(`${joinedVoiceChannelId}:${entry.user_id || presenceKey}`)) || {
+              mic_muted: Boolean(entry.mic_muted),
+              deafened: Boolean(entry.deafened),
+              is_speaking: Boolean(entry.is_speaking)
+            })
+          }))
+        )
+        let uniqueMembers = Array.from(new Map(members.map(member => [member.user_id, member])).values())
+        uniqueMembers = applyPendingVoiceMembershipOverrides(joinedVoiceChannelId, uniqueMembers)
+        // Keep the last known member visible briefly if Supabase emits an
+        // incomplete Presence snapshot during a metadata update.
+        setVoiceMembers(previous => applyPendingVoiceMembershipOverrides(
+          joinedVoiceChannelId,
+          [...uniqueMembers, ...previous.filter(member => !uniqueMembers.some(incoming => incoming.user_id === member.user_id))]
+        ))
+        setVoiceMembersByChannel(current => {
+          const previous = current[joinedVoiceChannelId] || []
+          const merged = [...uniqueMembers, ...previous.filter(member => !uniqueMembers.some(incoming => incoming.user_id === member.user_id))]
+          return { ...current, [joinedVoiceChannelId]: applyPendingVoiceMembershipOverrides(joinedVoiceChannelId, merged) }
+        })
+
+        // Presence sync can briefly omit a member while metadata is being re-tracked.
+        // Do not tear down a working WebRTC peer on a single incomplete snapshot.
+        const currentIds = new Set(uniqueMembers.map(member => member.user_id))
+        voicePeerRemovalTimersRef.current.forEach((timer, peerId) => {
+          if (currentIds.has(peerId)) {
+            clearTimeout(timer)
+            voicePeerRemovalTimersRef.current.delete(peerId)
+          }
+        })
+        voicePeerConnectionsRef.current.forEach((_connection, peerId) => {
+          if (!currentIds.has(peerId) && !voicePeerRemovalTimersRef.current.has(peerId)) {
+            const timer = setTimeout(() => {
+              voicePeerRemovalTimersRef.current.delete(peerId)
+              const latest = voicePresenceChannelRef.current?.presenceState?.() || {}
+              const stillPresent = Object.entries(latest).some(([key, entries]) =>
+                (entries || []).some(entry => (entry.user_id || key) === peerId)
+              )
+              if (!stillPresent) {
+                closeVoicePeer(peerId)
+                setVoiceMembers(previous => previous.filter(member => member.user_id !== peerId))
+                setVoiceMembersByChannel(current => ({
+                  ...current,
+                  [joinedVoiceChannelId]: (current[joinedVoiceChannelId] || []).filter(member => member.user_id !== peerId)
+                }))
+              }
+            }, 4000)
+            voicePeerRemovalTimersRef.current.set(peerId, timer)
+          }
+        })
+        uniqueMembers.forEach(member => {
+          if (member.user_id !== session.user.id) startVoiceOffer(member.user_id)
+        })
+      })
+      .on('broadcast', { event: 'webrtc-signal' }, ({ payload }) => {
+        if (!cancelled) handleVoiceSignal(payload)
+      })
+      .subscribe(async status => {
+        if (cancelled) return
+        if (status === 'SUBSCRIBED') {
+          setVoicePresenceStatus('connected')
+          const { error } = await voiceChannel.track({
+            user_id: session.user.id,
+            display_name: profile?.display_name || session.user.email?.split('@')[0] || 'Nexora member',
+            avatar_url: profile?.avatar_url || null,
+            joined_at: voiceJoinedAtRef.current || (voiceJoinedAtRef.current = new Date().toISOString()),
+            mic_muted: voiceMicMuted,
+            deafened: voiceDeafened,
+            is_speaking: false
+          })
+          if (error && !cancelled) {
+            setVoicePresenceStatus('error')
+            setNotice(`Voice room presence failed: ${error.message}`)
+          } else if (!error && !cancelled) {
+            const member = {
+              user_id: session.user.id,
+              display_name: profile?.display_name || session.user.email?.split('@')[0] || 'Nexora member',
+              avatar_url: profile?.avatar_url || null,
+              joined_at: voiceJoinedAtRef.current,
+              mic_muted: voiceMicMutedRef.current,
+              deafened: voiceDeafenedRef.current,
+              is_speaking: false
+            }
+            applyVoiceMembershipEvent({ action: 'joined', member }, joinedVoiceChannelId)
+            voiceChannel.send({ type: 'broadcast', event: 'voice-member', payload: { action: 'joined', member } }).catch(() => {})
+          }
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setVoicePresenceStatus('error')
+          setNotice('Could not connect to this voice room. Check your community access and try again.')
+        } else if (status === 'CLOSED') {
+          setVoicePresenceStatus('disconnected')
+        }
+      })
+
+    return () => {
+      cancelled = true
+      const leavingUserId = session?.user?.id
+      if (leavingUserId) {
+        voiceChannel.send({ type: 'broadcast', event: 'voice-member', payload: { action: 'left', user_id: leavingUserId } }).catch(() => {})
+      }
+      voiceChannel.untrack().catch(() => {})
+      if (voicePresenceChannelRef.current === voiceChannel) voicePresenceChannelRef.current = null
+      voicePeerRemovalTimersRef.current.forEach(clearTimeout)
+      voicePeerRemovalTimersRef.current.clear()
+      closeAllVoicePeers()
+      supabase.removeChannel(voiceChannel)
+    }
+  }, [joinedVoiceChannelId, session?.user?.id, session?.user?.email, profile?.display_name, profile?.avatar_url, channels])
+
+  // Publish small status packets immediately; Presence is reserved for room membership.
+  // This avoids re-tracking the whole Presence payload on every mute/speaking change.
+  useEffect(() => {
+    const channel = voicePresenceChannelRef.current
+    const userId = session?.user?.id
+    if (!joinedVoiceChannelId || voicePresenceStatus !== 'connected' || !channel || !userId) return
+    channel.send({
+      type: 'broadcast',
+      event: 'voice-status',
+      payload: {
+        user_id: userId,
+        mic_muted: voiceMicMuted,
+        deafened: voiceDeafened,
+        is_speaking: voiceIsSpeaking && !voiceMicMuted && !voiceDeafened
+      }
+    }).catch(() => {})
+  }, [voiceMicMuted, voiceDeafened, voiceIsSpeaking, joinedVoiceChannelId, voicePresenceStatus, session?.user?.id])
+
+  function playVoiceMembershipSound(direction) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext
+    if (!AudioContextClass) return
+    let context
+    try {
+      context = new AudioContextClass()
+      const start = context.currentTime
+      const frequencies = direction === 'join'
+        ? [587.33, 739.99, 880]
+        : [880, 739.99, 587.33]
+      frequencies.forEach((frequency, index) => {
+        const oscillator = context.createOscillator()
+        const gain = context.createGain()
+        const noteStart = start + index * 0.085
+        oscillator.type = 'sine'
+        oscillator.frequency.setValueAtTime(frequency, noteStart)
+        gain.gain.setValueAtTime(0.0001, noteStart)
+        gain.gain.linearRampToValueAtTime(0.035, noteStart + 0.02)
+        gain.gain.exponentialRampToValueAtTime(0.0001, noteStart + 0.12)
+        oscillator.connect(gain)
+        gain.connect(context.destination)
+        oscillator.start(noteStart)
+        oscillator.stop(noteStart + 0.13)
+      })
+      context.resume().catch(() => {})
+      window.setTimeout(() => context.close().catch(() => {}), 500)
+    } catch {
+      context?.close().catch(() => {})
+    }
+  }
+
+  async function joinVoiceRoom(channel = activeVoiceChannel) {
+    if (!channel || channel.type !== 'voice' || !session?.user?.id) return
+    if (joinedVoiceChannelId === channel.id || voiceJoinInProgressRef.current) return
+
+    playVoiceMembershipSound('join')
+
+    // Prevent rapid room clicks from starting overlapping microphone requests.
+    voiceJoinInProgressRef.current = true
+    const joinAttempt = ++voiceJoinAttemptRef.current
+    voiceMicMutedRef.current = false
+    voiceDeafenedRef.current = false
+    setVoiceMicMuted(false)
+    setVoiceDeafened(false)
+    voiceJoinedAtRef.current = new Date().toISOString()
+
+    // Start capture directly in the click action, but do not make room entry wait for it.
+    const capturePromise = createConfiguredVoiceInput()
+    setJoinedVoiceChannelId(channel.id)
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('Microphone access is not available in this environment.')
+      }
+      const capture = await capturePromise
+
+      // The user may have disconnected while the browser permission prompt was open.
+      // Dispose of this late stream instead of silently reconnecting them.
+      if (joinAttempt !== voiceJoinAttemptRef.current) {
+        capture.stream?.getTracks().forEach(track => track.stop())
+        capture.rawStream?.getTracks().forEach(track => track.stop())
+        capture.context?.close().catch(() => {})
+        return
+      }
+
+      voiceRawStreamRef.current?.getTracks().forEach(track => track.stop())
+      voiceInputAudioContextRef.current?.close().catch(() => {})
+      voiceRawStreamRef.current = capture.rawStream
+      voiceInputAudioContextRef.current = capture.context
+      voiceInputGainRef.current = capture.gain
+      setVoiceLocalStream(current => {
+        current?.getTracks().forEach(track => track.stop())
+        return capture.stream
+      })
+      setNotice('Microphone ready. Connecting your voice room audio…')
+      refreshAudioDevices()
+    } catch (error) {
+      if (joinAttempt !== voiceJoinAttemptRef.current) return
+      setVoiceLocalStream(null)
+      setNotice(`Joined the room, but microphone access was unavailable: ${error.message || 'Permission denied'}`)
+    } finally {
+      if (joinAttempt === voiceJoinAttemptRef.current) {
+        voiceJoinInProgressRef.current = false
+      }
+    }
+
+  }
+
+  function openVoiceChannel(channel) {
+    if (!channel || channel.type !== 'voice') return
+    setActiveVoiceChannelId(channel.id)
+    setMainView('voice-room')
+    if (joinedVoiceChannelId !== channel.id) joinVoiceRoom(channel)
+  }
+
+  function leaveVoiceRoom() {
+    playVoiceMembershipSound('leave')
+
+    // Invalidate any microphone permission request that is still in flight.
+    voiceJoinAttemptRef.current += 1
+    voiceJoinInProgressRef.current = false
+    stopMicrophoneTest()
+    voiceLocalStream?.getTracks().forEach(track => track.stop())
+    voiceRawStreamRef.current?.getTracks().forEach(track => track.stop())
+    voiceRawStreamRef.current = null
+    voiceInputAudioContextRef.current?.close().catch(() => {})
+    voiceInputAudioContextRef.current = null
+    voiceInputGainRef.current = null
+    voicePeerRemovalTimersRef.current.forEach(clearTimeout)
+    voicePeerRemovalTimersRef.current.clear()
+    voiceJoinedAtRef.current = null
+    closeAllVoicePeers()
+    setVoiceLocalStream(null)
+    setJoinedVoiceChannelId(null)
+    setVoiceMembers([])
+    setVoicePresenceStatus('disconnected')
+    voiceMicMutedRef.current = false
+    voiceDeafenedRef.current = false
+    setVoiceMicMuted(false)
+    setVoiceDeafened(false)
+    setVoiceIsSpeaking(false)
+  }
+
+  function toggleVoiceMic() {
+    // Refs provide an immediate source of truth for rapid consecutive clicks.
+    if (voiceDeafenedRef.current) return
+    const nextMuted = !voiceMicMutedRef.current
+    voiceMicMutedRef.current = nextMuted
+    setVoiceMicMuted(nextMuted)
+    voiceLocalStream?.getAudioTracks().forEach(track => {
+      track.enabled = !nextMuted
+    })
+    // Update this client's own participant row immediately; broadcasts do not echo to the sender.
+    applyVoiceMemberStatus({
+      user_id: session?.user?.id,
+      mic_muted: nextMuted,
+      deafened: voiceDeafenedRef.current,
+      is_speaking: false
+    }, joinedVoiceChannelId)
+  }
+
+  function toggleVoiceDeafen() {
+    // Do not derive the next value from a possibly stale render closure.
+    const nextDeafened = !voiceDeafenedRef.current
+    voiceDeafenedRef.current = nextDeafened
+    setVoiceDeafened(nextDeafened)
+
+    // Deafen also mutes the microphone. Undeafening leaves it muted,
+    // matching the usual voice-chat behavior until the user unmutes manually.
+    if (nextDeafened) {
+      voiceMicMutedRef.current = true
+      setVoiceMicMuted(true)
+    }
+
+    const microphoneEnabled = !voiceMicMutedRef.current && !nextDeafened
+    voiceLocalStream?.getAudioTracks().forEach(track => {
+      track.enabled = microphoneEnabled
+    })
+    // Update this client's own participant row immediately; broadcasts do not echo to the sender.
+    applyVoiceMemberStatus({
+      user_id: session?.user?.id,
+      mic_muted: voiceMicMutedRef.current,
+      deafened: nextDeafened,
+      is_speaking: false
+    }, joinedVoiceChannelId)
+  }
+
+  const visibleMessages = useMemo(() => messages.filter(m =>
+    !search || (m.content || '').toLowerCase().includes(search.toLowerCase()) ||
+    (m.profiles?.display_name || '').toLowerCase().includes(search.toLowerCase())
+  ), [messages, search])
+  const activeChannelName = channels.find(c => c.id === activeChannel)?.name || 'general'
+  const activeVoiceChannel = channels.find(channel => channel.id === activeVoiceChannelId && channel.type === 'voice') || null
+  const textChannels = channels.filter(channel => channel.type !== 'voice')
+  const voiceChannels = channels.filter(channel => channel.type === 'voice')
+  const activeCommunity = communities.find(c => c.id === activeCommunityId)
+  const isCommunityOwnerOrGlobalOwner = Boolean(activeCommunity && (activeCommunity.owner_id === session?.user?.id || userRole === 'owner'))
+  const premiumMembershipActive = premiumMembership?.status === 'active' && (!premiumMembership.expires_at || new Date(premiumMembership.expires_at).getTime() > Date.now())
+  const isNexoraPlus = premiumMembershipActive
+  const isNexoraPlusMax = premiumMembershipActive && premiumMembership.plan === 'plus_max'
+  const myCommunityRoleIds = communityRoleAssignments[session?.user?.id] || []
+  const myHighestCommunityRole = communityRoles
+    .filter(role => myCommunityRoleIds.includes(role.id))
+    .sort((a, b) => (Number(b.position) || 0) - (Number(a.position) || 0))[0] || null
+  const canManageCommunityRoles = Boolean(isCommunityOwnerOrGlobalOwner || (myHighestCommunityRole?.permissions?.manage_roles === true))
+  const canViewAuditLog = Boolean(isCommunityOwnerOrGlobalOwner || communityRoles.some(role => myCommunityRoleIds.includes(role.id) && role.permissions?.view_audit_log === true))
+
+  function openMemberProfilePreview(memberOrId, event) {
+    const source = typeof memberOrId === 'string'
+      ? allMembers.find(item => item.id === memberOrId)
+      : memberOrId;
+    const userId = source?.id || source?.user_id;
+    if (!userId) return;
+    const knownProfile = allMembers.find(item => item.id === userId)
+      || (profile?.id === userId ? profile : {});
+    const targetProfile = { ...knownProfile, ...(source || {}), id: userId };
+    if (event?.currentTarget?.getBoundingClientRect) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const popoutWidth = 360;
+      const left = rect.right + popoutWidth + 16 <= window.innerWidth
+        ? rect.right + 12
+        : Math.max(12, rect.left - popoutWidth - 12);
+      const top = Math.max(12, Math.min(rect.top, window.innerHeight - 620));
+      setSelectedProfileAnchor({ top, left });
+    } else {
+      setSelectedProfileAnchor(null);
+    }
+    setSelectedProfile(targetProfile);
+  }
+
+  function openMemberContextMenu(memberOrId, event) {
+    event?.preventDefault()
+    const source = typeof memberOrId === 'string' ? allMembers.find(item => item.id === memberOrId) : memberOrId
+    const userId = source?.id || source?.user_id
+    if (!userId) return
+    const knownProfile = allMembers.find(item => item.id === userId) || (profile?.id === userId ? profile : {})
+    const target = { ...knownProfile, ...(source || {}), id: userId }
+    const menuWidth = 236
+    const menuHeight = 330
+    const x = Math.max(8, Math.min(event?.clientX || 8, window.innerWidth - menuWidth - 8))
+    const y = Math.max(8, Math.min(event?.clientY || 8, window.innerHeight - menuHeight - 8))
+    setMemberContextMenu({ member: target, x, y })
+  }
+
+  function highestRoleForMember(userId) {
+    if (!userId) return null
+    const assignedIds = communityRoleAssignments[userId] || (selectedProfile?.id === userId ? selectedProfileRoleIds : [])
+    return communityRoles
+      .filter(role => assignedIds.includes(role.id))
+      .sort((a, b) => (Number(b.position) || 0) - (Number(a.position) || 0))[0] || null
+  }
+
+  function canManageMemberRoleAssignments(userId) {
+    if (!canManageCommunityRoles || !userId) return false
+    if (isCommunityOwnerOrGlobalOwner) return true
+    if (userId === session?.user?.id || userId === activeCommunity?.owner_id || !myHighestCommunityRole) return false
+    const targetHighestRole = highestRoleForMember(userId)
+    return !targetHighestRole || (Number(targetHighestRole.position) || 0) < (Number(myHighestCommunityRole.position) || 0)
+  }
+
+  function canManageSpecificCommunityRole(role) {
+    if (!role || !canManageCommunityRoles) return false
+    if (isCommunityOwnerOrGlobalOwner) return true
+    return Boolean(myHighestCommunityRole && (Number(role.position) || 0) < (Number(myHighestCommunityRole.position) || 0))
+  }
+
+  async function loadCommunityAuditLogs() {
+    if (!activeCommunityId || !canViewAuditLog) {
+      setAuditLogs([])
+      return
+    }
+    setAuditLogsLoading(true)
+    const { data, error } = await supabase
+      .from('community_audit_logs')
+      .select('id, community_id, actor_id, target_user_id, action, target_type, target_id, details, created_at')
+      .eq('community_id', activeCommunityId)
+      .order('created_at', { ascending: false })
+      .limit(150)
+    setAuditLogsLoading(false)
+    if (error) {
+      setNotice(`Could not load audit log: ${error.message}`)
+      return
+    }
+    setAuditLogs(data || [])
+  }
+
+  useEffect(() => {
+    if (!session || !activeCommunityId || !canViewAuditLog || mainView !== 'server-settings' || serverSettingsTab !== 'audit-log') {
+      return
+    }
+    let cancelled = false
+    const load = async () => {
+      setAuditLogsLoading(true)
+      const { data, error } = await supabase
+        .from('community_audit_logs')
+        .select('id, community_id, actor_id, target_user_id, action, target_type, target_id, details, created_at')
+        .eq('community_id', activeCommunityId)
+        .order('created_at', { ascending: false })
+        .limit(150)
+      if (cancelled) return
+      setAuditLogsLoading(false)
+      if (error) setNotice(`Could not load audit log: ${error.message}`)
+      else setAuditLogs(data || [])
+    }
+    load()
+    const subscription = supabase.channel(`community-audit-${activeCommunityId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'community_audit_logs', filter: `community_id=eq.${activeCommunityId}` }, payload => {
+        if (!cancelled) setAuditLogs(current => [payload.new, ...current.filter(item => item.id !== payload.new.id)].slice(0, 150))
+      })
+      .subscribe()
+    return () => {
+      cancelled = true
+      supabase.removeChannel(subscription)
+    }
+  }, [session?.user?.id, activeCommunityId, canViewAuditLog, mainView, serverSettingsTab])
+
+  function auditActionLabel(log) {
+    const action = String(log.action || '')
+    const [table, operation] = action.split('.')
+    const details = log.details || {}
+    const record = details.new || details.old || {}
+    let roleName = record.name || ''
+    if (!roleName && (table === 'community_member_roles' || table === 'community_roles')) {
+      const roleId = record.role_id || log.target_id
+      roleName = communityRoles.find(role => role.id === roleId)?.name || ''
+    }
+    if (action === 'community_member_roles.delete') {
+      return roleName ? `Removed the ${roleName} role` : 'Removed a role'
+    }
+    if (action === 'community_member_roles.insert') {
+      return roleName ? `Assigned the ${roleName} role` : 'Assigned a role'
+    }
+    if (action === 'community_roles.delete') {
+      return roleName ? `Deleted the ${roleName} role` : 'Role deleted'
+    }
+    if (action === 'community_roles.insert') {
+      return roleName ? `Created the ${roleName} role` : 'Role created'
+    }
+    const labels = {
+      'communities.insert': 'Community created',
+      'communities.update': 'Server settings updated',
+      'communities.delete': 'Community deleted',
+      'channels.insert': 'Channel created',
+      'channels.update': 'Channel updated',
+      'channels.delete': 'Channel deleted',
+      'community_members.insert': 'Member joined',
+      'community_members.delete': 'Member kicked',
+      'community_bans.insert': 'Member banned',
+      'community_bans.delete': 'Member unbanned',
+      'community_roles.update': 'Role updated'
+    }
+    return labels[action] || `${table || 'Community'} ${operation || 'updated'}`
+  }
+
+  // A ban creates both a ban record and a membership deletion.
+  // Keep the explicit ban event and suppress its paired deletion so it is not shown as a kick.
+  function isBanRemovalEvent(log) {
+    if (log.action !== 'community_members.delete' || !log.target_user_id) return false
+    const eventTime = new Date(log.created_at).getTime()
+    return auditLogs.some(other => {
+      if (other.action !== 'community_bans.insert' || other.target_user_id !== log.target_user_id) return false
+      const otherTime = new Date(other.created_at).getTime()
+      return Number.isFinite(eventTime) && Number.isFinite(otherTime) && Math.abs(eventTime - otherTime) <= 60000
+    })
+  }
+
+  function shouldShowAuditLog(log) {
+    return !isBanRemovalEvent(log)
+      && (auditFilter === 'all' || auditCategory(log) === auditFilter)
+      && `${auditActionLabel(log)} ${auditTargetLabel(log)} ${log.action || ''}`.toLowerCase().includes(auditSearch.trim().toLowerCase())
+  }
+
+  function auditCategory(log) {
+    const table = String(log.target_type || log.action || '').split('.')[0]
+    if (table === 'community_roles' || table === 'community_member_roles') return 'roles'
+    if (table === 'channels') return 'channels'
+    if (table === 'communities') return 'server'
+    return 'members'
+  }
+
+  function auditTargetLabel(log) {
+    const details = log.details || {}
+    const record = details.new || details.old || {}
+    if (details.target_name) return details.target_name
+    if (log.target_user_id) {
+      const member = allMembers.find(item => item.id === log.target_user_id)
+      return member?.display_name || 'Former member'
+    }
+    if (record.name) return record.name
+    if (record.user_id) {
+      const member = allMembers.find(item => item.id === record.user_id)
+      return member?.display_name || 'Member'
+    }
+    return log.target_type === 'communities' ? (activeCommunity?.name || 'Server') : log.target_type === 'channels' ? 'Channel' : '—'
+  }
+
+  function toggleAuditLogExpanded(logId) {
+    setExpandedAuditLogIds(current => {
+      const next = new Set(current)
+      if (next.has(logId)) next.delete(logId)
+      else next.add(logId)
+      return next
+    })
+  }
+
+  function auditFieldLabel(key) {
+    const labels = {
+      name: 'Name', description: 'Description', icon_url: 'Server icon URL',
+      banner_url: 'Server banner URL', color: 'Role color', position: 'Role position',
+      permissions: 'Permissions', role_id: 'Role', role_name: 'Role',
+      user_id: 'Member', reason: 'Reason', status: 'Status',
+      created_at: 'Created at', updated_at: 'Updated at'
+    }
+    return labels[key] || key.replace(/_/g, ' ').replace(/\\b\\w/g, char => char.toUpperCase())
+  }
+
+  function auditValueLabel(key, value) {
+    if (value === null || value === undefined || value === '') return '—'
+    if (key === 'role_id' || key === 'role_name') {
+      return (logRoleName(value) || String(value))
+    }
+    if (key === 'user_id') {
+      const member = allMembers.find(item => item.id === value)
+      return member?.display_name || 'Member'
+    }
+    if (key === 'permissions' && typeof value === 'object') {
+      const enabled = Object.entries(value).filter(([, allowed]) => allowed === true).map(([permission]) => auditFieldLabel(permission))
+      return enabled.length ? enabled.join(', ') : 'No permissions enabled'
+    }
+    if (typeof value === 'boolean') return value ? 'Enabled' : 'Disabled'
+    if (typeof value === 'object') return JSON.stringify(value, null, 2)
+    return String(value)
+  }
+
+  function logRoleName(roleId) {
+    return communityRoles.find(role => role.id === roleId)?.name || ''
+  }
+
+  function auditDetailEntries(log) {
+    const details = log.details || {}
+    const oldRecord = details.old && typeof details.old === 'object' ? details.old : {}
+    const newRecord = details.new && typeof details.new === 'object' ? details.new : {}
+    const keys = [...new Set([...Object.keys(oldRecord), ...Object.keys(newRecord)])]
+      .filter(key => !['id', 'community_id', 'created_by', 'assigned_by', 'banned_by'].includes(key))
+    return keys.map(key => ({
+      key,
+      label: auditFieldLabel(key),
+      oldValue: Object.prototype.hasOwnProperty.call(oldRecord, key) ? auditValueLabel(key, oldRecord[key]) : '—',
+      newValue: Object.prototype.hasOwnProperty.call(newRecord, key) ? auditValueLabel(key, newRecord[key]) : '—'
+    })).filter(entry => entry.oldValue !== entry.newValue)
+  }
+
+  useEffect(() => {
+    if (!activeCommunityId) { setCommunityRoles([]); setCommunityRoleAssignments({}); return }
+    let cancelled = false
+    async function loadCommunityRoleDisplayData() {
+      const [rolesResult, assignmentsResult] = await Promise.all([
+        supabase.from('community_roles').select('id, community_id, name, color, position, permissions, created_at, updated_at').eq('community_id', activeCommunityId).order('position', { ascending: false }),
+        supabase.from('community_member_roles').select('user_id, role_id').eq('community_id', activeCommunityId)
+      ])
+      if (cancelled) return
+      if (!rolesResult.error) setCommunityRoles(rolesResult.data || [])
+      else setNotice(`Could not load community roles: ${rolesResult.error.message}`)
+      if (!assignmentsResult.error) {
+        const grouped = {}
+        for (const assignment of assignmentsResult.data || []) {
+          (grouped[assignment.user_id] ||= []).push(assignment.role_id)
+        }
+        setCommunityRoleAssignments(grouped)
+      } else setNotice(`Could not load role assignments: ${assignmentsResult.error.message}`)
+    }
+    loadCommunityRoleDisplayData()
+    return () => { cancelled = true }
+  }, [activeCommunityId])
+
+  useEffect(() => {
+    let cancelled = false
+    async function loadProfileRoleData() {
+      if (!selectedProfile || !activeCommunityId || !communityMemberIds.includes(selectedProfile.id)) {
+        setSelectedProfileRoleIds([])
+        setProfileRolePickerOpen(false)
+        return
+      }
+      setProfileRolesLoading(true)
+      const [roleResult, assignmentResult] = await Promise.all([
+        supabase.from('community_roles')
+          .select('id, community_id, name, color, position, permissions, created_at, updated_at')
+          .eq('community_id', activeCommunityId)
+          .order('position', { ascending: false }),
+        supabase.from('community_member_roles')
+          .select('role_id')
+          .eq('community_id', activeCommunityId)
+          .eq('user_id', selectedProfile.id)
+      ])
+      if (cancelled) return
+      if (roleResult.error) setNotice(`Could not load member roles: ${roleResult.error.message}`)
+      else setCommunityRoles(roleResult.data || [])
+      if (assignmentResult.error) setNotice(`Could not load assigned roles: ${assignmentResult.error.message}`)
+      else { const ids = (assignmentResult.data || []).map(item => item.role_id); setSelectedProfileRoleIds(ids); setCommunityRoleAssignments(current => ({ ...current, [selectedProfile.id]: ids })) }
+      setProfileRolesLoading(false)
+    }
+    loadProfileRoleData()
+    return () => { cancelled = true }
+  }, [selectedProfile?.id, activeCommunityId, communityMemberIds.join('|')])
+
+  async function toggleProfileRole(role) {
+    if (!activeCommunityId || !selectedProfile || !canManageCommunityRoles || profileRoleSaving) return
+    const assign = !selectedProfileRoleIds.includes(role.id)
+    setProfileRoleSaving(true)
+    const { error } = await supabase.rpc('set_community_member_role', {
+      _community_id: activeCommunityId,
+      _user_id: selectedProfile.id,
+      _role_id: role.id,
+      _assign: assign
+    })
+    setProfileRoleSaving(false)
+    if (error) {
+      setNotice(`Could not ${assign ? 'add' : 'remove'} role: ${error.message}`)
+      return
+    }
+    setSelectedProfileRoleIds(current => assign ? [...current, role.id] : current.filter(id => id !== role.id))
+    setCommunityRoleAssignments(current => ({ ...current, [selectedProfile.id]: assign ? [...(current[selectedProfile.id] || selectedProfileRoleIds), role.id] : (current[selectedProfile.id] || selectedProfileRoleIds).filter(id => id !== role.id) }))
+    setNotice(`${role.name} ${assign ? 'added to' : 'removed from'} ${selectedProfile.display_name || 'member'}.`)
+  }
+  function openOwnProfileEditor() {
+    setEditDisplayName(profile?.display_name || '')
+    setEditAboutMe(profile?.about_me || '')
+    setEditCustomStatus(profile?.custom_status || '')
+    setEditFavoriteGames((profile?.profile_showcase?.games || []).join(', '))
+    setEditFavoriteActivities((profile?.profile_showcase?.activities || []).join(', '))
+    setEditShowcaseOrder(profile?.profile_showcase?.section_order || ['about', 'games', 'activities'])
+    setEditAvatarDecoration(profile?.avatar_decoration || 'none')
+    setEditProfileEffect(profile?.profile_effect || 'none')
+    setEditProfileTheme(profile?.profile_theme || 'default')
+    setBannerAdjust({
+      x: Number(profile?.banner_position_x ?? 50),
+      y: Number(profile?.banner_position_y ?? 50),
+      zoom: Number(profile?.banner_zoom ?? 1)
+    })
+    setUserSettingsTab('account')
+    setMainView('voice-settings')
+    setSelectedProfile(null)
+    setSelectedProfileAnchor(null)
+    setProfileEditorOpen(true)
+  }
+
+  const bannerPreviewImage = bannerDraftUrl || profile?.banner_url
+
+  function startBannerDrag(event) {
+    if (!bannerPreviewImage) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    bannerDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: bannerAdjust.x,
+      originY: bannerAdjust.y,
+      width: event.currentTarget.getBoundingClientRect().width,
+      height: event.currentTarget.getBoundingClientRect().height
+    }
+  }
+
+  function moveBannerDrag(event) {
+    const drag = bannerDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    const zoomFactor = Math.max(1, bannerAdjust.zoom)
+    setBannerAdjust(current => ({
+      ...current,
+      x: Math.max(0, Math.min(100, drag.originX - ((event.clientX - drag.startX) / Math.max(1, drag.width)) * 100 / zoomFactor)),
+      y: Math.max(0, Math.min(100, drag.originY - ((event.clientY - drag.startY) / Math.max(1, drag.height)) * 100 / zoomFactor))
+    }))
+  }
+
+  function stopBannerDrag(event) {
+    if (bannerDragRef.current?.pointerId === event.pointerId) bannerDragRef.current = null
+  }
+
+  const bannerPreviewStyle = bannerPreviewImage ? {
+    backgroundImage: `url("${bannerPreviewImage}")`,
+    backgroundPosition: `${bannerAdjust.x}% ${bannerAdjust.y}%`,
+    backgroundSize: `${bannerAdjust.zoom * 100}% auto`
+  } : undefined
+
+  function moveShowcaseSection(section, direction) {
+    setEditShowcaseOrder(current => {
+      const order = [...current]
+      const index = order.indexOf(section)
+      const nextIndex = index + direction
+      if (index < 0 || nextIndex < 0 || nextIndex >= order.length) return current
+      ;[order[index], order[nextIndex]] = [order[nextIndex], order[index]]
+      return order
+    })
+  }
+
+  async function saveProfile(e) {
+    e.preventDefault()
+    const display_name = editDisplayName.trim()
+    if (!display_name) { setNotice('Display name cannot be empty.'); return }
+    setProfileSaving(true)
+    try {
+      let bannerUrl = profile?.banner_url || ''
+      if (bannerDraftFile) {
+        const userId = session.user.id
+        const extension = bannerDraftFile.name.split('.').pop()?.toLowerCase() || 'jpg'
+        const filePath = `${userId}/banner-${Date.now()}.${extension}`
+        const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, bannerDraftFile, {
+          cacheControl: '3600', upsert: false
+        })
+        if (uploadError) throw uploadError
+        const { data } = supabase.storage.from('avatars').getPublicUrl(filePath)
+        bannerUrl = data.publicUrl
+      }
+
+      const updates = {
+        display_name,
+        about_me: editAboutMe.trim(),
+        custom_status: editCustomStatus.trim(),
+        profile_showcase: {
+          games: editFavoriteGames.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
+          activities: editFavoriteActivities.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
+          section_order: editShowcaseOrder
+        },
+        avatar_decoration: editAvatarDecoration,
+        profile_theme: editProfileTheme,
+        profile_effect: editProfileEffect,
+        banner_url: bannerUrl,
+        banner_position_x: bannerAdjust.x,
+        banner_position_y: bannerAdjust.y,
+        banner_zoom: bannerAdjust.zoom
+      }
+      const { error } = await supabase.from('profiles').update(updates).eq('id', session.user.id)
+      if (error) throw error
+
+      setProfile(previous => ({ ...previous, ...updates }))
+      setAllMembers(previous => previous.map(member => member.id === session.user.id ? { ...member, ...updates } : member))
+      setSelectedProfile(previous => previous?.id === session.user.id ? { ...previous, ...updates } : previous)
+      setBannerDraftFile(null)
+      setBannerDraftUrl('')
+      setProfileEditorOpen(false)
+      setNotice(bannerDraftFile ? 'Banner uploaded and profile saved!' : 'Profile updated!')
+    } catch (error) {
+      setNotice(`Could not save profile: ${error.message}`)
+    } finally {
+      setProfileSaving(false)
+    }
+  }
+  const uploadAvatar = async (event) => {
+  const file = event.target.files?.[0]
+  if (!file || !session?.user?.id) return
+  const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif')
+  if (isGif && !isNexoraPlus) {
+    setNotice('Animated profile pictures require Nexora Plus or Nexora Plus Max.')
+    event.target.value = ''
+    return
+  }
+
+  if (!file.type.startsWith('image/')) {
+    setNotice('Please select an image.')
+    return
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    setNotice('Image must be smaller than 5 MB.')
+    return
+  }
+
+  setUploadingAvatar(true)
+
+  try {
+    const userId = session.user.id
+    const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+    const filePath = `${userId}/${Date.now()}.${extension}`
+
+    const { error: uploadError } = await supabase.storage
+      .from('avatars')
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: false
+      })
+
+    if (uploadError) throw uploadError
+
+    const { data } = supabase.storage
+      .from('avatars')
+      .getPublicUrl(filePath)
+
+    const avatarUrl = data.publicUrl
+
+    const { error: updateError } = await supabase
+      .from('profiles')
+      .update({ avatar_url: avatarUrl })
+      .eq('id', userId)
+
+    if (updateError) throw updateError
+
+    setProfile(previous => ({
+      ...previous,
+      avatar_url: avatarUrl
+    }))
+
+    setAllMembers(previous =>
+      previous.map(member =>
+        member.id === userId
+          ? { ...member, avatar_url: avatarUrl }
+          : member
+      )
+    )
+
+    setNotice('Profile picture updated!')
+  } catch (error) {
+    setNotice(`Avatar upload failed: ${error.message}`)
+  } finally {
+    setUploadingAvatar(false)
+    event.target.value = ''
+  }
+}
+  const uploadBanner = async (event) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif')
+    if (isGif && !isNexoraPlusMax) {
+      setNotice('Animated profile banners require Nexora Plus Max.')
+      event.target.value = ''
+      return
+    }
+    if (!file.type.startsWith('image/')) {
+      setNotice('Please select an image.')
+      event.target.value = ''
+      return
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setNotice('Banner image must be smaller than 8 MB.')
+      event.target.value = ''
+      return
+    }
+
+    const previewUrl = URL.createObjectURL(file)
+    setBannerDraftFile(file)
+    setBannerDraftUrl(previewUrl)
+    setBannerAdjust({ x: 50, y: 50, zoom: 1 })
+    setEditDisplayName(profile?.display_name || '')
+    setEditAboutMe(profile?.about_me || '')
+    setEditCustomStatus(profile?.custom_status || '')
+    setEditFavoriteGames((profile?.profile_showcase?.games || []).join(', '))
+    setEditFavoriteActivities((profile?.profile_showcase?.activities || []).join(', '))
+    setEditShowcaseOrder(profile?.profile_showcase?.section_order || ['about', 'games', 'activities'])
+    setEditAvatarDecoration(profile?.avatar_decoration || 'none')
+    setEditProfileEffect(profile?.profile_effect || 'none')
+    setEditProfileTheme(profile?.profile_theme || 'default')
+    setUserSettingsTab('account')
+    setMainView('voice-settings')
+    setSelectedProfile(null)
+    setSelectedProfileAnchor(null)
+    setProfileEditorOpen(true)
+    setNotice('Preview your banner, adjust it, then choose Save changes to upload.')
+    event.target.value = ''
+  }
+
+  useEffect(() => {
+    if (mainView === 'admin' && !roleLoading && !['owner', 'admin', 'moderator'].includes(userRole)) {
+      setMainView('channels')
+      setNotice('You no longer have access to the admin dashboard.')
+    }
+  }, [mainView, roleLoading, userRole])
+
+  useEffect(() => {
+    if (!session || mainView !== 'admin' || !['owner', 'admin', 'moderator'].includes(userRole)) return
+    let cancelled = false
+    async function loadAdminRoles() {
+      const { data, error } = await supabase
+        .from('nexora_user_roles')
+        .select('user_id, role, created_at')
+      if (cancelled) return
+      if (error) {
+        setAdminRoles([])
+        setNotice(`Could not load member roles: ${error.message}`)
+      } else {
+        setAdminRoles(data || [])
+      }
+    }
+    loadAdminRoles()
+    return () => { cancelled = true }
+  }, [session, mainView, userRole])
+
+  async function refreshMemberProgress() {
+    if (!session?.user?.id) return
+    const [xpResult, badgeResult] = await Promise.all([supabase.from('nexora_xp_profiles').select('user_id, xp, level'), supabase.from('nexora_user_badges').select('user_id, badge_key, source')])
+    if (xpResult.error || badgeResult.error) { const error = xpResult.error || badgeResult.error; if (error.code !== '42P01') setNotice(`Could not load XP and badges: ${error.message}`); return }
+    const xp = Object.fromEntries((xpResult.data || []).map(row => [row.user_id, row]))
+    const badges = (badgeResult.data || []).reduce((result, row) => { (result[row.user_id] ||= []).push(row); return result }, {})
+    setMemberProgress({ xp, badges })
+  }
+  function renderMemberBadge(userId) {
+    const badges = memberProgress.badges[userId] || []
+    if (!badges.length) return null
+    const labels = { gamer: 'Gamer', creator: 'Creator', artist: 'Artist', developer: 'Developer', 'community-builder': 'Community Builder', 'active-member': 'Active Member', veteran: 'Veteran', legend: 'Legend' }
+    return <>{badges.map(badge => <span key={badge.badge_key} className={`nexora-earned-badge badge-${badge.badge_key}`} title={badge.source === 'xp' ? 'Earned through Nexora XP' : 'Awarded by Nexora staff'}><Sparkles size={11}/>{labels[badge.badge_key] || 'Nexora Badge'}</span>)}</>
+  }
+  async function manageGlobalBadge(targetUserId, badgeKey, grant) {
+    if (!['owner', 'admin'].includes(userRole) || !targetUserId || badgeActionBusy) return
+    setBadgeActionBusy(true)
+    const { error } = await supabase.rpc('nexora_admin_manage_badge', { _target_user_id: targetUserId, _badge_key: badgeKey, _grant: grant })
+    if (error) setNotice(`Could not ${grant ? 'grant' : 'revoke'} badge: ${error.message}`)
+    else { await refreshMemberProgress(); setNotice(`${badgeKey.replaceAll('-', ' ')} ${grant ? 'awarded' : 'revoked'}.`) }
+    setBadgeActionBusy(false)
+  }
+  useEffect(() => {
+    if (!session?.user?.id) { setMemberProgress({ xp: {}, badges: {} }); return }
+    refreshMemberProgress()
+    supabase.rpc('nexora_claim_daily_xp').then(({ error }) => { if (!error) refreshMemberProgress() }).catch(() => {})
+  }, [session?.user?.id])
+
+  async function loadAdminAnalytics() {
+    if (!session || !['owner', 'admin', 'moderator'].includes(userRole)) return
+    setAdminAnalyticsLoading(true)
+    const [communitiesResult, auditResult] = await Promise.all([
+      supabase.from('communities').select('id, created_at').order('created_at', { ascending: false }),
+      supabase.from('nexora_global_audit_logs').select('id, actor_id, target_user_id, action, reason, created_at').order('created_at', { ascending: false }).limit(200)
+    ])
+    if (communitiesResult.error || auditResult.error) {
+      const firstError = communitiesResult.error || auditResult.error
+      setNotice(`Some analytics could not be loaded: ${firstError.message}`)
+    }
+    setAdminAnalytics({ communities: communitiesResult.data || [], auditLogs: auditResult.data || [] })
+    setAdminAnalyticsLoading(false)
+  }
+
+  useEffect(() => {
+    if (mainView === 'admin' && adminTab === 'overview' && ['owner', 'admin', 'moderator'].includes(userRole)) loadAdminAnalytics()
+  }, [session, mainView, adminTab, userRole])
+
+  async function loadAdminCommunities() {
+    if (!session || !['owner', 'admin', 'moderator'].includes(userRole)) return
+    setAdminCommunitiesLoading(true)
+    const { data, error } = await supabase.from('communities').select('id, name, description, icon_url, owner_id, created_at, updated_at').order('created_at', { ascending: false })
+    if (error) { setNotice(`Could not load communities: ${error.message}`); setAdminCommunities([]) }
+    else {
+      const rows = data || []
+      setAdminCommunities(rows)
+      setSelectedAdminCommunityId(current => rows.some(item => item.id === current) ? current : (rows[0]?.id || ''))
+    }
+    setAdminCommunitiesLoading(false)
+  }
+
+  async function loadAdminCommunityDetails(communityId) {
+    if (!communityId || !['owner', 'admin', 'moderator'].includes(userRole)) return
+    setAdminCommunityLoading(true)
+    try {
+      const [c, m, r, a, l, b] = await Promise.all([
+        supabase.from('channels').select('id,name,type,created_at,user_limit,bitrate').eq('community_id', communityId).order('created_at'),
+        supabase.from('community_members').select('user_id,joined_at').eq('community_id', communityId).order('joined_at'),
+        supabase.from('community_roles').select('id,name,color,position,permissions,created_at').eq('community_id', communityId).order('position', { ascending: false }),
+        supabase.from('community_member_roles').select('user_id,role_id,assigned_by,assigned_at').eq('community_id', communityId),
+        supabase.from('community_audit_logs').select('id,actor_id,target_user_id,action,target_type,target_id,details,created_at').eq('community_id', communityId).order('created_at', { ascending: false }).limit(100),
+        supabase.from('community_bans').select('user_id,banned_by,reason,created_at').eq('community_id', communityId).order('created_at', { ascending: false }).limit(100)
+      ])
+      const err = c.error || m.error || r.error || a.error || l.error || b.error
+      if (err) throw err
+      const channels = c.data || [], members = m.data || []
+      const ownerId = adminCommunities.find(x => x.id === communityId)?.owner_id
+      const msgs = channels.length ? await supabase.from('messages').select('id,channel_id,user_id,content,created_at,profiles(display_name,avatar_url,user_tag)').in('channel_id', channels.map(x => x.id)).order('created_at', { ascending: false }).limit(200) : { data: [], error: null }
+      if (msgs.error) throw msgs.error
+      const ids = [...new Set([...(ownerId ? [ownerId] : []), ...members.map(x => x.user_id), ...(msgs.data || []).map(x => x.user_id), ...(l.data || []).flatMap(x => [x.actor_id,x.target_user_id]).filter(Boolean), ...(b.data || []).flatMap(x => [x.user_id,x.banned_by]).filter(Boolean)])]
+      const p = ids.length ? await supabase.from('profiles').select('id,display_name,avatar_url,user_tag').in('id', ids) : { data: [], error: null }
+      if (p.error) throw p.error
+      const profiles = new Map((p.data || []).map(x => [x.id,x]))
+      setAdminCommunityData({ channels, members: members.map(x => ({ ...x, profile: profiles.get(x.user_id) || null })), roles: r.data || [], assignments: a.data || [], messages: msgs.data || [], auditLogs: l.data || [], bans: b.data || [], profiles })
+    } catch (error) {
+      setNotice(`Could not load community details: ${error.message || 'Unknown error'}`)
+      setAdminCommunityData({ channels: [], members: [], roles: [], assignments: [], messages: [], auditLogs: [], bans: [], profiles: new Map() })
+    } finally { setAdminCommunityLoading(false) }
+  }
+
+  useEffect(() => {
+    if (mainView === 'admin' && adminTab === 'communities' && ['owner','admin','moderator'].includes(userRole)) loadAdminCommunities()
+  }, [session, mainView, adminTab, userRole])
+
+  useEffect(() => {
+    if (mainView === 'admin' && adminTab === 'communities' && selectedAdminCommunityId && ['owner','admin','moderator'].includes(userRole)) loadAdminCommunityDetails(selectedAdminCommunityId)
+  }, [session, mainView, adminTab, selectedAdminCommunityId, userRole])
+
+  async function loadGlobalModeration() {
+    if (!session || !['owner', 'admin', 'moderator'].includes(userRole)) return
+    setModerationLoading(true)
+    setReportsLoading(true)
+    const [warningsResult, bansResult, auditResult, reportsResult] = await Promise.all([
+      supabase.from('nexora_global_warnings')
+        .select('id, user_id, issued_by, reason, created_at, expires_at, revoked_at, revoked_by')
+        .order('created_at', { ascending: false }).limit(100),
+      supabase.from('nexora_global_bans')
+        .select('id, user_id, banned_by, reason, created_at, expires_at, revoked_at, revoked_by')
+        .order('created_at', { ascending: false }).limit(100),
+      supabase.from('nexora_global_audit_logs')
+        .select('id, actor_id, target_user_id, action, reason, details, created_at')
+        .order('created_at', { ascending: false }).limit(100)
+,
+      supabase.from('nexora_global_reports')
+        .select('id, reporter_id, reported_user_id, context_type, message_id, content_snapshot, reason, status, resolution_note, reviewed_by, reviewed_at, created_at')
+        .order('created_at', { ascending: false }).limit(200)
+    ])
+    if (warningsResult.error || bansResult.error || auditResult.error) {
+      const firstError = warningsResult.error || bansResult.error || auditResult.error
+      setNotice(`Could not load global moderation data: ${firstError.message}`)
+    }
+    if (reportsResult.error) {
+      setGlobalReports([])
+      if (reportsResult.error.code !== '42P01' && !String(reportsResult.error.message || '').includes('nexora_global_reports')) setNotice(`Could not load reports: ${reportsResult.error.message}`)
+      else setNotice('Reports need the Nexora reports SQL migration. Run the migration included in this PR in Supabase SQL Editor.')
+    } else setGlobalReports(reportsResult.data || [])
+    setReportsLoading(false)
+    setGlobalWarnings(warningsResult.data || [])
+    setGlobalBans(bansResult.data || [])
+    setGlobalAuditLogs(auditResult.data || [])
+    setModerationLoading(false)
+  }
+
+  useEffect(() => {
+    if (mainView !== 'admin' || !['moderation', 'audit'].includes(adminTab) || !['owner', 'admin', 'moderator'].includes(userRole)) return
+    loadGlobalModeration()
+  }, [session, mainView, adminTab, userRole])
+
+  function reportDirectMessage(message) {
+    if (!message || message.sender_id === session?.user?.id) return
+    setDmMenuMessageId('')
+    setReportReason('')
+    setReportDialogMessage(message)
+  }
+
+  async function submitDirectMessageReport(event) {
+    event.preventDefault()
+    if (!reportDialogMessage || !reportReason.trim() || reportSubmitting) return
+    if (reportReason.trim().length > 1000) {
+      setNotice('Please keep the report reason under 1000 characters.')
+      return
+    }
+    setReportSubmitting(true)
+    try {
+      const { error } = await supabase.from('nexora_global_reports').insert({
+        reporter_id: session.user.id,
+        reported_user_id: reportDialogMessage.sender_id,
+        context_type: 'direct_message',
+        message_id: String(reportDialogMessage.id),
+        content_snapshot: String(reportDialogMessage.content || '').slice(0, 4000),
+        reason: reportReason.trim()
+      })
+      if (error) throw error
+      setReportDialogMessage(null)
+      setReportReason('')
+      setNotice('Report submitted. Nexora staff can now review it.')
+    } catch (error) {
+      setNotice(`Could not submit report: ${error.message || 'Unknown error'}. Please check the reports table and permissions in Supabase.`)
+    } finally {
+      setReportSubmitting(false)
+    }
+  }
+
+  async function updateGlobalReport(report, status) {
+    if (!['owner', 'admin', 'moderator'].includes(userRole)) return
+    const resolutionNote = status === 'dismissed' ? window.prompt('Optional note explaining why this report is dismissed:', report.resolution_note || '') : (report.resolution_note || '')
+    if (status === 'dismissed' && resolutionNote === null) return
+    try {
+      const { error } = await supabase.from('nexora_global_reports').update({
+        status,
+        resolution_note: resolutionNote?.trim() || null,
+        reviewed_by: session.user.id,
+        reviewed_at: new Date().toISOString()
+      }).eq('id', report.id)
+      if (error) throw error
+      setGlobalReports(current => current.map(item => item.id === report.id ? { ...item, status, resolution_note: resolutionNote?.trim() || null, reviewed_by: session.user.id, reviewed_at: new Date().toISOString() } : item))
+      setNotice(status === 'resolved' ? 'Report marked as resolved.' : 'Report dismissed.')
+    } catch (error) {
+      setNotice(`Could not update report: ${error.message || 'Unknown error'}`)
+    }
+  }
+
+  async function submitGlobalModeration(action) {
+    if (!['owner', 'admin'].includes(userRole)) return
+    if (!moderationTargetId || !globalModerationReason.trim()) {
+      setNotice('Choose a member and enter a reason before continuing.')
+      return
+    }
+    const expiresAt = moderationExpiresAt ? new Date(moderationExpiresAt).toISOString() : null
+    if (moderationExpiresAt && (!Number.isFinite(new Date(moderationExpiresAt).getTime()) || new Date(moderationExpiresAt).getTime() <= Date.now())) {
+      setNotice('The expiry date must be in the future.')
+      return
+    }
+    setGlobalModerationBusy(true)
+    try {
+      const { data, error } = await supabase.functions.invoke('nexora-moderation', {
+        body: {
+          action,
+          target_user_id: moderationTargetId,
+          reason: globalModerationReason.trim(),
+          expires_at: expiresAt
+        }
+      })
+      if (error) throw error
+      if (data?.error) throw new Error(data.error)
+      setGlobalModerationReason('')
+      setModerationExpiresAt('')
+      setNotice(action === 'issue_warning' ? 'Global warning issued.' : 'Global ban issued.')
+      await loadGlobalModeration()
+    } catch (error) {
+      setNotice(`Moderation action failed: ${error.message || 'Unknown error'}`)
+    } finally {
+      setGlobalModerationBusy(false)
+    }
+  }
+
+  async function revokeGlobalModeration(action, recordId) {
+    if (!['owner', 'admin'].includes(userRole) || !recordId) return
+    setGlobalModerationBusy(true)
+    try {
+      const { data, error } = await supabase.functions.invoke('nexora-moderation', {
+        body: { action, [action === 'revoke_warning' ? 'warning_id' : 'ban_id']: recordId }
+      })
+      if (error) throw error
+      if (data?.error) throw new Error(data.error)
+      setNotice(action === 'revoke_warning' ? 'Global warning revoked.' : 'Global ban revoked.')
+      await loadGlobalModeration()
+    } catch (error) {
+      setNotice(`Could not revoke moderation action: ${error.message || 'Unknown error'}`)
+    } finally {
+      setGlobalModerationBusy(false)
+    }
+  }
+
+  async function changeMemberRole(memberId, nextRole) {
+    if (userRole !== 'owner' || memberId === session.user.id) return
+    if (!['admin', 'moderator', 'member'].includes(nextRole)) return
+    setRoleSavingId(memberId)
+    const { data, error } = await supabase
+      .from('nexora_user_roles')
+      .update({ role: nextRole })
+      .eq('user_id', memberId)
+      .select('user_id, role')
+      .maybeSingle()
+    if (error) {
+      setNotice(`Could not update role: ${error.message}`)
+    } else if (!data) {
+      setNotice('Role was not changed. Check the Owner permissions in Supabase.')
+    } else {
+      setAdminRoles(current => current.map(item => item.user_id === memberId ? { ...item, role: data.role } : item))
+      setNotice(`Member role updated to ${nextRole}.`)
+    }
+    setRoleSavingId('')
+  }
+
+  const onlineCount = onlineMembers.length
+  const onlineIds = new Set(onlineMembers.map(member => member.user_id))
+
+const communityRoster = allMembers.filter(member => communityMemberIds.includes(member.id))
+const onlineList = communityRoster.filter(member => onlineIds.has(member.id))
+const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
+  const adminAnalyticsDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date()
+    date.setHours(0, 0, 0, 0)
+    date.setDate(date.getDate() - (6 - index))
+    const key = date.toLocaleDateString('en-CA')
+    const communityCount = adminAnalytics.communities.filter(item => item.created_at && new Date(item.created_at).toLocaleDateString('en-CA') === key).length
+    const moderationCount = adminAnalytics.auditLogs.filter(item => item.created_at && new Date(item.created_at).toLocaleDateString('en-CA') === key).length
+    return { key, label: date.toLocaleDateString([], { weekday: 'short' }), communityCount, moderationCount }
+  })
+  const maxCommunityGrowth = Math.max(1, ...adminAnalyticsDays.map(day => day.communityCount))
+  const maxModerationActivity = Math.max(1, ...adminAnalyticsDays.map(day => day.moderationCount))
+
+  if (!isSupabaseConfigured) return <SetupScreen/>
+  if (authLoading) return <div className="loading-screen"><LoaderCircle className="spin" size={28}/><span>Connecting to Nexora…</span></div>
+  if (!session) return <AuthScreen/>
+
+  return <main className={`app-shell ${homeMode ? 'nexora-home-mode' : ''}`} onMouseDown={event => { if (mainView === 'voice-settings' && !event.target.closest?.('.chat-panel.nexora-chat-panel-voice-settings')) setMainView(joinedVoiceChannelId ? 'voice-room' : 'channels') }}>
+    <div
+      className="nexora-remote-audio"
+      aria-hidden="true"
+      style={{ position: 'fixed', width: 0, height: 0, overflow: 'hidden', pointerEvents: 'none' }}
+    >
+      {Object.entries(remoteVoiceStreams).map(([peerId, stream]) => <audio
+        key={peerId}
+        autoPlay
+        playsInline
+        muted={voiceDeafened}
+        ref={element => {
+          if (element) {
+            voiceAudioElementsRef.current.set(peerId, element)
+            element.volume = Math.max(0, Math.min(1, Number(voiceAudioSettings.outputVolume) / 100))
+            if (element.srcObject !== stream) {
+              element.srcObject = stream
+              element.play?.().catch(() => {})
+            }
+            if (typeof element.setSinkId === 'function' && element.dataset.sinkId !== voiceAudioSettings.outputDeviceId) {
+              element.setSinkId(voiceAudioSettings.outputDeviceId === 'default' ? '' : voiceAudioSettings.outputDeviceId)
+                .then(() => { element.dataset.sinkId = voiceAudioSettings.outputDeviceId })
+                .catch(error => setVoiceSettingsError(`Could not select speaker: ${error.message || 'Unsupported device'}`))
+            }
+          } else voiceAudioElementsRef.current.delete(peerId)
+        }}
+      />)}
+    </div>
+    <input
+      ref={avatarInputRef}
+      type="file"
+      accept="image/*"
+      hidden
+      onChange={uploadAvatar}
+    />
+    <input ref={bannerInputRef} type="file" accept="image/*" hidden onChange={uploadBanner} />
+    <aside className="server-rail"><button className={`brand-mark ${homeMode ? 'active' : ''}`} title="Nexora Home · Friends" onClick={() => { setHomeMode(true); setMainView('friends'); setFriendsTab('all'); setActiveDm(null) }}>N<span>.</span></button><div className="rail-divider"/>
+      {communities.map((community, index) => <button key={community.id} className={`server-icon ${!homeMode && activeCommunityId === community.id ? 'selected' : ''}`} title={community.name} onClick={() => { setHomeMode(false); setActiveCommunityId(community.id); setMainView('channels') }}>{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'N').slice(0, 1).toUpperCase()}</button>)}<button className="add-server" title="Add a community" onClick={() => { setCommunityMode('create'); setCommunityModal(true) }}><Plus size={20}/></button><button className="explore" title="Explore communities" onClick={() => setNotice('Community discovery is coming soon')}><MessageCircle size={19}/></button>
+      <div className="rail-bottom"><button onClick={() => setNotice('Nexora support is coming soon')}><CircleHelp size={18}/></button></div>
+    </aside>
+    <aside className="channel-sidebar">
+      <div className="workspace-switch-wrap">
+        <button type="button" className="workspace-switch" aria-expanded={communityMenuOpen} onClick={() => setCommunityMenuOpen(open => !open)}>
+          <span className="workspace-logo">{activeCommunity?.icon_url ? <img src={activeCommunity.icon_url} alt=""/> : (activeCommunity?.name || 'N').slice(0, 1).toUpperCase()}</span>
+          <span className="workspace-name">{activeCommunity?.name || 'Community'}<small>Community</small></span>
+          <ChevronDown size={16}/>
+        </button>
+        {communityMenuOpen && activeCommunity && <>
+          <button className="community-menu-dismiss" aria-label="Close community menu" onClick={() => setCommunityMenuOpen(false)}/>
+          <div className="community-context-menu">
+            {activeCommunity.owner_id === session.user.id ? <>
+              <button type="button" onClick={() => { setNotice('Community boosts are coming soon'); setCommunityMenuOpen(false) }}><Zap size={17}/> Server Boost</button>
+              <div className="community-menu-divider"/>
+              <button type="button" onClick={() => createCommunityInvite()}><UserPlus size={17}/> Invite to Server</button>
+              <button type="button" onClick={openCommunitySettings}><Settings size={17}/> Server Settings</button>
+              <button type="button" onClick={() => { setMainView('channels'); setModal(true); setCommunityMenuOpen(false) }}><PlusCircle size={17}/> Create Channel</button>
+              <button type="button" onClick={() => { setNotice('Channel categories are coming soon'); setCommunityMenuOpen(false) }}><FolderPlus size={17}/> Create Category</button>
+              <button type="button" onClick={() => { setNotice('Community events are coming soon'); setCommunityMenuOpen(false) }}><CalendarPlus size={17}/> Create Event</button>
+              <button type="button" onClick={() => { setNotice('Community directory is coming soon'); setCommunityMenuOpen(false) }}><Sparkles size={17}/> App Directory</button>
+              <div className="community-menu-divider"/>
+              <button type="button" onClick={() => { setNotice('Notification settings are coming soon'); setCommunityMenuOpen(false) }}><Bell size={17}/> Notification Settings</button>
+              <button type="button" onClick={() => { setNotice('Privacy settings are coming soon'); setCommunityMenuOpen(false) }}><ShieldCheck size={17}/> Privacy Settings</button>
+              <div className="community-menu-divider"/>
+              <button type="button" onClick={() => { openOwnProfileEditor(); setCommunityMenuOpen(false) }}><Pencil size={17}/> Edit Profile <ChevronRight className="community-menu-chevron" size={15}/></button>
+              <button type="button" onClick={() => { setNotice('Muted channel controls are coming soon'); setCommunityMenuOpen(false) }}><EyeOff size={17}/> Hide Muted Channels</button>
+              <div className="community-menu-divider"/>
+            </> : canManageCommunityRoles ? <>
+              <button type="button" onClick={() => createCommunityInvite()}><UserPlus size={17}/> Invite to Server</button>
+              <button type="button" onClick={openCommunitySettings}><Settings size={17}/> Role Settings</button>
+              <div className="community-menu-divider"/>
+            </> : <>
+              <button type="button" onClick={() => createCommunityInvite()}><UserPlus size={17}/> Invite to Server</button>
+              <div className="community-menu-divider"/>
+            </>}
+            <button type="button" onClick={() => createCommunityInvite(true)}><Info size={17}/> Copy Server Info <ChevronRight className="community-menu-chevron" size={15}/></button>
+          </div>
+        </>}
+      </div>
+      <div className="sidebar-search" onClick={() => setSearchOpen(v => !v)}><Search size={15}/><span>Search messages</span><kbd>Ctrl K</kbd></div>
+      {searchOpen && <input className="search-input" autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder="Search this channel…"/>}
+      {homeMode && <>
+        <button className={`nexora-friends-nav ${mainView === 'friends' ? 'active' : ''}`} onClick={() => { setMainView('friends'); setActiveDm(null) }}><Users size={17}/> Friends {friendRequests.filter(r => r.friend_id === session.user.id).length > 0 ? <span className="nexora-friend-nav-badge">{friendRequests.filter(r => r.friend_id === session.user.id).length}</span> : <span>{friends.length}</span>}</button>
+        <button className={`nexora-friends-nav ${mainView === 'dm' ? 'active' : ''}`} onClick={() => { setMainView('dm'); setActiveDm(null) }}><MessageSquare size={17}/> Direct Messages</button>
+        {pendingGlobalWarnings.length > 0 && <button className={`nexora-friends-nav nexora-system-nav ${mainView === 'system' ? 'active' : ''}`} onClick={() => { setMainView('system'); setActiveDm(null) }}><ShieldAlert size={17}/> Nexora System <span className="nexora-friend-nav-badge">{pendingGlobalWarnings.length}</span></button>}
+      </>}
+      {homeMode && <div className="nexora-home-dm-list">
+        <div className="nexora-home-dm-heading"><span>DIRECT MESSAGES</span><button title="Find people" onClick={() => { setMainView('friends'); setActiveDm(null) }}><Plus size={16}/></button></div>
+        <div className="nexora-home-dm-tabs"><button className={dmTab === 'messages' ? 'active' : ''} onClick={() => { setDmTab('messages'); setActiveDm(null); setMainView('dm') }}>All</button><button className={dmTab === 'requests' ? 'active' : ''} onClick={() => { setDmTab('requests'); setActiveDm(null); setMainView('dm') }}>Requests{dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).length > 0 ? ` (${dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).length})` : ''}</button></div>
+        {dmConversations.filter(c => dmTab === 'messages' ? (c.status === 'accepted' || c.requested_by === session.user.id) : (c.status === 'pending' && c.requested_by !== session.user.id)).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); return <button key={conversation.id} className={`nexora-home-dm-item ${activeDm?.id === conversation.id ? 'active' : ''}`} onClick={() => { setMainView('dm'); setActiveDm(conversation) }}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)}{conversation.status === 'pending' ? ' · Pending' : ''}</small></span></button> })}
+        {!dmConversations.some(c => dmTab === 'messages' ? (c.status === 'accepted' || c.requested_by === session.user.id) : (c.status === 'pending' && c.requested_by !== session.user.id)) && <p className="nexora-home-dm-empty">{dmTab === 'requests' ? 'No requests yet' : 'No conversations yet'}</p>}
+      </div>}
+      {!homeMode && <>
+        <div className="sidebar-section"><span>TEXT CHANNELS</span><button title="Create text channel" onClick={() => { setNewChannelType('text'); setModal(true) }}><Plus size={16}/></button></div>
+        {textChannels.map(c => <button key={c.id} className={`channel-link ${activeChannel === c.id && mainView === 'channels' ? 'active' : ''}`} onClick={() => { setMainView('channels'); setActiveChannel(c.id) }}><Hash size={17}/>{c.name}</button>)}
+        {!textChannels.length && <div className="empty-sidebar">No text channels yet.</div>}
+        <div className="sidebar-section voice-title"><span>VOICE ROOMS</span><button title="Create voice room" onClick={() => { setNewChannelType('voice'); setModal(true) }}><Plus size={16}/></button></div>
+        {voiceChannels.map(c => <div className="nexora-sidebar-voice-group" key={c.id}>
+          <button className={`channel-link voice-channel-link ${activeVoiceChannelId === c.id && mainView === 'voice-room' ? 'active' : ''}`} onClick={() => openVoiceChannel(c)}><Headphones size={17}/><span className="nexora-sidebar-voice-name">{c.name}</span>{(joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length) > 0 && <span className="nexora-sidebar-voice-count">{joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length}</span>}</button>
+          {(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).length > 0 && <div className="nexora-sidebar-voice-members">{(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).map(member => <div className="nexora-sidebar-voice-member" key={member.user_id}><button type="button" className="nexora-member-profile-trigger nexora-voice-profile-trigger" onClick={event => openMemberProfilePreview(member, event)} title={`View ${member.display_name || 'member'}'s profile`}><span className={`nexora-speaking-avatar ${member.is_speaking ? 'is-speaking' : ''}`}><Avatar name={member.display_name} url={member.avatar_url}/></span><span>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</span></button><span className="nexora-voice-member-flags">{member.mic_muted && <MicOff size={13} title="Muted" aria-label="Muted"/>}{member.deafened && <VolumeX size={13} title="Deafened" aria-label="Deafened"/>}</span><i title="Connected"/></div>)}</div>}
+        </div>)}
+        {!voiceChannels.length && <div className="empty-sidebar voice-empty-sidebar">No voice rooms yet.</div>}
+      </>}
+      <div className="sidebar-spacer"/>
+      {/* v1.22.1: removed the legacy connection card; the Discord-style panel below is the single voice panel. */}
+      {joinedVoiceChannelId && <div className="nexora-discord-voice-panel">
+        <div className="nexora-discord-voice-status">
+          <span className="nexora-discord-voice-waves"><AudioLines size={18}/></span>
+          <span className="nexora-discord-voice-status-copy"><strong>{voicePresenceStatus === 'connected' ? 'Voice Connected' : voicePresenceStatus === 'connecting' ? 'Connecting…' : 'Voice connection issue'}</strong><small>{channels.find(channel => channel.id === joinedVoiceChannelId)?.name || 'Voice room'} / {activeCommunity?.name || 'Community'}</small></span>
+          <span className="nexora-discord-voice-activity" title={`${voiceMembers.length} connected`}><AudioLines size={19}/></span>
+          <button type="button" className="nexora-discord-disconnect" title="Disconnect" aria-label="Disconnect from voice" onClick={leaveVoiceRoom}><PhoneOff size={17}/></button>
+        </div>
+        <div className="nexora-discord-voice-actions">
+          <button type="button" title="Camera controls coming soon" onClick={() => setNotice('Camera sharing is coming soon to Nexora.')}><VideoOff size={19}/></button>
+          <button type="button" title="Screen sharing coming soon" onClick={() => setNotice('Screen sharing is coming soon to Nexora.')}><MonitorUp size={19}/></button>
+          <button type="button" title="Activities coming soon" onClick={() => setNotice('Voice activities are coming soon to Nexora.')}><Sparkles size={19}/></button>
+          <button type="button" title="Soundboard coming soon" onClick={() => setNotice('The voice soundboard is coming soon to Nexora.')}><Volume2 size={19}/></button>
+        </div>
+      </div>}
+      <div className="nexora-account-menu-wrap nexora-discord-account-wrap">
+        {accountMenuOpen && <div className="nexora-account-dropdown">
+          <div className="nexora-account-dropdown-heading"><strong>{profile?.display_name || 'Nexora user'}</strong><small>{userTagLabel(profile?.user_tag)} · {userRole ? userRole.toUpperCase() : 'MEMBER'}</small></div>
+          <button type="button" onClick={() => { setSelectedProfile({ ...profile, id: session.user.id, email: session.user.email }); setAccountMenuOpen(false) }}><Users size={16}/> My Profile</button>
+          <button type="button" className={mainView === 'voice-settings' ? 'active' : ''} onClick={() => { setMainView('voice-settings'); setAccountMenuOpen(false); setSelectedProfile(null); setVoiceSettingsError('') }}><AudioLines size={16}/> Voice Settings</button>
+          {['owner', 'admin', 'moderator'].includes(userRole) && <button type="button" className={mainView === 'admin' ? 'active' : ''} onClick={() => { setMainView('admin'); setActiveDm(null); setAccountMenuOpen(false) }}><ShieldCheck size={16}/> Admin Dashboard</button>}
+          <button type="button" className="nexora-account-signout" onClick={() => { setAccountMenuOpen(false); signOut() }}><LogOut size={16}/> Sign Out</button>
+        </div>}
+        <div className="nexora-discord-user-bar">
+          <button type="button" className="nexora-discord-user-identity" aria-expanded={accountMenuOpen} onClick={() => setAccountMenuOpen(open => !open)}>
+            <Avatar name={profile?.display_name} url={profile?.avatar_url} className="violet"/>
+            <span><strong>{profile?.display_name || 'Nexora user'}</strong><small>{userTagLabel(profile?.user_tag)}</small></span>
+          </button>
+          <div className="nexora-discord-user-controls">
+            {joinedVoiceChannelId && <>
+              <button type="button" className={voiceMicMuted ? 'is-muted' : ''} disabled={voiceDeafened} title={voiceDeafened ? 'Undeafen before unmuting' : voiceMicMuted ? 'Unmute microphone' : 'Mute microphone'} aria-label={voiceDeafened ? 'Undeafen before unmuting' : voiceMicMuted ? 'Unmute microphone' : 'Mute microphone'} onClick={toggleVoiceMic}>{voiceMicMuted ? <MicOff size={18}/> : <Mic size={18}/>}</button>
+              <button type="button" className={voiceDeafened ? 'is-deafened' : ''} title={voiceDeafened ? 'Undeafen' : 'Deafen'} aria-label={voiceDeafened ? 'Undeafen' : 'Deafen'} onClick={toggleVoiceDeafen}>{voiceDeafened ? <VolumeX size={18}/> : <Headphones size={18}/>}</button>
+            </>}
+            <button type="button" title="Voice Settings" aria-label="Voice Settings" onClick={() => { setMainView('voice-settings'); setAccountMenuOpen(false); setSelectedProfile(null); setVoiceSettingsError('') }}><Settings size={19}/></button>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <section className={`chat-panel ${mainView === 'voice-settings' ? 'nexora-chat-panel-voice-settings' : ''}`}>
+      {mainView === 'voice-settings' ? <>
+        <header className="chat-header nexora-user-settings-header"><div className="channel-heading"><Settings size={20}/><strong>User Settings</strong><span className="header-separator"/><span className="channel-description">Personal preferences</span></div><button type="button" className="nexora-settings-close" aria-label="Close settings" title="Close settings" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl(''); setMainView(joinedVoiceChannelId ? 'voice-room' : 'channels') }}><X size={19}/></button></header>
+        <div className="nexora-voice-settings-page">
+          <aside className="nexora-voice-settings-nav nexora-user-settings-nav">
+            <div className="nexora-voice-settings-brand"><span><Settings size={18}/></span><div><strong>USER SETTINGS</strong><small>Manage your Nexora experience</small></div></div>
+            <div className="nexora-user-settings-group"><span>MY ACCOUNT</span>
+              <button type="button" className={userSettingsTab === 'account' ? 'active' : ''} onClick={() => setUserSettingsTab('account')}><Users size={15}/> My Account</button>
+              <button type="button" disabled><Info size={15}/> Profiles <small>Coming soon</small></button>
+              <button type="button" className={userSettingsTab === 'privacy' ? 'active' : ''} onClick={() => setUserSettingsTab('privacy')}><ShieldCheck size={15}/> Privacy &amp; Safety</button>
+              <button type="button" className={userSettingsTab === 'security' ? 'active' : ''} onClick={() => setUserSettingsTab('security')}><ShieldAlert size={15}/> Security</button>
+              <button type="button" className={userSettingsTab === 'premium' ? 'active' : ''} onClick={() => setUserSettingsTab('premium')}><Sparkles size={15}/> Nexora Plus</button>
+              <button type="button" disabled><ClipboardList size={15}/> Authorized Apps <small>Coming soon</small></button>
+            </div>
+            <div className="nexora-user-settings-group"><span>APP SETTINGS</span>
+              <button type="button" className={userSettingsTab === 'notifications' ? 'active' : ''} onClick={() => setUserSettingsTab('notifications')}><Bell size={15}/> Notifications</button>
+              <button type="button" disabled><MessageSquare size={15}/> Chat &amp; Messages <small>Coming soon</small></button>
+              <button type="button" disabled><Sparkles size={15}/> Appearance <small>Coming soon</small></button>
+              <button type="button" disabled><Settings size={15}/> Accessibility <small>Coming soon</small></button>
+              <button type="button" className={userSettingsTab === 'voice' ? 'active' : ''} onClick={() => setUserSettingsTab('voice')}><Mic size={15}/> Voice &amp; Video</button>
+              <button type="button" disabled><Zap size={15}/> Advanced <small>Coming soon</small></button>
+            </div>
+            <div className="nexora-voice-settings-nav-note">Voice settings are saved on this device.</div>
+          </aside>
+          {userSettingsTab === 'premium' ? <section className="nexora-voice-settings-content nexora-plus-settings-content">
+            <div className="nexora-voice-settings-heading"><span>NEXORA MEMBERSHIP</span><h1>Nexora Plus</h1><p>Choose the membership that unlocks extra ways to personalize Nexora. Payments are not enabled yet.</p></div>
+            <section className="nexora-account-card nexora-plus-current-card">
+              <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">YOUR MEMBERSHIP</span><h2>{premiumMembershipActive ? (premiumMembership.plan === 'plus_max' ? 'Nexora Plus Max' : 'Nexora Plus') : 'Free membership'}</h2><p>{premiumMembershipActive ? 'Your premium entitlements are active on this account.' : 'You are currently using the standard Nexora experience.'}</p></div><span className={premiumMembershipActive ? 'nexora-plus-status active' : 'nexora-plus-status'}>{premiumMembershipActive ? 'ACTIVE' : 'FREE'}</span></div>
+              {premiumMembershipLoading ? <p className="nexora-plus-muted">Loading membership…</p> : premiumMembershipActive ? <div className="nexora-plus-membership-meta"><span>Plan: <strong>{premiumMembership.plan === 'plus_max' ? 'Plus Max' : 'Plus'}</strong></span><span>Granted: <strong>{premiumMembership.source === 'admin' ? 'By Nexora staff' : 'Subscription'}</strong></span></div> : <p className="nexora-plus-muted">A Nexora Owner or Admin can grant a membership while subscriptions are being prepared.</p>}
+            </section>
+            <div className="nexora-plus-plan-grid">
+              <article className={premiumMembershipActive && premiumMembership.plan === 'plus' ? 'nexora-plus-plan is-current' : 'nexora-plus-plan'}>
+                <div className="nexora-plus-plan-top"><span className="nexora-plus-plan-icon"><Sparkles size={19}/></span><span className="nexora-plus-plan-label">CLASSIC</span></div>
+                <h2>Nexora Plus</h2><p className="nexora-plus-plan-subtitle">The classic premium experience for your Nexora identity.</p>
+                <ul><li>Animated GIF profile pictures</li><li>Premium membership status</li></ul>
+                <span className="nexora-plus-plan-foot">Classic perks · Violet, Ocean and Sunset themes plus premium avatar decorations</span>
+              </article>
+              <article className={premiumMembershipActive && premiumMembership.plan === 'plus_max' ? 'nexora-plus-plan is-current max' : 'nexora-plus-plan max'}>
+                <div className="nexora-plus-plan-top"><span className="nexora-plus-plan-icon"><Crown size={19}/></span><span className="nexora-plus-plan-label">NITRO GAMING</span></div>
+                <h2>Nexora Plus Max</h2><p className="nexora-plus-plan-subtitle">The full Nexora experience, with every Plus perk and Max-exclusive upgrades.</p>
+                <ul><li>Everything included in Nexora Plus</li><li>Animated profile banners</li><li>Animated icons for communities you own</li><li>Exclusive Aurora and Prism profile themes</li></ul>
+                <span className="nexora-plus-plan-foot">Max perks · Extra emoji, stickers and gaming upgrades are planned, not enabled yet</span>
+              </article>
+            </div>
+            {['owner', 'admin'].includes(userRole) && <section className="nexora-account-card nexora-plus-admin-card">
+              <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">STAFF CONTROLS</span><h2>Manage memberships</h2><p>Grant or revoke either plan. Only Nexora Owner and Admin accounts can use these controls.</p></div></div>
+              <div className="nexora-plus-admin-form">
+                <label>MEMBER<select value={premiumTargetUserId} onChange={event => setPremiumTargetUserId(event.target.value)}><option value="">Choose a member</option>{allMembers.map(member => <option key={member.id} value={member.id}>{member.display_name || 'Nexora member'} · {userTagLabel(member.user_tag)}</option>)}</select></label>
+                <label>PLAN<select value={premiumSelectedPlan} onChange={event => setPremiumSelectedPlan(event.target.value)}><option value="plus">Nexora Plus</option><option value="plus_max">Nexora Plus Max</option></select></label>
+                <div className="nexora-plus-admin-actions"><button type="button" onClick={() => managePremiumMembership(true)} disabled={!premiumTargetUserId || premiumMembershipBusy}>{premiumMembershipBusy ? 'Saving…' : 'Grant membership'}</button><button type="button" className="danger" onClick={() => managePremiumMembership(false)} disabled={!premiumTargetUserId || premiumMembershipBusy}>Revoke membership</button></div>
+              </div>
+              <div className="nexora-plus-admin-list"><div className="nexora-plus-admin-list-heading"><strong>Membership records</strong><span>{premiumMemberships.length}</span></div>{premiumMembershipLoading ? <p className="nexora-plus-muted">Loading records…</p> : premiumMemberships.length ? premiumMemberships.map(item => { const member = allMembers.find(entry => entry.id === item.user_id); return <div className="nexora-plus-admin-row" key={item.user_id}><div><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)} · {item.plan === 'plus_max' ? 'Plus Max' : 'Plus'}</small></div><span className={item.status === 'active' ? 'active' : 'revoked'}>{item.status}</span></div> }) : <p className="nexora-plus-muted">No membership records yet.</p>}</div>
+            </section>}
+            <p className="nexora-plus-footer">Memberships are currently granted by staff. Payment subscriptions will be added separately; no payment details are collected or processed by this version.</p>
+          </section> : userSettingsTab === 'security' ? <section className="nexora-voice-settings-content nexora-account-settings-content">
+            <div className="nexora-voice-settings-heading"><span>MY ACCOUNT</span><h1>Security &amp; Sessions</h1><p>Review this sign-in and control access to your Nexora account.</p></div>
+            <section className="nexora-account-card nexora-security-card">
+              <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">CURRENT SESSION</span><h2>This device</h2><p>You are currently signed in as {session?.user?.email || 'your Nexora account'}.</p></div><span className="nexora-security-session-status"><i/> Active</span></div>
+              <div className="nexora-account-detail-list">
+                <div className="nexora-account-detail"><span>SESSION STATUS</span><strong>Active on this device</strong><small>This is the session currently being used by Nexora.</small></div>
+                <div className="nexora-account-detail"><span>ACCOUNT LAST SIGN-IN</span><strong>{session?.user?.last_sign_in_at ? new Date(session.user.last_sign_in_at).toLocaleString() : 'Not available'}</strong><small>Supabase account sign-in timestamp.</small></div>
+                <div className="nexora-account-detail"><span>SESSION EXPIRATION</span><strong>{session?.expires_at ? new Date(session.expires_at * 1000).toLocaleString() : 'Managed automatically'}</strong><small>The session may refresh automatically while you remain signed in.</small></div>
+              </div>
+            </section>
+            <section className="nexora-account-card nexora-security-card">
+              <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">SESSION MANAGEMENT</span><h2>Manage other devices</h2><p>Revoke Nexora sign-ins on devices you are no longer using.</p></div></div>
+              <div className="nexora-security-session-action">
+                <div><strong>Sign out other devices</strong><small>Keep this device signed in and end your other active Nexora sessions.</small></div>
+                <button type="button" className="nexora-security-submit" onClick={signOutOtherSessions} disabled={securitySessionBusy}>{securitySessionBusy ? 'Working…' : 'Sign Out Other Devices'}</button>
+              </div>
+              <div className="nexora-security-session-action is-danger">
+                <div><strong>Sign out everywhere</strong><small>End all Nexora sessions, including the session on this device.</small></div>
+                <button type="button" className="nexora-security-submit" onClick={signOutEverywhere} disabled={securitySessionBusy}>{securitySessionBusy ? 'Working…' : 'Sign Out All Devices'}</button>
+              </div>
+              <p className="nexora-security-session-note">For security, this app can show the current session but cannot retrieve a full device-by-device session list from the public Supabase client. The sign-out controls revoke sessions directly through Supabase authentication.</p>
+            </section>
+          </section> : userSettingsTab === 'notifications' ? <section className="nexora-voice-settings-content nexora-notifications-settings-content">
+            <div className="nexora-voice-settings-heading"><span>APP SETTINGS</span><h1>Notifications</h1><p>Choose when Nexora alerts you about new messages.</p></div>
+            <section className="nexora-audio-card nexora-notification-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Bell size={19}/></span><div><h2>Desktop Notifications</h2><p>Show a system notification when Nexora is in the background.</p></div></div>
+              <div className="nexora-notification-permission-row"><div><strong>Browser permission</strong><small>{notificationPermission === 'granted' ? 'Permission granted' : notificationPermission === 'denied' ? 'Blocked by browser settings' : notificationPermission === 'unsupported' ? 'Not supported in this environment' : 'Permission not requested yet'}</small></div><button type="button" onClick={enableDesktopNotifications} disabled={notificationPermission === 'unsupported' || notificationPermission === 'granted'}>{notificationPermission === 'granted' ? 'Enabled' : notificationPermission === 'denied' ? 'Permission blocked' : 'Enable notifications'}</button></div>
+              <label className="nexora-notification-toggle"><span><strong>Desktop message notifications</strong><small>Display a notification when a new message arrives while Nexora is not focused.</small></span><input type="checkbox" checked={notificationSettings.desktopNotifications} onChange={event => updateNotificationSetting('desktopNotifications', event.target.checked)} disabled={notificationPermission !== 'granted'}/><i/></label>
+            </section>
+            <section className="nexora-audio-card nexora-notification-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Volume2 size={19}/></span><div><h2>Message Sounds</h2><p>Play a short sound when a new message needs your attention.</p></div></div>
+              <label className="nexora-notification-toggle"><span><strong>Play message sounds</strong><small>Play a sound when a new message arrives outside the conversation you're viewing.</small></span><input type="checkbox" checked={notificationSettings.messageSounds} onChange={event => updateNotificationSetting('messageSounds', event.target.checked)}/><i/></label>
+              <div className="nexora-notification-test-row"><span>Preview the notification sound.</span><button type="button" onClick={playMessageNotificationSound}><Volume2 size={15}/> Test sound</button></div>
+            </section>
+            <section className="nexora-audio-card nexora-notification-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><MessageSquare size={19}/></span><div><h2>Notify Me About</h2><p>Choose which kinds of messages can trigger alerts.</p></div></div>
+              <label className="nexora-notification-toggle"><span><strong>Direct messages</strong><small>Alerts for messages from your friends and conversations.</small></span><input type="checkbox" checked={notificationSettings.directMessages} onChange={event => updateNotificationSetting('directMessages', event.target.checked)}/><i/></label>
+              <label className="nexora-notification-toggle"><span><strong>Server messages</strong><small>Alerts for messages in community text channels.</small></span><input type="checkbox" checked={notificationSettings.serverMessages} onChange={event => updateNotificationSetting('serverMessages', event.target.checked)}/><i/></label>
+            </section>
+            <div className="nexora-notification-settings-footer">Notification preferences are saved on this device. Nexora listens for new messages your account is allowed to receive. Desktop alerts require browser permission and appear only when Nexora is not focused.</div>
+          </section> : userSettingsTab === 'privacy' ? <section className="nexora-voice-settings-content nexora-privacy-settings-content">
+            <div className="nexora-voice-settings-heading"><span>MY ACCOUNT</span><h1>Privacy &amp; Safety</h1><p>Manage who you have blocked on Nexora. Blocked members cannot send you friend requests or direct messages.</p></div>
+            <section className="nexora-audio-card nexora-privacy-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><ShieldCheck size={19}/></span><div><h2>Who can contact you?</h2><p>Choose who can send you friend requests and start new direct conversations.</p></div></div>
+              <div className="nexora-privacy-preference">
+                <label htmlFor="nexora-friend-request-policy"><strong>Friend requests</strong><small>Control who can add you as a friend.</small></label>
+                <select id="nexora-friend-request-policy" value={privacySettings.friend_request_policy} disabled={privacySettingsSaving} onChange={event => savePrivacySettings({ ...privacySettings, friend_request_policy: event.target.value })}>
+                  <option value="everyone">Everyone</option>
+                  <option value="nobody">Nobody</option>
+                </select>
+              </div>
+              <div className="nexora-privacy-preference">
+                <label htmlFor="nexora-dm-policy"><strong>New direct messages</strong><small>Control who can start a new direct conversation with you.</small></label>
+                <select id="nexora-dm-policy" value={privacySettings.dm_policy} disabled={privacySettingsSaving} onChange={event => savePrivacySettings({ ...privacySettings, dm_policy: event.target.value })}>
+                  <option value="everyone">Everyone</option>
+                  <option value="friends">Friends only</option>
+                  <option value="nobody">Nobody</option>
+                </select>
+              </div>
+              <div className="nexora-privacy-save-note">{privacySettingsSaving ? 'Saving your preferences…' : 'Changes are saved automatically and enforced by the database.'}</div>
+            </section>
+            <section className="nexora-audio-card nexora-privacy-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><ShieldCheck size={19}/></span><div><h2>Block a member</h2><p>Blocking removes your friendship and existing direct conversation with that member.</p></div></div>
+              <div className="nexora-privacy-add-row">
+                <select value={blockTargetId} onChange={event => setBlockTargetId(event.target.value)}>
+                  <option value="">Choose a member…</option>
+                  {allMembers.filter(member => member.id !== session?.user?.id && !blockedUsers.some(item => item.blocked_user_id === member.id)).map(member => <option key={member.id} value={member.id}>{member.display_name || 'Nexora member'}{member.user_tag ? ` #${member.user_tag}` : ''}</option>)}
+                </select>
+                <button type="button" disabled={!blockTargetId} onClick={() => blockUser(blockTargetId)}><ShieldCheck size={15}/> Block member</button>
+              </div>
+              <div className="nexora-privacy-blocked-heading"><strong>Blocked members</strong><span>{blockedUsers.length}</span></div>
+              {blockedUsers.length === 0 ? <div className="nexora-privacy-empty">You haven't blocked anyone.</div> : <div className="nexora-privacy-blocked-list">
+                {blockedUsers.map(item => {
+                  const member = allMembers.find(person => person.id === item.blocked_user_id)
+                  return <div className="nexora-privacy-blocked-user" key={item.id}><div><strong>{member?.display_name || 'Nexora member'}</strong><small>{member?.user_tag ? `#${member.user_tag}` : 'Blocked account'}</small></div><button type="button" onClick={() => unblockUser(item.blocked_user_id)}>Unblock</button></div>
+                })}
+              </div>}
+            </section>
+            <div className="nexora-notification-settings-footer">Blocking is enforced by the database for friend requests, new direct conversations, and direct messages. Unblocking does not automatically restore deleted friendships or conversations.</div>
+          </section> : userSettingsTab === 'account' ? <section className="nexora-voice-settings-content nexora-account-settings-content">
+            {profileEditorOpen ? <form className="nexora-editor-card nexora-settings-profile-editor" onSubmit={saveProfile}>
+              <div className="nexora-settings-editor-top"><div className="nexora-editor-heading"><span>MY ACCOUNT</span><h2>Edit Profile</h2><p>Customize how your profile appears to other Nexora members.</p></div><button type="button" className="nexora-settings-editor-back" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl('') }}>Back to account</button></div>
+              <div className="nexora-settings-editor-preview">
+                <Avatar name={editDisplayName || profile?.display_name || 'Nexora user'} url={profile?.avatar_url} className="nexora-account-avatar" decoration={editAvatarDecoration}/>
+                <div><strong>{editDisplayName || 'Your display name'}</strong><span>{userTagLabel(profile?.user_tag)}</span><small>Profile preview</small></div>
+              </div>
+              <section className="nexora-decoration-picker">
+                <div className="nexora-decoration-picker-heading"><div><strong>Avatar decorations</strong><small>Choose a frame and preview it on your profile picture.</small></div><span>{isNexoraPlusMax ? 'PLUS MAX' : isNexoraPlus ? 'PLUS' : 'FREE'}</span></div>
+                <div className="nexora-decoration-options">
+                  <button type="button" className={editAvatarDecoration === 'none' ? 'selected' : ''} onClick={() => setEditAvatarDecoration('none')}><Avatar name="N" className="nexora-decoration-option-avatar"/><strong>None</strong><small>Default</small></button>
+                  <button type="button" className={editAvatarDecoration === 'classic' ? 'selected' : ''} onClick={() => setEditAvatarDecoration('classic')}><Avatar name="N" className="nexora-decoration-option-avatar" decoration="classic"/><strong>Classic Ring</strong><small>Free</small></button>
+                  <button type="button" className={editAvatarDecoration === 'pulse' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditAvatarDecoration('pulse')}><Avatar name="N" className="nexora-decoration-option-avatar" decoration="pulse"/><strong>Violet Pulse</strong><small>{isNexoraPlus ? 'Plus' : 'Requires Plus'}</small></button>
+                  <button type="button" className={editAvatarDecoration === 'aurora' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditAvatarDecoration('aurora')}><Avatar name="N" className="nexora-decoration-option-avatar" decoration="aurora"/><strong>Aurora</strong><small>{isNexoraPlus ? 'Plus' : 'Requires Plus'}</small></button>
+                  <button type="button" className={editAvatarDecoration === 'prism' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditAvatarDecoration('prism')}><Avatar name="N" className="nexora-decoration-option-avatar" decoration="prism"/><strong>Prism</strong><small>{isNexoraPlusMax ? 'Plus Max' : 'Requires Plus Max'}</small></button>
+                </div>
+              </section>
+              <section className="nexora-decoration-picker nexora-profile-effects-picker">
+                <div className="nexora-decoration-picker-heading"><div><strong>Custom profile effects</strong><small>Add a subtle animated effect around your profile card.</small></div><span>{isNexoraPlusMax ? 'PLUS MAX' : isNexoraPlus ? 'PLUS' : 'FREE'}</span></div>
+                <div className="nexora-effect-options">
+                  <button type="button" className={editProfileEffect === 'none' ? 'selected' : ''} onClick={() => setEditProfileEffect('none')}><span className="nexora-effect-swatch effect-none"/><strong>None</strong><small>Free</small></button>
+                  <button type="button" className={editProfileEffect === 'shimmer' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditProfileEffect('shimmer')}><span className="nexora-effect-swatch effect-shimmer"/><strong>Shimmer</strong><small>{isNexoraPlus ? 'Plus' : 'Requires Plus'}</small></button>
+                  <button type="button" className={editProfileEffect === 'orbit' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditProfileEffect('orbit')}><span className="nexora-effect-swatch effect-orbit"/><strong>Orbit</strong><small>{isNexoraPlus ? 'Plus' : 'Requires Plus'}</small></button>
+                  <button type="button" className={editProfileEffect === 'nova' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileEffect('nova')}><span className="nexora-effect-swatch effect-nova"/><strong>Nova</strong><small>{isNexoraPlusMax ? 'Plus Max' : 'Requires Plus Max'}</small></button>
+                  <button type="button" className={editProfileEffect === 'galaxy' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileEffect('galaxy')}><span className="nexora-effect-swatch effect-galaxy"/><strong>Galaxy</strong><small>{isNexoraPlusMax ? 'Plus Max' : 'Requires Plus Max'}</small></button>
+                </div>
+                <div className={`nexora-effect-live-preview profile-effect-${editProfileEffect}`}><span>PROFILE EFFECT PREVIEW</span><strong>{editDisplayName || profile?.display_name || 'Your profile'}</strong></div>
+              </section>
+              <section className="nexora-profile-theme-picker">
+                <div className="nexora-decoration-picker-heading"><div><strong>Profile themes</strong><small>Choose the look shown on your Nexora profile.</small></div><span>{isNexoraPlusMax ? 'PLUS MAX' : isNexoraPlus ? 'PLUS' : 'FREE'}</span></div>
+                <div className="nexora-profile-theme-options">
+                  <button type="button" className={editProfileTheme === 'default' ? 'selected' : ''} onClick={() => setEditProfileTheme('default')}><span className="nexora-theme-swatch theme-default"/><strong>Classic</strong><small>Free</small></button>
+                  <button type="button" className={editProfileTheme === 'violet' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditProfileTheme('violet')}><span className="nexora-theme-swatch theme-violet"/><strong>Violet</strong><small>{isNexoraPlus ? 'Plus' : 'Requires Plus'}</small></button>
+                  <button type="button" className={editProfileTheme === 'ocean' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditProfileTheme('ocean')}><span className="nexora-theme-swatch theme-ocean"/><strong>Ocean</strong><small>{isNexoraPlus ? 'Plus' : 'Requires Plus'}</small></button>
+                  <button type="button" className={editProfileTheme === 'sunset' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditProfileTheme('sunset')}><span className="nexora-theme-swatch theme-sunset"/><strong>Sunset</strong><small>{isNexoraPlus ? 'Plus' : 'Requires Plus'}</small></button>
+                  <button type="button" className={editProfileTheme === 'aurora' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileTheme('aurora')}><span className="nexora-theme-swatch theme-aurora"/><strong>Aurora</strong><small>{isNexoraPlusMax ? 'Plus Max' : 'Requires Plus Max'}</small></button>
+                  <button type="button" className={editProfileTheme === 'prism' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileTheme('prism')}><span className="nexora-theme-swatch theme-prism"/><strong>Prism</strong><small>{isNexoraPlusMax ? 'Plus Max' : 'Requires Plus Max'}</small></button>
+                </div>
+                <div className={`nexora-theme-live-preview profile-theme-${editProfileTheme}`}><div className="nexora-theme-preview-banner"/><div><strong>{editDisplayName || profile?.display_name || 'Your profile'}</strong><small>Live theme preview</small></div></div>
+              </section>
+              <div className="nexora-editor-banner-row"><div><strong>Profile banner</strong><small>{bannerDraftFile ? 'New image preview — not uploaded yet' : profile?.banner_url ? 'Drag the image to reposition it' : 'Choose an image, then adjust its position'}</small></div><button type="button" className="nexora-editor-banner-button" onClick={() => bannerInputRef.current?.click()}>{bannerDraftFile || profile?.banner_url ? 'Choose another image' : 'Choose image'}</button></div>
+              <div className={`nexora-banner-adjust-preview ${bannerPreviewImage ? 'has-image' : 'is-empty'}`} style={bannerPreviewStyle} onPointerDown={startBannerDrag} onPointerMove={moveBannerDrag} onPointerUp={stopBannerDrag} onPointerCancel={stopBannerDrag} title={bannerPreviewImage ? 'Drag to reposition your banner' : 'Choose a banner image first'}>
+                {!bannerPreviewImage && <span>Your banner preview will appear here</span>}
+                {bannerPreviewImage && <span className="nexora-banner-drag-hint">↔ Drag to reposition</span>}
+              </div>
+              <div className="nexora-banner-controls">
+                <label>ZOOM <strong>{Math.round(bannerAdjust.zoom * 100)}%</strong><input type="range" min="1" max="2.5" step="0.05" value={bannerAdjust.zoom} onChange={event => setBannerAdjust(current => ({ ...current, zoom: Number(event.target.value) }))} disabled={!bannerPreviewImage}/></label>
+                <button type="button" className="nexora-editor-cancel" onClick={() => setBannerAdjust({ x: 50, y: 50, zoom: 1 })} disabled={!bannerPreviewImage}>Reset position</button>
+              </div>
+              <label>DISPLAY NAME<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={32} required/></label>
+              <label>ABOUT ME<textarea value={editAboutMe} onChange={event => setEditAboutMe(event.target.value)} maxLength={190} rows={4} placeholder="Tell the community a little about yourself…"/></label>
+              <section className="nexora-profile-showcase-editor">
+                <div className="nexora-decoration-picker-heading"><div><strong>Profile showcase</strong><small>Show people what you enjoy. Add up to five items in each list, separated by commas.</small></div><span>FREE</span></div>
+                <label>FAVORITE GAMES<input value={editFavoriteGames} onChange={event => setEditFavoriteGames(event.target.value)} maxLength={180} placeholder="Minecraft, Valorant, Roblox…"/></label>
+                <label>FAVORITE ACTIVITIES<input value={editFavoriteActivities} onChange={event => setEditFavoriteActivities(event.target.value)} maxLength={180} placeholder="Drawing, coding, music…"/></label>
+                 <div className="nexora-showcase-badge-note"><Sparkles size={14}/> Badges are earned through XP or awarded by Nexora staff. You cannot assign your own badge.</div>
+                <div className="nexora-showcase-order"><strong>SECTION ORDER</strong><small>Choose the order shown on your profile.</small>
+                  {editShowcaseOrder.map((section, index) => <div key={section}><span>{({ about: 'About Me', games: 'Favorite Games', activities: 'Favorite Activities' })[section]}</span><div><button type="button" onClick={() => moveShowcaseSection(section, -1)} disabled={index === 0} aria-label={`Move ${section} up`}>↑</button><button type="button" onClick={() => moveShowcaseSection(section, 1)} disabled={index === editShowcaseOrder.length - 1} aria-label={`Move ${section} down`}>↓</button></div></div>)}
+                </div>
+              </section>
+              <label>CUSTOM STATUS<input value={editCustomStatus} onChange={event => setEditCustomStatus(event.target.value)} maxLength={60} placeholder="What are you up to?"/></label>
+              <div className="nexora-editor-footer"><span>{bannerDraftFile ? 'Banner uploads only when you save · ' : ''}{editAboutMe.length}/190 · {editCustomStatus.length}/60</span><button type="button" className="nexora-editor-cancel" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl('') }}>Cancel</button><button type="submit" className="nexora-editor-save" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save changes'}</button></div>
+            </form> : <>
+              <div className="nexora-voice-settings-heading"><span>MY ACCOUNT</span><h1>Account Information</h1><p>Manage your Nexora identity and the details connected to your account.</p></div>
+              <section className="nexora-account-card">
+                <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">PROFILE</span><h2>Your Nexora identity</h2><p>This is how other members see you across Nexora.</p></div><button type="button" onClick={openOwnProfileEditor}>Edit Profile</button></div>
+                <div className="nexora-account-identity">
+                  <div className="nexora-account-avatar-wrap"><Avatar name={profile?.display_name || 'Nexora user'} url={profile?.avatar_url} className="nexora-account-avatar"/><button type="button" onClick={() => avatarInputRef.current?.click()} disabled={uploadingAvatar}>{uploadingAvatar ? 'Uploading…' : 'Change avatar'}</button></div>
+                  <div className="nexora-account-identity-copy"><strong>{profile?.display_name || 'Nexora user'}</strong><span>{userTagLabel(profile?.user_tag)}</span><small>Your display name and profile details are visible to other Nexora members.</small></div>
+                </div>
+              </section>
+              <section className="nexora-account-card">
+                <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">ACCOUNT DETAILS</span><h2>Personal information</h2><p>Information associated with your signed-in account.</p></div></div>
+                <div className="nexora-account-detail-list">
+                  <div className="nexora-account-detail"><span>EMAIL ADDRESS</span><strong>{session?.user?.email || 'Not available'}</strong><small>Your sign-in email address.</small></div>
+                  <div className="nexora-account-detail"><span>DISPLAY NAME</span><strong>{profile?.display_name || 'Nexora user'}</strong><small>Change this from the Edit Profile button above.</small></div>
+                  <div className="nexora-account-detail"><span>NEXORA TAG</span><strong>{userTagLabel(profile?.user_tag)}</strong><small>Share this tag so friends can find the right account.</small></div>
+                </div>
+              </section>
+              <section className="nexora-account-card nexora-security-card">
+                <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">SECURITY</span><h2>Change password</h2><p>Confirm your current password before choosing a new one.</p></div></div>
+                <form className="nexora-security-form" onSubmit={changeAccountPassword}>
+                  <label className="nexora-security-field">CURRENT PASSWORD<input type="password" autoComplete="current-password" value={securityPasswordCurrent} onChange={event => setSecurityPasswordCurrent(event.target.value)} required/></label>
+                  <label className="nexora-security-field">NEW PASSWORD<input type="password" autoComplete="new-password" value={securityPasswordNew} onChange={event => setSecurityPasswordNew(event.target.value)} minLength={8} required/></label>
+                  <label className="nexora-security-field">CONFIRM NEW PASSWORD<input type="password" autoComplete="new-password" value={securityPasswordConfirm} onChange={event => setSecurityPasswordConfirm(event.target.value)} minLength={8} required/></label>
+                  <div className="nexora-security-form-actions"><button type="submit" className="nexora-security-submit" disabled={securityPasswordBusy || !securityPasswordCurrent || !securityPasswordNew || !securityPasswordConfirm}>{securityPasswordBusy ? 'Updating…' : 'Update Password'}</button></div>
+                  {securityPasswordError && <p className="nexora-security-feedback is-error" role="alert">{securityPasswordError}</p>}
+                  {securityPasswordMessage && <p className="nexora-security-feedback is-success" role="status">{securityPasswordMessage}</p>}
+                </form>
+              </section>
+              <section className="nexora-account-card nexora-security-card">
+                <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">SECURITY</span><h2>Change email address</h2><p>Current email: {session?.user?.email || 'Not available'}</p></div></div>
+                <form className="nexora-security-form" onSubmit={changeAccountEmail}>
+                  <label className="nexora-security-field">CURRENT PASSWORD<input type="password" autoComplete="current-password" value={securityEmailCurrentPassword} onChange={event => setSecurityEmailCurrentPassword(event.target.value)} required/></label>
+                  <label className="nexora-security-field">NEW EMAIL ADDRESS<input type="email" autoComplete="email" value={securityEmailNew} onChange={event => setSecurityEmailNew(event.target.value)} required/></label>
+                  <label className="nexora-security-field">CONFIRM NEW EMAIL<input type="email" autoComplete="email" value={securityEmailConfirm} onChange={event => setSecurityEmailConfirm(event.target.value)} required/></label>
+                  <div className="nexora-security-form-actions"><button type="submit" className="nexora-security-submit" disabled={securityEmailBusy || !securityEmailCurrentPassword || !securityEmailNew || !securityEmailConfirm}>{securityEmailBusy ? 'Sending…' : 'Request Email Change'}</button></div>
+                  {securityEmailError && <p className="nexora-security-feedback is-error" role="alert">{securityEmailError}</p>}
+                  {securityEmailMessage && <p className="nexora-security-feedback is-success" role="status">{securityEmailMessage}</p>}
+                </form>
+              </section>
+              <div className="nexora-account-settings-footer">Your account is secured by Supabase authentication. Never share your password or sign-in codes with anyone.</div>
+            </>}
+          </section> : <section className="nexora-voice-settings-content">
+            <div className="nexora-voice-settings-heading"><span>VOICE &amp; VIDEO</span><h1>Audio Settings</h1><p>Choose your microphone and speakers, adjust levels, and fine-tune how Nexora processes your voice.</p></div>
+            <div className="nexora-voice-settings-grid">
+              <section className="nexora-audio-card nexora-audio-device-card">
+                <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Mic size={19}/></span><div><h2>Input Device</h2><p>Microphone used to send your voice</p></div><span className="nexora-audio-live-dot"/></div>
+                <label className="nexora-audio-label">MICROPHONE DEVICE</label>
+                <NexoraSelect ariaLabel="Microphone device" value={voiceAudioSettings.inputDeviceId} onChange={value => updateVoiceAudioSetting('inputDeviceId', value)} options={[{ value: 'default', label: 'Default microphone' }, ...audioInputDevices.filter(device => device.deviceId && device.deviceId !== 'default').map((device, index) => ({ value: device.deviceId, label: device.label || `Microphone ${index + 1}` }))]}/>
+                <div className="nexora-audio-device-foot"><span>{audioDevicesLoading ? 'Scanning devices…' : `${audioInputDevices.length || 0} input device${audioInputDevices.length === 1 ? '' : 's'} detected`}</span><button type="button" onClick={refreshAudioDevices} title="Refresh devices"><RefreshCw size={14}/> Refresh</button></div>
+              </section>
+              <section className="nexora-audio-card nexora-audio-device-card">
+                <div className="nexora-audio-card-heading"><span className="nexora-audio-icon output"><Headphones size={19}/></span><div><h2>Output Device</h2><p>Speakers or headphones for incoming voice</p></div><span className="nexora-audio-live-dot"/></div>
+                <label className="nexora-audio-label">SPEAKER DEVICE</label>
+                <NexoraSelect ariaLabel="Speaker device" value={voiceAudioSettings.outputDeviceId} onChange={value => updateVoiceAudioSetting('outputDeviceId', value)} options={[{ value: 'default', label: 'Default output' }, ...audioOutputDevices.filter(device => device.deviceId && device.deviceId !== 'default').map((device, index) => ({ value: device.deviceId, label: device.label || `Speaker ${index + 1}` }))]}/>
+                <div className="nexora-audio-device-foot"><span>{audioDevicesLoading ? 'Scanning devices…' : `${audioOutputDevices.length || 0} output device${audioOutputDevices.length === 1 ? '' : 's'} detected`}</span><button type="button" onClick={testSpeakers}><Volume2 size={14}/> Test speakers</button></div>
+                {typeof document !== 'undefined' && !('setSinkId' in HTMLMediaElement.prototype) && <small className="nexora-audio-support-note">This environment may only support the system default output.</small>}
+              </section>
+            </div>
+            <section className="nexora-audio-card nexora-audio-level-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><SlidersHorizontal size={19}/></span><div><h2>Input &amp; Output Levels</h2><p>Set comfortable levels for your voice and other people</p></div></div>
+              <div className="nexora-audio-slider-row"><div className="nexora-audio-slider-copy"><label htmlFor="nexora-input-volume">Input Volume</label><small>Microphone sensitivity</small></div><input id="nexora-input-volume" type="range" min="0" max="200" step="1" value={voiceAudioSettings.inputVolume} onChange={event => updateVoiceAudioSetting('inputVolume', Number(event.target.value))}/><output>{voiceAudioSettings.inputVolume}%</output></div>
+              <div className="nexora-audio-slider-row"><div className="nexora-audio-slider-copy"><label htmlFor="nexora-output-volume">Output Volume</label><small>Incoming voice volume</small></div><input id="nexora-output-volume" type="range" min="0" max="100" step="1" value={voiceAudioSettings.outputVolume} onChange={event => updateVoiceAudioSetting('outputVolume', Number(event.target.value))}/><output>{voiceAudioSettings.outputVolume}%</output></div>
+            </section>
+            <section className="nexora-audio-card nexora-audio-test-card">
+              <div className="nexora-audio-test-top"><div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Activity size={19}/></span><div><h2>Microphone Test</h2><p>Speak normally to check your input level</p></div></div><button type="button" className={micTestRunning ? 'testing' : ''} onClick={micTestRunning ? stopMicrophoneTest : startMicrophoneTest}>{micTestRunning ? 'Stop Test' : 'Let’s Check'}</button></div>
+              <div className="nexora-mic-meter" aria-label={`Microphone input level ${micTestLevel}%`}><span style={{ width: `${micTestLevel}%` }}/></div>
+              <div className="nexora-mic-meter-caption"><span>{micTestRunning ? (micTestLevel > 2 ? 'Microphone is picking up sound' : 'Listening… speak into your microphone') : 'Microphone test is stopped'}</span><strong>{micTestRunning ? `${micTestLevel}%` : '—'}</strong></div>
+            </section>
+            <section className="nexora-audio-card nexora-audio-processing-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Sparkles size={19}/></span><div><h2>Voice Processing</h2><p>Optional microphone enhancements</p></div></div>
+              {[
+                ['echoCancellation', 'Echo Cancellation', 'Reduce audio from your speakers being picked up by your microphone.'],
+                ['noiseSuppression', 'Noise Suppression', 'Reduce steady background noise such as fans and room noise.'],
+                ['autoGainControl', 'Automatic Gain Control', 'Let the microphone automatically adjust its input level.']
+              ].map(([key, title, description]) => <label className="nexora-audio-toggle-row" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={Boolean(voiceAudioSettings[key])} onChange={event => updateVoiceAudioSetting(key, event.target.checked)}/><i/></label>)}
+              <div className="nexora-audio-apply-row"><span>{joinedVoiceChannelId ? 'Apply changes to your current voice connection.' : 'Settings will be used the next time you join a voice room.'}</span><button type="button" onClick={applyVoiceAudioSettings} disabled={voiceSettingsApplying}>{voiceSettingsApplying ? <><LoaderCircle size={15} className="spin"/> Applying…</> : <><CheckCircle2 size={15}/> Apply Settings</>}</button></div>
+            </section>
+            {voiceSettingsError && <div className="nexora-audio-error"><AlertCircle size={16}/>{voiceSettingsError}</div>}
+            <div className="nexora-audio-settings-footer">Nexora audio settings are stored locally on this device. Your microphone is only accessed when you test it or join a voice room.</div>
+          </section>}
+        </div>
+      </> : mainView === 'server-settings' ? <>
+        <header className="chat-header"><div className="channel-heading"><Settings size={20}/><strong>Server Settings</strong><span className="header-separator"/><span className="channel-description">{activeCommunity?.name || 'Community'}</span></div><button type="button" className="nexora-settings-back" onClick={() => setMainView('channels')}>Back to server</button></header>
+        <div className="nexora-server-settings">
+          <aside className="nexora-settings-nav"><span className="nexora-settings-nav-title">{activeCommunity?.name || 'SERVER'}</span>{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'overview' ? 'active' : ''} onClick={() => setServerSettingsTab('overview')}><Info size={16}/> Overview</button><button className={serverSettingsTab === 'members' ? 'active' : ''} onClick={() => setServerSettingsTab('members')}><Users size={16}/> Members</button></>}{canManageCommunityRoles && <button className={serverSettingsTab === 'roles' ? 'active' : ''} onClick={() => { setServerSettingsTab('roles'); setCommunityRoleEditorOpen(false); loadCommunityRoles() }}><ShieldCheck size={16}/> Roles</button>}{isCommunityOwnerOrGlobalOwner && <><button disabled><Hash size={16}/> Channels <small>Coming soon</small></button><button disabled><UserPlus size={16}/> Invites <small>Coming soon</small></button><button className={serverSettingsTab === 'moderation' ? 'active' : ''} onClick={() => { setServerSettingsTab('moderation'); loadCommunityBans() }}><Gavel size={16}/> Moderation</button></>}{canViewAuditLog && <button className={serverSettingsTab === 'audit-log' ? 'active' : ''} onClick={() => { setServerSettingsTab('audit-log'); setAuditFilter('all'); setAuditSearch('') }}><ClipboardList size={16}/> Audit Log</button>}</aside>
+          <section className="nexora-settings-content">
+            {serverSettingsTab === 'overview' ? <>
+            <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Overview</h1><p>Customize how your community appears to its members.</p></div>
+            <form className="nexora-settings-form" onSubmit={saveCommunitySettings}>
+              <div className="nexora-settings-banner" style={communitySettings.banner_url ? { backgroundImage: `linear-gradient(90deg, rgba(12,13,19,.78), rgba(12,13,19,.18)), url("${communitySettings.banner_url}")` } : undefined}><div className="nexora-settings-server-icon">{communitySettings.icon_url ? <img src={communitySettings.icon_url} alt="Community icon preview"/> : (communitySettings.name || 'N').slice(0,1).toUpperCase()}</div><div><strong>{communitySettings.name || 'Your community'}</strong><span>SERVER PREVIEW</span></div></div>
+              <label>SERVER NAME<input value={communitySettings.name} onChange={event => setCommunitySettings(current => ({ ...current, name: event.target.value }))} maxLength={100} minLength={2} required disabled={!isCommunityOwnerOrGlobalOwner}/></label>
+              <label>DESCRIPTION <small>{communitySettings.description.length}/500</small><textarea value={communitySettings.description} onChange={event => setCommunitySettings(current => ({ ...current, description: event.target.value }))} maxLength={500} rows={4} placeholder="Tell people what your community is about…" disabled={!isCommunityOwnerOrGlobalOwner}/></label>
+              <div className="nexora-community-icon-upload">
+                <div className="nexora-community-icon-upload-copy"><strong>SERVER ICON</strong><span>PNG, JPG or WebP · Up to 5 MB{userRole === 'owner' || userRole === 'admin' ? ' · GIF supported for Nexora staff' : ''}</span></div>
+                <button type="button" onClick={() => communityIconInputRef.current?.click()} disabled={communityIconUploading || !(isCommunityOwnerOrGlobalOwner || userRole === 'admin')}>
+                  {communityIconUploading ? 'Uploading…' : 'Upload image'}
+                </button>
+                <input ref={communityIconInputRef} type="file" accept={userRole === 'owner' || userRole === 'admin' ? 'image/png,image/jpeg,image/webp,image/gif' : 'image/png,image/jpeg,image/webp'} onChange={uploadCommunityIcon} hidden />
+              </div>
+              {isCommunityOwnerOrGlobalOwner && <>
+                <label>SERVER BANNER URL<input type="url" value={communitySettings.banner_url} onChange={event => setCommunitySettings(current => ({ ...current, banner_url: event.target.value }))} placeholder="https://example.com/banner.jpg"/></label>
+                <div className="nexora-settings-footer"><span>Changes apply to this community only.</span><button type="submit" disabled={communitySettingsSaving || !communitySettings.name.trim()}>{communitySettingsSaving ? 'Saving…' : 'Save Changes'}</button></div>
+              </>}
+              {userRole === 'admin' && !isCommunityOwnerOrGlobalOwner && <p className="nexora-community-icon-staff-note">As a Nexora Admin, you can update this server's icon. Other server settings remain under its owner's control.</p>}
+            </form>
+            </> : serverSettingsTab === 'members' ? <>
+              <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Members</h1><p>View everyone who belongs to this community and manage membership.</p></div>
+              <div className="nexora-server-members-toolbar"><div><strong>{communityRoster.length} members</strong><small>{onlineList.length} online · {offlineList.length} offline</small></div><div className="nexora-server-member-search"><Search size={16}/><input value={serverMemberSearch} onChange={event => setServerMemberSearch(event.target.value)} placeholder="Search members…" /></div></div>
+              <div className="nexora-server-member-list">
+                {communityRoster.filter(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(serverMemberSearch.trim().toLowerCase())).sort((a,b) => (a.display_name || '').localeCompare(b.display_name || '')).map(member => {
+                  const isOwner = member.id === activeCommunity?.owner_id
+                  const isOnline = onlineIds.has(member.id)
+                  const canManage = (activeCommunity?.owner_id === session.user.id || userRole === 'owner') && !isOwner && member.id !== session.user.id
+                  return <div className="nexora-server-member-row" key={member.id}>
+                    <span className="nexora-server-member-avatar"><Avatar name={member.display_name} url={member.avatar_url}/><i className={isOnline ? 'online' : ''}/></span>
+                    <div className="nexora-server-member-info"><strong>{member.display_name || 'Nexora user'} {member.id === session.user.id ? <small>(You)</small> : null}</strong><span>{userTagLabel(member.user_tag)}</span></div>
+                    <span className={`nexora-server-member-status ${isOnline ? 'online' : ''}`}>{isOnline ? 'Online' : 'Offline'}</span>
+                    {isOwner ? <span className="nexora-server-owner-pill"><Crown size={13}/> Owner</span> : <span className="nexora-server-member-pill">Member</span>}
+                    {canManage && <div className="nexora-server-member-actions"><button type="button" onClick={() => moderateCommunityMember(member.id, 'kick')} title={`Kick ${member.display_name || 'member'}`}>Kick</button><button type="button" className="ban" onClick={() => moderateCommunityMember(member.id, 'ban')} title={`Ban ${member.display_name || 'member'}`}>Ban</button></div>}
+                  </div>
+                })}
+                {communityRoster.filter(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(serverMemberSearch.trim().toLowerCase())).length === 0 && <p className="nexora-server-members-empty">{communityRoster.length ? 'No members match your search.' : 'No members found in this community.'}</p>}
+              </div>
+              <p className="nexora-server-members-note">Membership changes apply only to {activeCommunity?.name || 'this community'}. The community owner cannot be removed.</p>
+            </> : serverSettingsTab === 'moderation' ? <>
+              <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Moderation</h1><p>Review active bans for this community and restore access when appropriate.</p></div>
+              <section className="nexora-community-bans-card">
+                <div className="nexora-community-bans-heading"><div><strong>Active community bans</strong><small>{communityBans.length} banned {communityBans.length === 1 ? 'member' : 'members'}</small></div><button type="button" onClick={loadCommunityBans} disabled={communityBansLoading}><RefreshCw size={14}/> Refresh</button></div>
+                {communityBansLoading ? <div className="nexora-community-bans-empty">Loading community bans…</div> : communityBans.length ? <div className="nexora-community-bans-list">
+                  {communityBans.map(item => {
+                    const member = allMembers.find(person => person.id === item.user_id)
+                    const moderator = allMembers.find(person => person.id === item.banned_by)
+                    return <article className="nexora-community-ban-row" key={item.user_id}>
+                      <Avatar name={member?.display_name || 'Nexora member'} url={member?.avatar_url}/>
+                      <div><strong>{member?.display_name || 'Unknown member'}</strong><small>{userTagLabel(member?.user_tag)} · Banned by {moderator?.display_name || 'Community staff'}</small><p>{item.reason || 'No reason provided'} · {new Date(item.created_at).toLocaleString()}</p></div>
+                      <button type="button" onClick={() => unbanCommunityMember(item.user_id)} disabled={communityUnbanBusyId === item.user_id}>{communityUnbanBusyId === item.user_id ? 'Removing…' : 'Unban'}</button>
+                    </article>
+                  })}
+                </div> : <div className="nexora-community-bans-empty">There are no active bans in this community.</div>}
+              </section>
+            </> : serverSettingsTab === 'audit-log' ? <>
+              <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Audit Log</h1><p>Review recent activity and changes made in this community.</p></div>
+              <div className="nexora-audit-toolbar">
+                <div className="nexora-audit-filters" role="group" aria-label="Filter audit events">
+                  {[['all', 'All activity'], ['members', 'Members'], ['roles', 'Roles'], ['channels', 'Channels'], ['server', 'Server']].map(([value, label]) => <button type="button" key={value} className={auditFilter === value ? 'active' : ''} onClick={() => setAuditFilter(value)}>{label}</button>)}
+                </div>
+                <div className="nexora-audit-search"><Search size={16}/><input value={auditSearch} onChange={event => setAuditSearch(event.target.value)} placeholder="Search activity…" /></div>
+                <button type="button" className="nexora-audit-refresh" onClick={loadCommunityAuditLogs} disabled={auditLogsLoading}><LoaderCircle size={15} className={auditLogsLoading ? 'spin' : ''}/> Refresh</button>
+              </div>
+              <div className="nexora-audit-list">
+                {auditLogsLoading && !auditLogs.length ? <div className="nexora-audit-empty"><LoaderCircle size={20} className="spin"/> Loading audit history…</div> : auditLogs.filter(shouldShowAuditLog).map(log => {
+                  const actor = allMembers.find(member => member.id === log.actor_id)
+                  const target = auditTargetLabel(log)
+                  const date = new Date(log.created_at)
+                  const expanded = expandedAuditLogIds.has(log.id)
+                  const detailEntries = auditDetailEntries(log)
+                  const detailRoleName = log.details?.role_name || log.details?.target_name || ''
+                  return <article className={`nexora-audit-row ${expanded ? 'is-expanded' : ''}`} key={log.id}>
+                    <Avatar name={actor?.display_name || 'Nexora system'} url={actor?.avatar_url} className="nexora-audit-avatar"/>
+                    <div className="nexora-audit-event">
+                      <button type="button" className="nexora-audit-expand" aria-expanded={expanded} onClick={() => toggleAuditLogExpanded(log.id)}>
+                        <span className="nexora-audit-expand-copy">
+                          <span className="nexora-audit-event-title"><strong>{actor?.display_name || (log.actor_id ? 'Former member' : 'System')}</strong><span>{auditActionLabel(log)}</span></span>
+                          <span className="nexora-audit-event-subtitle">{target !== '—' ? <><span className="nexora-audit-target">{target}</span> <span className="nexora-audit-category">· {auditCategory(log)}</span></> : <span className="nexora-audit-category">{auditCategory(log)}</span>}</span>
+                        </span>
+                        <ChevronDown size={16} className="nexora-audit-expand-icon"/>
+                      </button>
+                      {expanded && <div className="nexora-audit-details">
+                        <div className="nexora-audit-details-heading">EVENT DETAILS</div>
+                        {detailRoleName && <div className="nexora-audit-detail-line"><span>Role</span><strong>{detailRoleName}</strong></div>}
+                        {log.target_user_id && <div className="nexora-audit-detail-line"><span>Affected member</span><strong>{allMembers.find(member => member.id === log.target_user_id)?.display_name || 'Former member'}</strong></div>}
+                        {detailEntries.length > 0 ? <div className="nexora-audit-change-list">
+                          <div className="nexora-audit-change-header"><span>CHANGE</span><span>BEFORE</span><span>AFTER</span></div>
+                          {detailEntries.map(entry => <div className="nexora-audit-change-row" key={entry.key}>
+                            <strong>{entry.label}</strong><span>{entry.oldValue}</span><span>{entry.newValue}</span>
+                          </div>)}
+                        </div> : <p className="nexora-audit-no-details">No field-by-field changes were recorded for this event.</p>}
+                        <div className="nexora-audit-detail-footer"><span>Event ID</span><code>{log.id}</code></div>
+                      </div>}
+                    </div>
+                    <time className="nexora-audit-time" dateTime={log.created_at} title={date.toLocaleString()}>{Number.isNaN(date.getTime()) ? 'Unknown date' : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                  </article>
+                })}
+                {!auditLogsLoading && auditLogs.filter(shouldShowAuditLog).length === 0 && <div className="nexora-audit-empty"><ClipboardList size={26}/><strong>No activity found</strong><span>Changes made in this community will appear here.</span></div>}
+              </div>
+              <p className="nexora-server-members-note">Showing up to the latest 150 events. Access is controlled by the View Audit Log permission.</p>
+            </> : <>
+              <div className="nexora-settings-heading nexora-roles-heading"><span>SERVER SETTINGS</span><h1>Roles</h1><p>Create custom roles, choose their colors, and control what members can do.</p></div>
+              {communityRoleEditorOpen ? <form className="nexora-role-editor" onSubmit={saveCommunityRole}>
+                <div className="nexora-role-editor-top"><div><span className="nexora-role-eyebrow">ROLE CONFIGURATION</span><h2>{editingCommunityRoleId ? 'Edit role' : 'Create a role'}</h2></div><button type="button" className="nexora-role-close" onClick={() => setCommunityRoleEditorOpen(false)} aria-label="Close role editor"><X size={18}/></button></div>
+                <div className="nexora-role-preview"><span className="nexora-role-preview-dot" style={{ backgroundColor: communityRoleDraft.color }}/><strong style={{ color: communityRoleDraft.color }}>{communityRoleDraft.name.trim() || 'New role'}</strong><small>ROLE PREVIEW</small></div>
+                <label className="nexora-role-field">ROLE NAME<input value={communityRoleDraft.name} onChange={event => setCommunityRoleDraft(current => ({ ...current, name: event.target.value }))} maxLength={50} minLength={1} placeholder="e.g. Moderator" required/></label>
+                <label className="nexora-role-field">ROLE COLOR<div className="nexora-role-color-control"><input type="color" value={communityRoleDraft.color} onChange={event => setCommunityRoleDraft(current => ({ ...current, color: event.target.value }))}/><code>{communityRoleDraft.color.toUpperCase()}</code></div></label>
+                <div className="nexora-role-permissions-heading"><div><h3>Permissions</h3><p>Choose which actions members with this role are allowed to perform.</p></div><span>{COMMUNITY_ROLE_PERMISSIONS.filter(item => communityRoleDraft.permissions[item.key] === true).length} enabled</span></div>
+                <div className="nexora-role-permissions">{COMMUNITY_ROLE_PERMISSIONS.map(permission => <label className="nexora-role-permission" key={permission.key}><span><strong>{permission.label}</strong><small>{permission.description}</small></span><input type="checkbox" checked={communityRoleDraft.permissions[permission.key] === true} onChange={event => setCommunityRoleDraft(current => ({ ...current, permissions: { ...current.permissions, [permission.key]: event.target.checked } }))}/></label>)}</div>
+                <div className="nexora-role-editor-actions"><button type="button" className="nexora-role-cancel" onClick={() => setCommunityRoleEditorOpen(false)}>Cancel</button><button type="submit" disabled={communityRoleSaving || !communityRoleDraft.name.trim()}>{communityRoleSaving ? 'Saving…' : editingCommunityRoleId ? 'Save Role' : 'Create Role'}</button></div>
+              </form> : <>
+                <div className="nexora-roles-toolbar"><div><strong>{communityRoles.length} custom {communityRoles.length === 1 ? 'role' : 'roles'}</strong><small>{isCommunityOwnerOrGlobalOwner ? 'Higher roles appear first in the list.' : `You can manage roles below ${myHighestCommunityRole?.name || 'your role'}.`}</small></div>{canManageCommunityRoles && <button type="button" onClick={openNewCommunityRole}><Plus size={16}/> Create Role</button>}</div>
+                {communityRolesLoading ? <div className="nexora-roles-empty">Loading community roles…</div> : communityRoles.length ? <div className="nexora-role-list">{communityRoles.map((role, index) => <article className={`nexora-role-row ${isCommunityOwnerOrGlobalOwner ? 'nexora-role-draggable' : ''} ${draggedCommunityRoleId === role.id ? 'is-dragging' : ''}`} key={role.id} draggable={isCommunityOwnerOrGlobalOwner} onDragStart={isCommunityOwnerOrGlobalOwner ? event => { setDraggedCommunityRoleId(role.id); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', role.id) } : undefined} onDragOver={isCommunityOwnerOrGlobalOwner ? event => event.preventDefault() : undefined} onDrop={isCommunityOwnerOrGlobalOwner ? event => { event.preventDefault(); const draggedId = event.dataTransfer.getData('text/plain') || draggedCommunityRoleId; reorderCommunityRoles(draggedId, role.id) } : undefined} onDragEnd={isCommunityOwnerOrGlobalOwner ? () => setDraggedCommunityRoleId(null) : undefined}>{isCommunityOwnerOrGlobalOwner && <span className="nexora-role-drag-handle" title="Drag to change role position">⠿</span>}<span className="nexora-role-row-dot" style={{ backgroundColor: role.color }}/><div className="nexora-role-row-main"><strong style={{ color: role.color }}>{role.name}</strong><small>{COMMUNITY_ROLE_PERMISSIONS.filter(item => role.permissions?.[item.key] === true).length} permissions enabled · Position {role.position}</small></div><span className="nexora-role-row-order">#{index + 1}</span>{canManageSpecificCommunityRole(role) && <><button type="button" onClick={() => openEditCommunityRole(role)}>Edit</button><button type="button" className="delete" onClick={() => deleteCommunityRole(role)}>Delete</button></>}</article>)}</div> : <div className="nexora-roles-empty"><ShieldCheck size={28}/><strong>No custom roles yet</strong><span>Create your first role to start organizing your community.</span></div>}
+              </>}
+              <p className="nexora-server-members-note">The community owner always has full control. Custom role permissions are stored per community.</p>
+            </>}
+          </section>
+        </div>
+      </> : mainView === 'voice-room' ? <>
+        <header className="chat-header"><div className="channel-heading"><Headphones size={20}/><strong>{activeVoiceChannel?.name || 'Voice room'}</strong><span className="header-separator"/><span className="channel-description">Voice channel · {activeCommunity?.name || 'Community'}</span></div><div className="header-actions"><button title="Members" onClick={() => setNotice(`${onlineCount} member${onlineCount === 1 ? '' : 's'} online`)}><Users size={19}/></button></div></header>
+        <div className="nexora-voice-room-page">
+          <div className="nexora-voice-room-orb"><Headphones size={38}/></div>
+          <span className="nexora-voice-eyebrow">NEXORA VOICE</span>
+          <h1>{activeVoiceChannel?.name || 'Choose a voice room'}</h1>
+          <p>{activeVoiceChannel ? "You're connected to this room. Audio controls are in the lower-left sidebar." : "Choose a voice room from the sidebar, or create one for your community."}</p>
+          {activeVoiceChannel && <div className="nexora-voice-room-details"><span><Users size={16}/> {activeVoiceChannel.user_limit > 0 ? `Limit: ${activeVoiceChannel.user_limit} members` : 'No member limit'}</span><span><Headphones size={16}/> Voice room</span><span><Users size={16}/> {voiceMembers.length} connected</span></div>}
+          {activeVoiceChannel && <div className="nexora-voice-presence-panel">
+            <div className="nexora-voice-presence-heading"><strong>IN THIS ROOM</strong><span>{voicePresenceStatus === 'connected' ? 'LIVE' : voicePresenceStatus === 'connecting' ? 'CONNECTING' : voicePresenceStatus === 'error' ? 'CONNECTION ISSUE' : 'NOT JOINED'}</span></div>
+            {voiceMembers.length ? <div className="nexora-voice-presence-list">{voiceMembers.map(member => <div className="nexora-voice-presence-member" key={member.user_id}><button type="button" className="nexora-member-profile-trigger nexora-voice-profile-trigger" onClick={event => openMemberProfilePreview(member, event)} title={`View ${member.display_name || 'member'}'s profile`}><span className={`nexora-speaking-avatar ${member.is_speaking ? 'is-speaking' : ''}`}><Avatar name={member.display_name} url={member.avatar_url}/></span><span>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</span></button><span className="nexora-voice-member-flags">{member.mic_muted && <MicOff size={14} title="Muted" aria-label="Muted"/>}{member.deafened && <VolumeX size={14} title="Deafened" aria-label="Deafened"/>}</span><i title="Connected"/></div>)}</div> : <div className="nexora-voice-presence-empty">No one is connected yet.</div>}
+          </div>}
+          <div className="nexora-voice-room-status"><span className="nexora-voice-status-dot"/> {voicePresenceStatus === 'connected' ? 'Live room presence connected' : voicePresenceStatus === 'connecting' ? 'Connecting to room presence…' : voicePresenceStatus === 'error' ? 'Presence connection needs attention' : 'Click a voice room in the sidebar to connect'}</div>
+        </div>
+      </> : mainView === 'admin' && ['owner', 'admin', 'moderator'].includes(userRole) ? <>
+        <div className="nexora-admin-shell">
+          <div className="nexora-admin-hero">
+            <div className="nexora-admin-hero-mark"><ShieldCheck size={42}/></div>
+            <div className="nexora-admin-hero-copy">
+              <span>NEXORA CONTROL CENTER</span>
+              <h1>NEXORA <em>ADMIN</em></h1>
+              <p>Manage your platform, keep your community safe and growing.</p>
+            </div>
+            <div className="nexora-admin-system"><i/> SYSTEM ONLINE</div>
+          </div>
+
+          <div className="nexora-admin-workspace">
+            <aside className="nexora-admin-nav">
+              <span className="nexora-admin-nav-label">MANAGEMENT</span>
+              <button className={adminTab === 'overview' ? 'active' : ''} onClick={() => setAdminTab('overview')}><Activity size={17}/> Overview</button>
+              <button className={adminTab === 'communities' ? 'active' : ''} onClick={() => setAdminTab('communities')}><MessageCircle size={17}/> Communities</button>
+              <button className={adminTab === 'members' ? 'active' : ''} onClick={() => setAdminTab('members')}><Users size={17}/> Members</button>
+              <button className={adminTab === 'badges' ? 'active' : ''} onClick={() => setAdminTab('badges')}><Sparkles size={17}/> Badges &amp; XP</button>
+              <div className="nexora-admin-nav-divider"/>
+              <span className="nexora-admin-nav-label">ADMIN TOOLS</span>
+              <button className="nexora-admin-nav-disabled" type="button" disabled><ShieldCheck size={17}/> Roles &amp; Permissions <small>Coming soon</small></button>
+              <button className={adminTab === 'moderation' ? 'active' : ''} onClick={() => setAdminTab('moderation')}><Gavel size={17}/> Moderation</button>
+              <button className={adminTab === 'audit' ? 'active' : ''} onClick={() => setAdminTab('audit')}><ClipboardList size={17}/> Audit Logs</button>
+              <div className="nexora-admin-nav-footer">
+                <span>YOUR ACCESS LEVEL</span>
+                <strong><ShieldCheck size={16}/> {userRole ? userRole.toUpperCase() : roleLoading ? 'CHECKING…' : 'MEMBER'}</strong>
+                <small>{userRole === 'owner' ? 'Full platform ownership' : userRole === 'admin' ? 'Platform administrator' : 'Platform moderator'}</small>
+              </div>
+            </aside>
+
+            <main className="nexora-admin-main">
+              {adminTab === 'overview' ? <>
+                <div className="nexora-admin-section-heading">
+                  <div><span>OVERVIEW</span><h2>Dashboard</h2><p>Here's what's happening across Nexora.</p></div>
+                  <div className="nexora-admin-live-pill"><i/> Live overview</div>
+                </div>
+                <div className="nexora-admin-metrics">
+                  <article className="nexora-admin-metric"><div className="nexora-admin-metric-icon purple"><Users size={21}/></div><strong>{allMembers.length.toLocaleString()}</strong><span>Total Members</span><small>Registered profiles</small></article>
+                  <article className="nexora-admin-metric"><div className="nexora-admin-metric-icon green"><Activity size={21}/></div><strong>{onlineCount.toLocaleString()}</strong><span>Online Now</span><small>Currently online</small></article>
+                  <article className="nexora-admin-metric"><div className="nexora-admin-metric-icon violet"><ShieldCheck size={21}/></div><strong>{adminRoles.filter(item => item.role === 'moderator' || item.role === 'admin' || item.role === 'owner').length.toLocaleString()}</strong><span>Staff Members</span><small>Owner, admins &amp; moderators</small></article>
+                  <article className="nexora-admin-metric"><div className="nexora-admin-metric-icon amber"><Hash size={21}/></div><strong>{textChannels.length.toLocaleString()}</strong><span>Text Channels</span><small>Across your communities</small></article>
+                </div>
+                <div className="nexora-admin-analytics-grid">
+                  <section className="nexora-admin-analytics-card">
+                    <div className="nexora-admin-card-heading"><div><Activity size={19}/><strong>Community Growth</strong></div><span>LAST 7 DAYS</span></div>
+                    <div className="nexora-admin-chart-summary"><strong>{adminAnalytics.communities.filter(item => item.created_at && new Date(item.created_at).getTime() >= Date.now() - 7 * 86400000).length}</strong><span>new communities this week</span></div>
+                    <div className="nexora-admin-bar-chart" role="img" aria-label="New communities created over the last seven days">
+                      {adminAnalyticsDays.map(day => <div className="nexora-admin-bar-column" key={day.key}><strong>{day.communityCount}</strong><div className="nexora-admin-bar-track"><i style={{ height: `${Math.max(day.communityCount ? 10 : 3, day.communityCount / maxCommunityGrowth * 100)}%` }}/></div><span>{day.label}</span></div>)}
+                    </div>
+                  </section>
+                  <section className="nexora-admin-analytics-card">
+                    <div className="nexora-admin-card-heading"><div><ShieldCheck size={19}/><strong>Moderation Activity</strong></div><span>LAST 7 DAYS</span></div>
+                    <div className="nexora-admin-chart-summary"><strong>{adminAnalyticsDays.reduce((total, day) => total + day.moderationCount, 0)}</strong><span>platform actions this week</span></div>
+                    <div className="nexora-admin-bar-chart moderation" role="img" aria-label="Moderation actions recorded over the last seven days">
+                      {adminAnalyticsDays.map(day => <div className="nexora-admin-bar-column" key={day.key}><strong>{day.moderationCount}</strong><div className="nexora-admin-bar-track"><i style={{ height: `${Math.max(day.moderationCount ? 10 : 3, day.moderationCount / maxModerationActivity * 100)}%` }}/></div><span>{day.label}</span></div>)}
+                    </div>
+                  </section>
+                </div>
+                {adminAnalyticsLoading && <div className="nexora-admin-analytics-loading"><LoaderCircle size={14} className="spin"/> Updating platform analytics…</div>}
+                <div className="nexora-admin-lower-grid">
+                  <section className="nexora-admin-activity-card">
+                    <div className="nexora-admin-card-heading"><div><Activity size={19}/><strong>Platform Activity</strong></div><span>{adminAnalytics.auditLogs.length} RECENT EVENTS</span></div>
+                    {adminAnalytics.auditLogs.length ? <div className="nexora-admin-recent-events">{adminAnalytics.auditLogs.slice(0, 5).map(log => <div className="nexora-admin-recent-event" key={log.id}><span className="nexora-admin-event-dot"/><div><strong>{String(log.action || 'Platform action').replaceAll('_', ' ')}</strong><small>{log.reason || 'No additional details'}</small></div><time>{log.created_at ? new Date(log.created_at).toLocaleDateString() : '—'}</time></div>)}</div> : <div className="nexora-admin-activity-empty"><div><ClipboardList size={25}/></div><strong>No platform activity yet</strong><p>Global moderation and administrative actions will appear here.</p></div>}
+                  </section>
+                  <section className="nexora-admin-staff-card">
+                    <div className="nexora-admin-card-heading"><div><ShieldCheck size={19}/><strong>Online Staff</strong></div><span>{adminRoles.filter(item => ['owner','admin','moderator'].includes(item.role) && onlineIds.has(item.user_id)).length} ONLINE</span></div>
+                    <div className="nexora-admin-staff-list">
+                      {adminRoles.filter(item => ['owner','admin','moderator'].includes(item.role) && onlineIds.has(item.user_id)).map(item => {
+                        const person = allMembers.find(member => member.id === item.user_id)
+                        if (!person) return null
+                        return <div className="nexora-admin-staff-row" key={item.user_id}><Avatar name={person.display_name} url={person.avatar_url}/><div><strong>{person.display_name || 'Nexora user'}</strong><small>{item.role === 'owner' ? 'Owner' : item.role === 'admin' ? 'Admin' : 'Moderator'}</small></div><i/></div>
+                      })}
+                      {!adminRoles.some(item => ['owner','admin','moderator'].includes(item.role) && onlineIds.has(item.user_id)) && <div className="nexora-admin-staff-empty">No staff members are currently online.</div>}
+                    </div>
+                  </section>
+                </div>
+                <section className="nexora-admin-permission-banner"><div><ShieldCheck size={22}/></div><span><strong>Your administrator access</strong><small>{userRole === 'owner' ? 'You have full ownership of Nexora administration.' : userRole === 'admin' ? 'You have access to platform administration tools.' : 'You have moderator access to platform administration.'}</small></span><b>{userRole?.toUpperCase()}</b></section>
+              </> : adminTab === 'communities' ? <section className="nexora-admin-communities-page">
+                <div className="nexora-admin-section-heading"><div><span>PLATFORM DIRECTORY</span><h2>All Communities</h2><p>Inspect community settings, channels, members, roles, messages and moderation history.</p></div><button className="nexora-admin-refresh" onClick={loadAdminCommunities} disabled={adminCommunitiesLoading}><RefreshCw size={15}/> Refresh</button></div>
+                <div className="nexora-admin-community-browser">
+                  <aside className="nexora-admin-community-picker"><div className="nexora-admin-community-picker-head"><strong>Communities</strong><span>{adminCommunities.length}</span></div><input value={adminCommunitySearch} onChange={e => setAdminCommunitySearch(e.target.value)} placeholder="Search communities…"/><div className="nexora-admin-community-picker-list">
+                    {adminCommunities.filter(x => `${x.name || ''} ${x.description || ''}`.toLowerCase().includes(adminCommunitySearch.toLowerCase())).map(x => <button type="button" key={x.id} className={selectedAdminCommunityId === x.id ? 'active' : ''} onClick={() => {setSelectedAdminCommunityId(x.id);setAdminCommunityTab('overview')}}><span className="nexora-admin-community-icon">{x.icon_url ? <img src={x.icon_url} alt=""/> : <MessageCircle size={17}/>}</span><span><strong>{x.name}</strong><small>{x.description || 'No description'}</small></span></button>)}
+                    {!adminCommunitiesLoading && !adminCommunities.length && <p className="nexora-admin-community-empty">No communities found.</p>}
+                  </div></aside>
+                  <div className="nexora-admin-community-detail">
+                    {!selectedAdminCommunityId ? <div className="nexora-admin-community-empty large">Select a community to inspect it.</div> : (() => {
+                      const community = adminCommunities.find(x => x.id === selectedAdminCommunityId)
+                      const person = id => adminCommunityData.profiles?.get(id)
+                      const channelName = id => adminCommunityData.channels.find(x => x.id === id)?.name || 'Unknown channel'
+                      return <>
+                        <div className="nexora-admin-community-heading"><div className="nexora-admin-community-heading-icon">{community?.icon_url ? <img src={community.icon_url} alt=""/> : <MessageCircle size={24}/>}</div><div><span>COMMUNITY INSPECTION</span><h3>{community?.name}</h3><p>{community?.description || 'No description provided.'}</p></div><span className="nexora-admin-readonly-pill"><Eye size={13}/> READ ONLY</span></div>
+                        <div className="nexora-admin-community-tabs">{['overview','channels','members','roles','messages','moderation'].map(t => <button type="button" key={t} className={adminCommunityTab===t?'active':''} onClick={()=>setAdminCommunityTab(t)}>{t[0].toUpperCase()+t.slice(1)}</button>)}</div>
+                        {adminCommunityLoading ? <div className="nexora-admin-community-empty large"><LoaderCircle className="spin"/> Loading…</div> : adminCommunityTab==='overview' ? <>
+                          <div className="nexora-admin-community-stats"><article><strong>{adminCommunityData.members.length}</strong><span>Members</span></article><article><strong>{adminCommunityData.channels.length}</strong><span>Channels</span></article><article><strong>{adminCommunityData.roles.length}</strong><span>Roles</span></article><article><strong>{adminCommunityData.messages.length}</strong><span>Recent messages</span></article></div>
+                          <div className="nexora-admin-community-info-grid"><article><span>OWNER</span><strong>{person(community?.owner_id)?.display_name || 'Unknown owner'}</strong><small>{community?.owner_id || ''}</small></article><article><span>CREATED</span><strong>{community?.created_at ? new Date(community.created_at).toLocaleString() : 'Unknown'}</strong></article><article><span>UPDATED</span><strong>{community?.updated_at ? new Date(community.updated_at).toLocaleString() : 'Not available'}</strong></article></div>
+                          <div className="nexora-admin-community-note"><ShieldCheck size={17}/> Read-only inspection. Private direct messages are excluded.</div>
+                        </> : adminCommunityTab==='channels' ? <div className="nexora-admin-community-record-list">{adminCommunityData.channels.map(x=><article key={x.id}><span className="nexora-admin-community-record-icon">{x.type==='voice'?<Headphones size={16}/>:<Hash size={16}/>}</span><div><strong>{x.name}</strong><small>{x.type || 'text'} · {new Date(x.created_at).toLocaleString()}</small></div></article>)}{!adminCommunityData.channels.length&&<p className="nexora-admin-community-empty">No channels.</p>}</div>
+                        : adminCommunityTab==='members' ? <div className="nexora-admin-community-record-list">{adminCommunityData.members.map(x=><article key={x.user_id}><Avatar name={x.profile?.display_name || 'Nexora user'} url={x.profile?.avatar_url}/><div><strong>{x.profile?.display_name || 'Nexora user'}</strong><small>{x.profile?.user_tag ? '#'+x.profile.user_tag : x.user_id} · Joined {new Date(x.joined_at).toLocaleDateString()}</small></div><span>{adminCommunityData.assignments.filter(a=>a.user_id===x.user_id).length} roles</span></article>)}</div>
+                        : adminCommunityTab==='roles' ? <div className="nexora-admin-community-record-list">{adminCommunityData.roles.map(x=><article key={x.id}><i className="nexora-admin-community-role-dot" style={{background:x.color || '#888'}}/><div><strong>{x.name}</strong><small>Position {x.position} · {adminCommunityData.assignments.filter(a=>a.role_id===x.id).length} assigned</small><small>Permissions: {Object.keys(x.permissions || {}).filter(k=>x.permissions[k]).join(', ') || 'None listed'}</small></div></article>)}</div>
+                        : adminCommunityTab==='messages' ? <div className="nexora-admin-community-messages"><div className="nexora-admin-community-message-note">Latest {adminCommunityData.messages.length} messages (maximum 200).</div>{adminCommunityData.messages.map(x=><article key={x.id}><div><strong>{x.profiles?.display_name || person(x.user_id)?.display_name || 'Nexora user'}</strong><small>#{channelName(x.channel_id)} · {new Date(x.created_at).toLocaleString()}</small></div><p>{x.content}</p></article>)}</div>
+                        : <div className="nexora-admin-community-moderation"><section><h4>Community bans ({adminCommunityData.bans.length})</h4>{adminCommunityData.bans.map((x,i)=><article key={x.user_id+i}><strong>{person(x.user_id)?.display_name || 'Unknown member'}</strong><p>{x.reason || 'No reason provided'}</p><small>Banned by {person(x.banned_by)?.display_name || 'Unknown staff'} · {new Date(x.created_at).toLocaleString()}</small></article>)}</section><section><h4>Audit history ({adminCommunityData.auditLogs.length})</h4>{adminCommunityData.auditLogs.map(x=>{const details=x.details||{};const record=details.new||details.old||{};const action=String(x.action||'');const roleEvent=action.startsWith('community_member_roles.');const role=adminCommunityData.roles.find(r=>r.id===(record.role_id||details.role_id||x.target_id));const roleName=details.role_name||details.target_name||role?.name||'a role';const targetId=record.user_id||x.target_user_id;const targetPerson=person(targetId);const labels={'community_member_roles.insert':'Role assigned','community_member_roles.delete':'Role removed','community_members.insert':'Member joined','community_members.delete':'Member removed','community_bans.insert':'Member banned','community_bans.delete':'Member unbanned','channels.insert':'Channel created','channels.update':'Channel updated','channels.delete':'Channel deleted','community_roles.insert':'Role created','community_roles.update':'Role updated','community_roles.delete':'Role deleted','communities.update':'Community settings updated','communities.delete':'Community deleted','communities.insert':'Community created'};const title=labels[action]||action.replaceAll('_',' ').replace('.',' · ');const target=roleEvent?roleName+' · '+(targetPerson?.display_name||'Member'):action.startsWith('channels.')?(record.name||details.target_name||'Channel'):targetPerson?.display_name||details.target_name||record.name||x.target_type||'Community activity';return <article key={x.id}><strong>{title}</strong><p>{roleEvent?<><span>{action.endsWith('.insert')?'Assigned':'Removed'} </span><b>{roleName}</b><span> {action.endsWith('.insert')?'to':'from'} </span><b>{targetPerson?.display_name||'a member'}</b></>:target}</p><small>{person(x.actor_id)?.display_name||'System'} · {new Date(x.created_at).toLocaleString()}</small></article>})}</section></div>}
+                      </>
+                    })()}
+                  </div>
+                </div>
+              </section> : adminTab === 'members' ? <section className="nexora-admin-members">
+                <div className="nexora-admin-section-heading"><div><span>MANAGEMENT</span><h2>Members</h2><p>View Nexora accounts and manage platform roles.</p></div></div>
+                <div className="nexora-admin-members-top"><div><strong>All members</strong><small>{allMembers.length} registered profiles</small></div><input value={roleSearch} onChange={event => setRoleSearch(event.target.value)} placeholder="Search members…" /></div>
+                {userRole === 'owner' && <p className="nexora-admin-owner-note">As Owner, you can assign Admin, Moderator or Member. Your Owner role is protected.</p>}
+                <div className="nexora-admin-member-list">
+                  {allMembers.filter(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(roleSearch.toLowerCase())).map(member => {
+                    const role = adminRoles.find(item => item.user_id === member.id)?.role || (member.id === session.user.id ? userRole : 'member')
+                    return <div className="nexora-admin-member-row" key={member.id}>
+                      <Avatar name={member.display_name} url={member.avatar_url}/>
+                      <div className="nexora-admin-member-identity"><strong>{member.display_name || 'Nexora user'} {member.id === session.user.id ? '(You)' : ''}</strong><small>#{member.user_tag || '----'}</small></div>
+                      <span className={`nexora-role-pill role-${role}`}>{role}</span>
+                      {userRole === 'owner' && member.id !== session.user.id && <NexoraSelect className="nexora-admin-role-select" ariaLabel={`Role for ${member.display_name || 'member'}`} value={role} disabled={roleSavingId === member.id} onChange={value => changeMemberRole(member.id, value)} options={[{ value: 'member', label: 'Member' }, { value: 'moderator', label: 'Moderator' }, { value: 'admin', label: 'Admin' }]}/>}
+                      {roleSavingId === member.id && <small>Saving…</small>}
+                    </div>
+                  })}
+                  {!allMembers.some(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(roleSearch.toLowerCase())) && <p className="nexora-friends-empty">No members found.</p>}
+                </div>
+              </section> : adminTab === 'badges' ? <section className="nexora-admin-badges-page">
+                <div className="nexora-admin-section-heading"><div><span>COMMUNITY REWARDS</span><h2>Badges &amp; XP</h2><p>Members earn XP automatically. Staff can also award or revoke profile badges.</p></div><button type="button" className="nexora-admin-refresh" onClick={refreshMemberProgress}><RefreshCw size={15}/> Refresh</button></div>
+                <div className="nexora-admin-badge-grant-card"><div><strong>Award a badge</strong><small>Only Nexora Owner and Admin accounts can manage official badges.</small></div><select value={badgeTargetUserId} onChange={event => setBadgeTargetUserId(event.target.value)}><option value="">Choose a member…</option>{allMembers.map(member => <option key={member.id} value={member.id}>{member.display_name || 'Nexora user'} · #{member.user_tag || '----'}</option>)}</select><select value={badgeToGrant} onChange={event => setBadgeToGrant(event.target.value)}><option value="gamer">Gamer</option><option value="creator">Creator</option><option value="artist">Artist</option><option value="developer">Developer</option><option value="community-builder">Community Builder</option></select><button type="button" disabled={!badgeTargetUserId || badgeActionBusy || !['owner','admin'].includes(userRole)} onClick={() => manageGlobalBadge(badgeTargetUserId, badgeToGrant, true)}>{badgeActionBusy ? 'Saving…' : 'Grant badge'}</button></div>
+                <div className="nexora-admin-badge-member-list">{allMembers.map(member => { const xp = memberProgress.xp[member.id] || { xp: 0, level: 1 }; const badges = memberProgress.badges[member.id] || []; return <article key={member.id}><div className="nexora-admin-badge-member-identity"><Avatar name={member.display_name || 'Nexora user'} url={member.avatar_url}/><span><strong>{member.display_name || 'Nexora user'}</strong><small>Level {xp.level || 1} · {xp.xp || 0} XP</small></span></div><div className="nexora-admin-badge-pills">{badges.map(badge => <span key={badge.badge_key}>{badge.badge_key.replaceAll('-', ' ')}{badge.source === 'xp' ? ' · XP' : ''}{badge.source === 'admin' && <button type="button" disabled={badgeActionBusy || !['owner','admin'].includes(userRole)} onClick={() => manageGlobalBadge(member.id, badge.badge_key, false)} title="Revoke staff-awarded badge">×</button>}</span>)}{!badges.length && <small>No badges yet</small>}</div></article>})}</div>
+              </section> : adminTab === 'moderation' ? <section className="nexora-admin-moderation-page">
+                <div className="nexora-admin-section-heading"><div><span>PLATFORM SAFETY</span><h2>Global Moderation</h2><p>Issue and review platform-wide warnings and bans.</p></div><button className="nexora-admin-refresh" onClick={loadGlobalModeration} disabled={moderationLoading}><RefreshCw size={15}/> {moderationLoading ? 'Refreshing…' : 'Refresh'}</button></div>
+                {!['owner', 'admin', 'moderator'].includes(userRole) ? <div className="nexora-admin-access-card"><ShieldCheck size={24}/><strong>Staff access required</strong><p>Global moderation history is available to platform staff.</p></div> : <>
+                  <div className="nexora-admin-reports-card">
+                    <div className="nexora-admin-mod-list-heading">
+                      <div><strong>Community &amp; DM reports</strong><small>Review member-submitted reports · {globalReports.length} total</small></div>
+                      <div className="nexora-admin-mod-tabs">
+                        {['open','resolved','dismissed','all'].map(status => <button type="button" key={status} className={reportStatusFilter === status ? 'active' : ''} onClick={() => setReportStatusFilter(status)}>{status === 'open' ? 'Open' : status[0].toUpperCase()+status.slice(1)}{status === 'open' ? ` (${globalReports.filter(report => report.status === 'open').length})` : ''}</button>)}
+                      </div>
+                    </div>
+                    {reportsLoading ? <div className="nexora-admin-mod-empty"><LoaderCircle size={16} className="spin"/> Loading reports…</div> : globalReports.filter(report => reportStatusFilter === 'all' || report.status === reportStatusFilter).length === 0 ? <div className="nexora-admin-mod-empty"><ShieldCheck size={22}/> No {reportStatusFilter === 'all' ? '' : reportStatusFilter + ' '}reports.</div> : <div className="nexora-admin-report-list">
+                      {globalReports.filter(report => reportStatusFilter === 'all' || report.status === reportStatusFilter).map(report => {
+                        const reporter = allMembers.find(member => member.id === report.reporter_id)
+                        const target = allMembers.find(member => member.id === report.reported_user_id)
+                        const reviewer = allMembers.find(member => member.id === report.reviewed_by)
+                        return <article className="nexora-admin-report" key={report.id}>
+                          <div className="nexora-admin-report-top"><div><strong>{target?.display_name || 'Unknown member'}</strong><small>Reported by {reporter?.display_name || 'Nexora member'} · {new Date(report.created_at).toLocaleString()}</small></div><span className={`nexora-admin-mod-status ${report.status === 'open' ? 'active' : report.status === 'resolved' ? 'resolved' : 'revoked'}`}>{report.status}</span></div>
+                          <div className="nexora-admin-report-reason"><b>{report.reason}</b><span>{report.context_type === 'direct_message' ? 'Direct message report' : report.context_type}</span></div>
+                          {report.content_snapshot && <blockquote>{report.content_snapshot}</blockquote>}
+                          {report.resolution_note && <p className="nexora-admin-report-note">Staff note: {report.resolution_note}</p>}
+                          {report.reviewed_at && <small className="nexora-admin-report-review">Reviewed by {reviewer?.display_name || 'Staff'} · {new Date(report.reviewed_at).toLocaleString()}</small>}
+                          {report.status === 'open' && <div className="nexora-admin-report-actions"><button type="button" onClick={() => updateGlobalReport(report, 'resolved')}>Mark resolved</button><button type="button" className="secondary" onClick={() => updateGlobalReport(report, 'dismissed')}>Dismiss</button></div>}
+                        </article>
+                      })}
+                    </div>}
+                  </div>
+                  {['owner', 'admin'].includes(userRole) && <div className="nexora-admin-moderation-form">
+                    <div className="nexora-admin-card-heading"><div><Gavel size={18}/><strong>New moderation action</strong></div><span>GLOBAL</span></div>
+                    <div className="nexora-admin-mod-form-grid">
+                      <label>MEMBER<NexoraSelect className="nexora-admin-mod-select" ariaLabel="Select member" value={moderationTargetId} onChange={setModerationTargetId} options={[{value:'',label:'Choose a member'}, ...allMembers.filter(member => member.id !== session.user.id && adminRoles.find(item => item.user_id === member.id)?.role !== 'owner' && (userRole === 'owner' || !['admin','moderator'].includes(adminRoles.find(item => item.user_id === member.id)?.role))).map(member => ({value:member.id,label:`${member.display_name || 'Nexora user'}${member.user_tag ? ` #${member.user_tag}` : ''}`}))]}/></label>
+                      <label>EXPIRY <span className="nexora-admin-mod-optional">(leave empty for permanent)</span><input type="datetime-local" value={moderationExpiresAt} onChange={event => setModerationExpiresAt(event.target.value)} /></label>
+                    </div>
+                    <label className="nexora-admin-mod-reason">REASON<textarea value={globalModerationReason} onChange={event => setGlobalModerationReason(event.target.value)} maxLength={1000} rows={3} placeholder="Explain why this action is being issued…"/></label>
+                    <div className="nexora-admin-mod-footer"><small>{globalModerationReason.length}/1000 characters · Actions are recorded in the global audit log.</small><div><button className="nexora-admin-mod-warning" onClick={() => submitGlobalModeration('issue_warning')} disabled={globalModerationBusy || !moderationTargetId || !globalModerationReason.trim()}><AlertCircle size={15}/> Issue warning</button><button className="nexora-admin-mod-ban" onClick={() => submitGlobalModeration('issue_ban')} disabled={globalModerationBusy || !moderationTargetId || !globalModerationReason.trim()}><Gavel size={15}/> Issue ban</button></div></div>
+                  </div>}
+                  <div className="nexora-admin-mod-list-card">
+                    <div className="nexora-admin-mod-list-heading"><div><strong>Moderation history</strong><small>Latest 100 records of each type</small></div><div className="nexora-admin-mod-tabs"><button className={moderationListTab === 'warnings' ? 'active' : ''} onClick={() => setModerationListTab('warnings')}>Warnings ({globalWarnings.length})</button><button className={moderationListTab === 'bans' ? 'active' : ''} onClick={() => setModerationListTab('bans')}>Bans ({globalBans.length})</button></div></div>
+                    {moderationLoading ? <div className="nexora-admin-mod-empty">Loading moderation records…</div> : (moderationListTab === 'warnings' ? globalWarnings : globalBans).length === 0 ? <div className="nexora-admin-mod-empty">No {moderationListTab} have been recorded.</div> : <div className="nexora-admin-mod-records">{(moderationListTab === 'warnings' ? globalWarnings : globalBans).map(record => {
+                      const target = allMembers.find(member => member.id === record.user_id)
+                      const actorId = moderationListTab === 'warnings' ? record.issued_by : record.banned_by
+                      const actor = allMembers.find(member => member.id === actorId)
+                      const isExpired = record.expires_at && new Date(record.expires_at).getTime() <= Date.now()
+                      const isRevoked = Boolean(record.revoked_at)
+                      const isActive = !isRevoked && !isExpired
+                      return <article className="nexora-admin-mod-record" key={record.id}><div className="nexora-admin-mod-record-main"><div><strong>{target?.display_name || 'Unknown member'}</strong><small>Issued by {actor?.display_name || 'Nexora staff'} · {new Date(record.created_at).toLocaleString()}</small></div><span className={`nexora-admin-mod-status ${isActive ? 'active' : isRevoked ? 'revoked' : 'expired'}`}>{isActive ? 'Active' : isRevoked ? 'Revoked' : 'Expired'}</span></div><p>{record.reason}</p><small className="nexora-admin-mod-expiry">{record.expires_at ? `Expires ${new Date(record.expires_at).toLocaleString()}` : 'No expiry date'}</small>{isActive && ['owner', 'admin'].includes(userRole) && <button className="nexora-admin-mod-revoke" onClick={() => revokeGlobalModeration(moderationListTab === 'warnings' ? 'revoke_warning' : 'revoke_ban', record.id)} disabled={globalModerationBusy}>Revoke {moderationListTab === 'warnings' ? 'warning' : 'ban'}</button>}</article>
+                    })}</div>}
+                  </div>
+                </>}
+              </section> : <section className="nexora-admin-audit-page">
+                <div className="nexora-admin-section-heading"><div><span>TRANSPARENCY</span><h2>Global Audit Logs</h2><p>Review recent platform-wide moderation events.</p></div><button className="nexora-admin-refresh" onClick={loadGlobalModeration} disabled={moderationLoading}><RefreshCw size={15}/> {moderationLoading ? 'Refreshing…' : 'Refresh'}</button></div>
+                {!['owner', 'admin', 'moderator'].includes(userRole) ? <div className="nexora-admin-access-card"><ShieldCheck size={24}/><strong>Staff access required</strong><p>Global audit logs are available to platform staff.</p></div> : <div className="nexora-admin-audit-card">{moderationLoading ? <div className="nexora-admin-mod-empty">Loading audit events…</div> : globalAuditLogs.length === 0 ? <div className="nexora-admin-mod-empty">No global audit events yet.</div> : <div className="nexora-admin-audit-list">{globalAuditLogs.map(entry => {
+                  const actor = allMembers.find(member => member.id === entry.actor_id)
+                  const target = allMembers.find(member => member.id === entry.target_user_id)
+                  return <article className="nexora-admin-audit-row" key={entry.id}><div className="nexora-admin-audit-icon"><ClipboardList size={16}/></div><div className="nexora-admin-audit-content"><strong>{String(entry.action || 'Moderation event').replaceAll('_', ' ')}</strong><p>{entry.reason || 'No reason provided'}</p><small>{actor?.display_name || 'System'}{target ? ` → ${target.display_name || 'Nexora user'}` : ''} · {new Date(entry.created_at).toLocaleString()}</small></div></article>
+                })}</div>}</div>}
+              </section>}
+            </main>
+          </div>
+        </div>
+      </> : mainView === 'system' ? <>
+        <header className="chat-header"><div className="channel-heading"><ShieldAlert size={20}/><strong>Nexora System</strong><span className="header-separator"/><span className="channel-description">Official account and moderation messages</span></div></header>
+        <div className="nexora-system-page">
+          <div className="nexora-system-intro"><span className="nexora-system-mark"><ShieldAlert size={23}/></span><div><span className="nexora-system-eyebrow">OFFICIAL NEXORA MESSAGES</span><h1>Nexora System</h1><p>Important account notices appear here.</p></div></div>
+          <div className="nexora-system-thread">
+            {pendingGlobalWarnings.length ? pendingGlobalWarnings.map(warning => <article className="nexora-system-warning" key={warning.id}><div className="nexora-system-warning-head"><span className="nexora-system-warning-icon"><ShieldAlert size={19}/></span><div><strong>Account Warning</strong><small>Nexora Moderation · {new Date(warning.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</small></div><span className="nexora-system-warning-tag">GLOBAL WARNING</span></div><div className="nexora-system-warning-body"><p>Your account has received a global warning from Nexora moderation.</p><div className="nexora-system-reason"><span>REASON</span><p>{warning.reason}</p></div>{warning.expires_at && <p className="nexora-system-expiry">Expires: {new Date(warning.expires_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>}<p>Please review Nexora's community rules to avoid further moderation action.</p></div><div className="nexora-system-warning-footer"><span>This notice is visible only to you.</span><button type="button" disabled={warningAcknowledgingId === warning.id} onClick={() => acknowledgeGlobalWarning(warning)}>{warningAcknowledgingId === warning.id ? 'Acknowledging…' : 'I understand'}</button></div></article>) : <div className="nexora-system-empty"><ShieldCheck size={34}/><h2>You're all caught up</h2><p>There are no new Nexora system messages.</p><button type="button" onClick={() => setMainView('friends')}>Back to Friends</button></div>}
+          </div>
+        </div>
+      </> : mainView === 'friends' ? <>
+        <div className="nexora-friends-layout">
+        <div className="nexora-friends-main">
+        <header className="chat-header"><div className="channel-heading"><Users size={20}/><strong>Friends</strong><span className="header-separator"/><span className="channel-description">Your Nexora connections</span></div></header>
+        <div className="nexora-friends-page">
+          <div className="nexora-friends-top"><div><span className="nexora-eyebrow">YOUR COMMUNITY</span><h1>Friends</h1><p>Add people and start private conversations.</p></div><div className="nexora-friends-count">{friends.length} friends</div></div>
+          <div className="nexora-friends-tabs">
+            <button className={friendsTab === 'all' ? 'active' : ''} onClick={() => setFriendsTab('all')}>All</button>
+            <button className={friendsTab === 'pending' ? 'active' : ''} onClick={() => setFriendsTab('pending')}>Pending{friendRequests.length > 0 && <span>{friendRequests.length}</span>}</button>
+          </div>
+          {friendsTab === 'all' ? <>
+            <section className="nexora-friend-add"><h3><UserPlus size={17}/> Add a friend</h3><div className="nexora-friend-search"><input value={friendSearch} onChange={event => setFriendSearch(event.target.value)} placeholder="Search name or username#tag (e.g. Khalid#4821)…"/><span>{friendSearch ? allMembers.filter(m => m.id !== session.user.id && memberMatchesSearch(m, friendSearch)).length : 'Find members'}</span></div>
+              {friendSearch.trim() && <div className="nexora-friend-results">{allMembers.filter(m => m.id !== session.user.id && memberMatchesSearch(m, friendSearch)).slice(0, 8).map(member => <div className="nexora-friend-row" key={member.id}><Avatar name={member.display_name} url={member.avatar_url}/><div className="nexora-friend-person"><strong>{member.display_name || 'Nexora user'}</strong><small className="nexora-user-tag">{userTagLabel(member.user_tag)} · {friends.includes(member.id) ? 'Already friends' : friendRequests.some(r => r.user_id === session.user.id && r.friend_id === member.id) ? 'Request sent' : 'Nexora member'}</small></div><button disabled={friends.includes(member.id) || friendRequests.some(r => r.user_id === session.user.id && r.friend_id === member.id)} onClick={() => sendFriendRequest(member.id)}>{friends.includes(member.id) ? 'Friends' : 'Add friend'}</button></div>)}{!allMembers.some(m => m.id !== session.user.id && memberMatchesSearch(m, friendSearch)) && <p className="nexora-friends-empty">No members found. Check the name and tag.</p>}</div>}
+            </section>
+            <section className="nexora-friend-section"><h3>All friends <span>{friends.length}</span></h3>{friends.map(id => { const member = allMembers.find(m => m.id === id); if (!member) return null; const online = onlineIds.has(id); return <div className="nexora-friend-row" key={id}><span className="nexora-friend-avatar"><Avatar name={member.display_name} url={member.avatar_url}/><i className={online ? 'online' : ''}/></span><div className="nexora-friend-person"><strong>{member.display_name || 'Nexora user'}</strong><small>{userTagLabel(member.user_tag)} · {online ? 'Online' : 'Offline'}</small></div><button onClick={() => openDirectMessage(id)}>Message</button></div>})}{!friends.length && <p className="nexora-friends-empty">No friends yet. Search for a member above to send your first request.</p>}</section>
+          </> : <section className="nexora-friend-section"><h3>Incoming requests <span>{friendRequests.filter(r => r.friend_id === session.user.id).length}</span></h3>
+            {friendRequests.filter(r => r.friend_id === session.user.id).map(request => { const member = allMembers.find(m => m.id === request.user_id); return <div className="nexora-friend-row" key={request.id}><Avatar name={member?.display_name} url={member?.avatar_url}/><div className="nexora-friend-person"><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)} · Wants to be your friend</small></div><button onClick={() => respondFriendRequest(request.id, 'accepted')}>Accept</button><button className="secondary" onClick={() => respondFriendRequest(request.id, 'declined')}>Decline</button></div>})}
+            {!friendRequests.some(r => r.friend_id === session.user.id) && <p className="nexora-friends-empty">No incoming requests.</p>}
+            <div className="nexora-pending-divider"/><h3>Sent requests <span>{friendRequests.filter(r => r.user_id === session.user.id).length}</span></h3>
+            {friendRequests.filter(r => r.user_id === session.user.id).map(request => { const member = allMembers.find(m => m.id === request.friend_id); return <div className="nexora-friend-row" key={request.id}><Avatar name={member?.display_name} url={member?.avatar_url}/><div className="nexora-friend-person"><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)} · Request sent · waiting for response</small></div><span className="nexora-request-pending-label">Pending</span></div>})}
+            {!friendRequests.some(r => r.user_id === session.user.id) && <p className="nexora-friends-empty">You haven't sent any friend requests.</p>}
+          </section>}
+        </div>
+        </div>
+        </div>
+      </> : mainView === 'dm' ? <>
+        <header className="chat-header"><div className="channel-heading"><MessageSquare size={20}/><strong>Direct Messages</strong><span className="header-separator"/><span className="channel-description">Private conversations and message requests</span></div></header>
+        <div className="nexora-dm-layout">
+          <aside className="nexora-dm-list">
+            <div className="nexora-dm-tabs">
+              <button className={dmTab === 'messages' ? 'active' : ''} onClick={() => { setDmTab('messages'); setActiveDm(null) }}>Messages</button>
+              <button className={dmTab === 'requests' ? 'active' : ''} onClick={() => { setDmTab('requests'); setActiveDm(null) }}>Requests{dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).length > 0 && <span>{dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).length}</span>}</button>
+            </div>
+            {dmTab === 'messages' ? <>
+              <h3>YOUR CONVERSATIONS</h3>
+              {dmConversations.filter(c => c.status === 'accepted' || c.requested_by === session.user.id).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); return <button key={conversation.id} className={activeDm?.id === conversation.id ? 'active' : ''} onClick={() => setActiveDm(conversation)}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{member?.display_name || 'Nexora member'}</strong><small>{conversation.status === 'pending' ? 'Request sent · Waiting' : `${userTagLabel(member?.user_tag)} · Private conversation`}</small></span></button>})}
+              {!dmConversations.some(c => c.status === 'accepted' || c.requested_by === session.user.id) && <p>No conversations yet. Open a profile and choose Message to start.</p>}
+            </> : <>
+              <h3>MESSAGE REQUESTS</h3>
+              {dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); return <button key={conversation.id} className={activeDm?.id === conversation.id ? 'active' : ''} onClick={() => setActiveDm(conversation)}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)} · Wants to message you</small></span></button>})}
+              {!dmConversations.some(c => c.status === 'pending' && c.requested_by !== session.user.id) && <p>No message requests.</p>}
+            </>}
+          </aside>
+          <div className="nexora-dm-chat">{activeDm ? <>
+            <div className="nexora-dm-heading">{(() => { const id = activeDm.user_one === session.user.id ? activeDm.user_two : activeDm.user_one; const member = allMembers.find(m => m.id === id); return <><Avatar name={member?.display_name} url={member?.avatar_url}/><div><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)} · {activeDm.status === 'pending' ? 'Message request' : 'Private conversation'}</small></div></> })()}</div>
+            {activeDm.status === 'pending' && activeDm.requested_by !== session.user.id && <div className="nexora-message-request-banner"><strong>Message request</strong><p>This person isn't your friend yet. Accept to move this conversation into your DMs, or decline to remove it.</p><div><button onClick={() => acceptMessageRequest(activeDm)}>Accept</button><button className="secondary" onClick={() => declineMessageRequest(activeDm)}>Decline</button></div></div>}
+            {dmPins.length > 0 && <div className="nexora-dm-pinned-panel"><div className="nexora-dm-pinned-heading"><strong>📌 Pinned messages</strong><span>{dmPins.length}</span></div><div className="nexora-dm-pinned-list">{dmPins.map(pin => { const pinnedMessage = dmMessages.find(message => message.id === pin.message_id); if (!pinnedMessage) return null; const pinnedSender = pinnedMessage.sender_id === session.user.id ? 'You' : (allMembers.find(member => member.id === pinnedMessage.sender_id)?.display_name || 'Nexora member'); return <div className="nexora-dm-pinned-item" key={pin.id}><span><strong>{pinnedSender}</strong><small>{pinnedMessage.content.startsWith('GIF:') ? 'GIF' : pinnedMessage.content}</small></span><button type="button" onClick={() => toggleDmPin(pinnedMessage)} title="Unpin message">Unpin</button></div>})}</div></div>}
+             <div className="nexora-dm-messages" onClick={event => { if (!event.target.closest('.nexora-dm-action-menu')) setDmMenuMessageId('') }}>{dmMessages.map(message => { const sender = message.sender_id === session.user.id ? profile : allMembers.find(member => member.id === message.sender_id); const senderName = sender?.display_name || (message.sender_id === session.user.id ? 'You' : 'Nexora member'); const repliedMessage = message.reply_to_id ? dmMessages.find(item => item.id === message.reply_to_id) : null; const isMine = message.sender_id === session.user.id; const isPinned = dmPins.some(pin => pin.message_id === message.id); return <article className={`nexora-dm-message ${isMine ? 'mine' : ''} ${isPinned ? 'is-pinned' : ''}`} key={message.id} onContextMenu={event => { event.preventDefault(); const menuWidth = 210; const menuHeight = isMine ? 190 : 145; setDmMenuPosition({ x: Math.max(8, Math.min(event.clientX, window.innerWidth - menuWidth - 8)), y: Math.max(8, Math.min(event.clientY, window.innerHeight - menuHeight - 8)) }); setDmMenuMessageId(message.id) }}><Avatar name={senderName} url={sender?.avatar_url} className={isMine ? 'violet' : 'blue'}/><div className="nexora-dm-message-content"><div className="nexora-dm-message-meta"><strong>{senderName}</strong><time>{new Date(message.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}{message.edited_at ? ' · edited' : ''}</time></div>{repliedMessage && <div className="nexora-dm-reply-quote"><strong>Replying to {repliedMessage.sender_id === session.user.id ? 'yourself' : (allMembers.find(member => member.id === repliedMessage.sender_id)?.display_name || 'Nexora member')}</strong><span>{repliedMessage.content.startsWith('GIF:') ? 'GIF' : repliedMessage.content}</span></div>}{dmEditingId === message.id ? <div className="nexora-dm-edit-box"><input autoFocus value={dmEditDraft} maxLength={4000} onChange={event => setDmEditDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); saveDmMessageEdit(message) } if (event.key === 'Escape') { setDmEditingId(''); setDmEditDraft('') } }}/><button type="button" onClick={() => saveDmMessageEdit(message)} disabled={!dmEditDraft.trim()}>Save</button><button type="button" className="secondary" onClick={() => { setDmEditingId(''); setDmEditDraft('') }}>Cancel</button></div> : <div className="nexora-rendered-message">{renderMessageContent(message.content)}</div>}{renderReactions(message.id, 'dm')}{dmMenuMessageId === message.id && <div className="nexora-dm-action-menu" style={{ position: 'fixed', left: `${dmMenuPosition.x}px`, top: `${dmMenuPosition.y}px`, zIndex: 12000 }} onContextMenu={event => event.preventDefault()}>
+                  <div className="nexora-dm-context-reactions">{['❤️','👍','😂','😮','😢','🔥'].map(emoji => <button type="button" key={emoji} title={`React with ${emoji}`} onClick={() => { toggleReaction(message.id, emoji, 'dm'); setDmMenuMessageId('') }}>{emoji}</button>)}<button type="button" title="More reactions" onClick={() => { setEmojiPicker(`dm:${message.id}`); setDmMenuMessageId('') }}>＋</button></div>
+                  <div className="nexora-dm-context-divider"/>
+                  <button type="button" onClick={() => { setDmReplyTo(message); setDmMenuMessageId('') }}><MessageSquare size={15}/> Reply</button>
+                  {isMine && <button type="button" onClick={() => { setDmEditingId(message.id); setDmEditDraft(message.content.startsWith('GIF:') ? '' : message.content); setDmMenuMessageId('') }}><Pencil size={15}/> Edit Message</button>}
+                  <button type="button" onClick={() => { toggleDmPin(message); setDmMenuMessageId('') }}><span className="nexora-dm-context-icon">📌</span>{isPinned ? 'Unpin Message' : 'Pin Message'}</button>
+                  <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(message.content); setNotice('Message copied to clipboard') } catch { setNotice('Could not copy message') } setDmMenuMessageId('') }}><Copy size={15}/> Copy Text</button>
+                  {!isMine && <button type="button" className="danger" onClick={() => reportDirectMessage(message)}><ShieldAlert size={15}/> Report Message</button>}
+                  <div className="nexora-dm-context-divider"/>
+                  {isMine && <button type="button" className="danger" onClick={() => { setDmMenuMessageId(''); deleteDmMessage(message) }}><X size={15}/> Delete Message</button>}
+                </div>}</div></article>})}{!dmMessages.length && <div className="nexora-dm-empty">{activeDm.status === 'pending' ? 'No message has been sent yet.' : 'This is the beginning of your private conversation.'}</div>}</div>
+             {dmTypingUsers.length > 0 && <div className="nexora-typing-indicator">{dmTypingUsers.length === 1 ? `${dmTypingUsers[0].displayName} is typing…` : `${dmTypingUsers.slice(0, 2).map(user => user.displayName).join(', ')} are typing…`}</div>}
+            {activeDm.status === 'accepted' ? <div className="nexora-composer-wrap">{dmReplyTo && <div className="nexora-dm-replying-bar"><span>Replying to <strong>{dmReplyTo.sender_id === session.user.id ? 'yourself' : (allMembers.find(member => member.id === dmReplyTo.sender_id)?.display_name || 'Nexora member')}</strong><small>{dmReplyTo.content.startsWith('GIF:') ? 'GIF' : dmReplyTo.content}</small></span><button type="button" onClick={() => setDmReplyTo(null)} aria-label="Cancel reply">×</button></div>}<form className="nexora-dm-composer" onSubmit={sendDirectMessage}><input value={dmDraft} onChange={event => handleDmDraftChange(event.target.value)} placeholder="Write a private message…" maxLength={4000}/><EmojiGifTools kind="dm"/><button type="submit" disabled={!dmDraft.trim() || dmBusy}><Send size={17}/></button></form></div> : activeDm.requested_by === session.user.id ? <form className="nexora-dm-composer" onSubmit={sendDirectMessage}><input value={dmDraft} onChange={event => handleDmDraftChange(event.target.value)} placeholder={dmMessages.length ? 'Request sent — waiting for acceptance' : 'Write your message request…'} maxLength={4000} disabled={dmMessages.length > 0}/><button type="submit" disabled={!dmDraft.trim() || dmBusy || dmMessages.length > 0}><Send size={17}/></button></form> : null}
+          </> : <div className="nexora-dm-empty"><MessageSquare size={34}/><h2>{dmTab === 'requests' ? 'Message requests' : 'Your private messages'}</h2><p>{dmTab === 'requests' ? 'Messages from people who are not your friends will appear here.' : 'Select a conversation or open a member profile to start chatting.'}</p><button onClick={() => setMainView('friends')}>Find people</button></div>}</div>
+        </div>
+      </> : <>
+        <header className="chat-header"><div className="channel-heading"><Hash size={20}/><strong>{activeChannelName}</strong><span className="header-separator"/><span className="channel-description">A place for good conversations.</span></div><div className="header-actions"><button title="Notifications" onClick={() => setNotice('You are all caught up')}><Bell size={19}/></button><button title="Members" onClick={() => setNotice(`${onlineCount} member${onlineCount === 1 ? '' : 's'} online`)}><Users size={19}/></button><button title="Inbox" onClick={() => setMainView('dm')}><Inbox size={19}/></button><button title="Search" onClick={() => setSearchOpen(v => !v)}><Search size={19}/></button></div></header>
+        <div className="messages-area"><div className="channel-welcome"><div className="welcome-hash"><Hash size={28}/></div><h1>Welcome to #{activeChannelName}</h1><p>This is the beginning of this channel. Say hello to your community.</p></div><div className="day-divider"><span>{search ? 'Search results' : 'Messages'}</span></div>{visibleMessages.map(m => <article className="message" key={m.id}><button type="button" className="nexora-message-profile-trigger nexora-member-profile-trigger" onClick={event => openMemberProfilePreview(m.user_id === session.user.id ? profile : (allMembers.find(member => member.id === m.user_id) || { ...m.profiles, id: m.user_id }), event)} title={`View ${m.profiles?.display_name || 'member'}'s profile`}><Avatar name={m.profiles?.display_name || 'Nexora user'} url={m.profiles?.avatar_url} className={m.user_id === session.user.id ? 'violet' : 'blue'}/></button><div className="message-body"><div className="message-meta"><button type="button" className="nexora-message-author" onClick={event => openMemberProfilePreview(m.user_id === session.user.id ? profile : (allMembers.find(member => member.id === m.user_id) || { ...m.profiles, id: m.user_id }), event)} style={highestRoleForMember(m.user_id) ? { color: highestRoleForMember(m.user_id).color } : undefined} title={`View ${m.profiles?.display_name || 'member'}'s profile`}>{m.profiles?.display_name || 'Nexora user'}{activeCommunity?.owner_id === m.user_id && <Crown size={13} aria-label="Community owner" title="Community owner" style={{ display: 'inline-block', marginLeft: 5, color: '#f5c451', verticalAlign: '-2px' }}/>}</button><time>{new Date(m.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</time></div><div className="nexora-rendered-message">{renderMessageContent(m.content)}</div>{renderReactions(m.id, 'channel')}</div></article>)}{!visibleMessages.length && <div className="empty-messages">{search ? 'No messages match your search.' : 'No messages yet. Start the conversation!'}</div>}</div>
+        {channelTypingUsers.length > 0 && <div className="nexora-typing-indicator">{channelTypingUsers.length === 1 ? `${channelTypingUsers[0].displayName} is typing…` : `${channelTypingUsers.slice(0, 2).map(user => user.displayName).join(', ')} are typing…`}</div>}
+        <form className="composer" onSubmit={sendMessage}><button type="button" title="Attachments coming soon" onClick={() => setNotice('File attachments are coming soon')}><Plus size={20}/></button><input value={draft} onChange={e => handleChannelDraftChange(e.target.value)} placeholder={activeChannel ? `Message #${activeChannelName}` : 'Select a channel first'} disabled={!activeChannel}/><EmojiGifTools kind="channel"/><button className="send-button" type="submit" disabled={!activeChannel || busy}><Send size={17}/></button></form><div className="composer-hint">Connected to Nexora · Messages sync for signed-in members</div>
+      </>}
+    </section>
+    {homeMode && mainView === 'friends' && <aside className="member-sidebar nexora-member-activity-sidebar">
+      <section className="nexora-home-side-section">
+        <h3>ACTIVE NOW</h3>
+        {friends.filter(id => onlineIds.has(id)).map(id => {
+          const member = allMembers.find(item => item.id === id);
+          if (!member) return null;
+          return (
+            <button type="button" className="nexora-active-friend" key={id} onClick={() => openDirectMessage(id)}>
+              <span className="nexora-active-avatar"><Avatar name={member.display_name || 'Nexora user'} url={member.avatar_url}/><i/></span>
+              <span className="nexora-active-copy"><strong>{member.display_name || 'Nexora user'}</strong><small>Online</small></span>
+              <MessageSquare size={16}/>
+            </button>
+          );
+        })}
+        {!friends.some(id => onlineIds.has(id)) && (
+          <div className="nexora-home-side-empty">
+            <Users size={25}/>
+            <strong>It's quiet for now</strong>
+            <span>When your friends are online, you'll see them here.</span>
+          </div>
+        )}
+      </section>
+      <section className="nexora-home-side-section nexora-activity-section">
+        <h3>ACTIVITY</h3>
+        {friends.filter(id => onlineIds.has(id)).map(id => {
+          const member = allMembers.find(item => item.id === id);
+          if (!member) return null;
+          return (
+            <div className="nexora-activity-card" key={id}>
+              <Avatar name={member.display_name || 'Nexora user'} url={member.avatar_url}/>
+              <div><strong>{member.display_name || 'Nexora user'}</strong><small>{member.custom_status?.trim() || 'Exploring Nexora'}</small></div>
+              <span className="nexora-activity-live">LIVE</span>
+            </div>
+          );
+        })}
+        {!friends.some(id => onlineIds.has(id)) && (
+          <div className="nexora-home-side-empty activity-empty">
+            <Activity size={25}/>
+            <strong>No activity yet</strong>
+            <span>Friends' current activity and status updates will appear here.</span>
+          </div>
+        )}
+      </section>
+    </aside>}
+    {!homeMode && ['channels', 'voice-room'].includes(mainView) && <aside className="member-sidebar nexora-server-member-sidebar">
+      <div className="nexora-server-roster-heading">
+        <div><h3>MEMBERS</h3><span>{communityRoster.length} total</span></div>
+        <span className="nexora-server-roster-online-count"><i/>{onlineList.length} online</span>
+      </div>
+      <label className="nexora-server-roster-search">
+        <Search size={14}/>
+        <input value={serverRosterSearch} onChange={event => setServerRosterSearch(event.target.value)} placeholder="Find a member…" aria-label="Search server members"/>
+        {serverRosterSearch && <button type="button" onClick={() => setServerRosterSearch('')} aria-label="Clear member search"><X size={13}/></button>}
+      </label>
+      {[
+        { key: 'online', title: 'ONLINE', members: onlineList },
+        { key: 'offline', title: 'OFFLINE', members: offlineList }
+      ].map(statusGroup => {
+        const filteredMembers = statusGroup.members
+          .filter(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(serverRosterSearch.trim().toLowerCase()))
+          .sort((a, b) => (a.display_name || '').localeCompare(b.display_name || ''));
+        if (!filteredMembers.length) return null;
+
+        const roleBuckets = new Map();
+        filteredMembers.forEach(member => {
+          const assignedRoles = communityRoles
+            .filter(role => (communityRoleAssignments[member.id] || []).includes(role.id))
+            .sort((a, b) => (Number(b.position) || 0) - (Number(a.position) || 0));
+          // Server ownership grants permissions, not an automatic visible role.
+          // Owners appear in Members until they explicitly assign themselves a role.
+          const primaryRole = assignedRoles[0] || { id: '__members__', name: 'Members', color: '#aeb3c2', position: -999999, isDefault: true };
+          if (!roleBuckets.has(primaryRole.id)) roleBuckets.set(primaryRole.id, { role: primaryRole, members: [] });
+          roleBuckets.get(primaryRole.id).members.push({ member });
+        });
+
+        const sortedRoleBuckets = Array.from(roleBuckets.values()).sort((a, b) =>
+          (Number(b.role.position) || 0) - (Number(a.role.position) || 0) || a.role.name.localeCompare(b.role.name)
+        );
+
+        return <section className="nexora-server-roster-status-group" key={statusGroup.key}>
+          <h4 className="nexora-server-roster-status-heading">{statusGroup.title} — {filteredMembers.length}</h4>
+          {sortedRoleBuckets.map(bucket => <div className="nexora-server-roster-role-group" key={`${statusGroup.key}-${bucket.role.id}`}>
+            {statusGroup.key === 'online' && <h5 style={{ '--roster-role-color': bucket.role.color || '#aeb3c2' }}>
+              <span>{bucket.role.name}</span><small>{bucket.members.length}</small>
+            </h5>}
+            {bucket.members.map(({ member }) => <button
+              type="button"
+              className="nexora-server-roster-member"
+              key={member.id}
+              onClick={event => openMemberProfilePreview(member, event)}
+              onContextMenu={event => openMemberContextMenu(member, event)}
+              title={`View ${member.display_name || 'member'}'s profile · right-click for actions`}
+            >
+              <span className="nexora-server-roster-avatar">
+                <Avatar name={member.display_name || 'Nexora user'} url={member.avatar_url}/>
+                <i className={onlineIds.has(member.id) ? 'online' : ''}/>
+              </span>
+              <span className="nexora-server-roster-identity">
+                <strong style={bucket.role.isDefault ? undefined : { color: bucket.role.color || '#aeb3c2' }}>
+                  {member.display_name || 'Nexora user'}{renderMemberBadge(member.id)}{member.id === session.user.id ? ' (You)' : ''}
+                </strong>
+              </span>
+            </button>)}
+          </div>)}
+        </section>;
+      })}
+      {communityRoster.filter(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(serverRosterSearch.trim().toLowerCase())).length === 0 && <div className="nexora-server-roster-empty"><Users size={22}/><span>{serverRosterSearch ? 'No members match your search.' : 'No members in this server yet.'}</span></div>}
+    </aside>}
+    {selectedProfile && (
+      <div className={`nexora-profile-backdrop ${selectedProfileAnchor ? 'nexora-profile-popout-backdrop' : ''}`} onMouseDown={event => {
+        if (event.target === event.currentTarget) { setSelectedProfile(null); setSelectedProfileAnchor(null) }
+      }}>
+        <section
+          className={`nexora-profile-card profile-theme-${selectedProfile.profile_theme || 'default'} profile-effect-${selectedProfile.profile_effect || 'none'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''}`}
+          style={selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : undefined}
+          role="dialog" aria-modal="true" aria-label="Member profile"
+          onContextMenu={event => { if (selectedProfile.id !== session.user.id) openMemberContextMenu(selectedProfile, event) }}>
+          <button type="button" className="nexora-profile-close" onClick={() => { setSelectedProfile(null); setSelectedProfileAnchor(null) }} aria-label="Close profile">
+            <X size={18}/>
+          </button>
+          <div className={`nexora-profile-banner ${selectedProfile.banner_url ? 'has-custom-banner' : ''}`} style={selectedProfile.banner_url ? { backgroundImage: `url("${selectedProfile.banner_url}")`, backgroundPosition: `${selectedProfile.banner_position_x ?? 50}% ${selectedProfile.banner_position_y ?? 50}%`, backgroundSize: `${Number(selectedProfile.banner_zoom ?? 1) * 100}% auto` } : undefined}>
+            <div className="nexora-profile-banner-glow"/>
+            {!selectedProfile.banner_url && <span className="nexora-profile-brand">NEXORA</span>}
+            {selectedProfile.id !== session.user.id && (() => {
+              const outgoingRequest = friendRequests.find(request => request.user_id === session.user.id && request.friend_id === selectedProfile.id)
+              const incomingRequest = friendRequests.find(request => request.user_id === selectedProfile.id && request.friend_id === session.user.id)
+              const alreadyFriends = friends.includes(selectedProfile.id)
+              if (alreadyFriends || outgoingRequest) return null
+              return <button type="button" className="nexora-profile-banner-add"
+                onClick={() => incomingRequest ? respondFriendRequest(incomingRequest.id, 'accepted') : sendFriendRequest(selectedProfile.id)}
+                title={incomingRequest ? 'Accept friend request' : 'Add friend'}
+                aria-label={incomingRequest ? 'Accept friend request' : 'Add friend'}><UserPlus size={19}/></button>
+            })()}
+          </div>
+          <div className="nexora-profile-main">
+            <div className="nexora-profile-avatar-wrap">
+              <Avatar
+                name={selectedProfile.display_name || 'Nexora user'}
+                url={selectedProfile.avatar_url}
+                className="nexora-profile-avatar"
+                decoration={selectedProfile.avatar_decoration}
+              />
+              <span className={`nexora-profile-status ${onlineIds.has(selectedProfile.id) ? 'is-online' : 'is-offline'}`}/>
+            </div>
+            <div className="nexora-profile-actions">
+              {selectedProfile.id === session.user.id && <>
+                <button type="button" className="nexora-profile-edit" onClick={() => avatarInputRef.current?.click()} disabled={uploadingAvatar}>{uploadingAvatar ? 'Uploading…' : 'Change avatar'}</button>
+                <button type="button" className="nexora-profile-edit" onClick={() => bannerInputRef.current?.click()} disabled={uploadingBanner}>{uploadingBanner ? 'Uploading…' : 'Change banner'}</button>
+                <button type="button" className="nexora-profile-edit" onClick={openOwnProfileEditor}>Edit profile</button>
+              </>}
+            </div>
+            <div className="nexora-profile-identity">
+              <h2 style={highestRoleForMember(selectedProfile.id) ? { color: highestRoleForMember(selectedProfile.id).color } : undefined}>{selectedProfile.display_name || 'Nexora user'}</h2>
+              <p className="nexora-profile-user-tag">{renderMemberBadge(selectedProfile.id)}{userTagLabel(selectedProfile.user_tag)} · {selectedProfile.id === session.user.id ? session.user.email : 'Nexora member'}</p>
+            {(() => { const progress = memberProgress.xp[selectedProfile.id] || { xp: 0, level: 1 }; const level = Math.max(1, Number(progress.level) || 1); const xp = Number(progress.xp) || 0; const levelStart = 100 * (level - 1) ** 2; const nextLevel = 100 * level ** 2; const percent = Math.max(0, Math.min(100, ((xp - levelStart) / Math.max(1, nextLevel - levelStart)) * 100)); return <div className="nexora-profile-xp-progress"><div><strong>LEVEL {level}</strong><span>{xp.toLocaleString()} XP</span></div><i><span style={{ width: `${percent}%` }}/></i><small>{Math.max(0, nextLevel - xp).toLocaleString()} XP to level {level + 1}</small></div> })()}
+            </div>
+            <div className="nexora-profile-divider"/>
+            {activeCommunity && communityMemberIds.includes(selectedProfile.id) && (
+              <div className="nexora-profile-section nexora-profile-roles-section">
+                <div className="nexora-profile-roles-heading">
+                  <h3>COMMUNITY ROLES</h3>
+                  {canManageMemberRoleAssignments(selectedProfile.id) && (
+                    <button type="button" className="nexora-profile-add-role" onClick={() => setProfileRolePickerOpen(open => !open)} disabled={profileRolesLoading || profileRoleSaving} title="Add or remove roles">
+                      <Plus size={15}/><span>Add role</span>
+                    </button>
+                  )}
+                </div>
+                {profileRolesLoading ? <p className="nexora-profile-roles-empty">Loading roles…</p> : (
+                  <div className="nexora-profile-role-badges">
+                    {communityRoles.filter(role => selectedProfileRoleIds.includes(role.id)).map(role => {
+                      const canRemoveThisRole = canManageMemberRoleAssignments(selectedProfile.id) && canManageSpecificCommunityRole(role)
+                      return (
+                        <span className={`nexora-profile-role-badge ${canRemoveThisRole ? 'removable' : ''}`} key={role.id} style={{ '--profile-role-color': role.color }}>
+                          <span>{role.name}</span>
+                          {canRemoveThisRole && (
+                            <button
+                              type="button"
+                              className="nexora-profile-role-remove"
+                              title={`Remove ${role.name} role`}
+                              aria-label={`Remove ${role.name} role from ${selectedProfile.display_name || 'member'}`}
+                              onClick={() => toggleProfileRole(role)}
+                              disabled={profileRoleSaving}
+                            ><X size={12}/></button>
+                          )}
+                        </span>
+                      )
+                    })}
+                    {!communityRoles.some(role => selectedProfileRoleIds.includes(role.id)) && <span className="nexora-profile-roles-empty">No custom roles assigned</span>}
+                  </div>
+                )}
+                {profileRolePickerOpen && canManageMemberRoleAssignments(selectedProfile.id) && (
+                  <div className="nexora-profile-role-picker">
+                    <div className="nexora-profile-role-picker-title">Assign roles to {selectedProfile.id === activeCommunity.owner_id ? 'yourself' : (selectedProfile.display_name || 'this member')}</div>
+                    {communityRoles.filter(role => canManageSpecificCommunityRole(role)).length ? communityRoles.filter(role => canManageSpecificCommunityRole(role)).map(role => {
+                      const assigned = selectedProfileRoleIds.includes(role.id)
+                      return <button type="button" key={role.id} className={`nexora-profile-role-option ${assigned ? 'assigned' : ''}`} onClick={() => toggleProfileRole(role)} disabled={profileRoleSaving}>
+                        <span className="nexora-profile-role-option-dot" style={{ backgroundColor: role.color }}/>
+                        <span>{role.name}</span>
+                        {assigned ? <Check size={15}/> : <Plus size={15}/>}
+                      </button>
+                    }) : <p className="nexora-profile-roles-empty">Create a role in Server Settings → Roles first.</p>}
+                  </div>
+                )}
+              </div>
+            )}
+            {(selectedProfile.profile_showcase?.section_order || ['about', 'games', 'activities']).map(section => {
+              if (section === 'about') return <div className="nexora-profile-section" key="about"><h3>ABOUT ME</h3><p className="nexora-profile-about">{selectedProfile.about_me || 'Part of the Nexora community.'}</p></div>
+              if (section === 'games' && (selectedProfile.profile_showcase?.games || []).length > 0) return <div className="nexora-profile-section" key="games"><h3>FAVORITE GAMES</h3><div className="nexora-profile-showcase-tags">{selectedProfile.profile_showcase.games.map(game => <span key={game}>{game}</span>)}</div></div>
+              if (section === 'activities' && (selectedProfile.profile_showcase?.activities || []).length > 0) return <div className="nexora-profile-section" key="activities"><h3>FAVORITE ACTIVITIES</h3><div className="nexora-profile-showcase-tags">{selectedProfile.profile_showcase.activities.map(activity => <span key={activity}>{activity}</span>)}</div></div>
+              return null
+            })}
+            {selectedProfile.custom_status && <div className="nexora-profile-section">
+              <h3>CUSTOM STATUS</h3>
+              <p className="nexora-profile-about">{selectedProfile.custom_status}</p>
+            </div>}
+            <div className="nexora-profile-section">
+              <h3>STATUS</h3>
+              <div className="nexora-profile-status-line">
+                <span className={`nexora-status-dot ${onlineIds.has(selectedProfile.id) ? 'is-online' : 'is-offline'}`}/>
+                {onlineIds.has(selectedProfile.id) ? 'Online' : 'Offline'}
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    )}
+    {memberContextMenu && (
+      <div className="nexora-member-context-dismiss" onMouseDown={event => { if (event.target === event.currentTarget) setMemberContextMenu(null) }} onContextMenu={event => { event.preventDefault(); setMemberContextMenu(null) }}>
+        <div className="nexora-member-context-menu" style={{ left: `${memberContextMenu.x}px`, top: `${memberContextMenu.y}px` }} role="menu" aria-label={`${memberContextMenu.member.display_name || 'Member'} actions`} onMouseDown={event => event.stopPropagation()} onContextMenu={event => event.preventDefault()}>
+          <div className="nexora-member-context-heading"><Avatar name={memberContextMenu.member.display_name || 'Nexora user'} url={memberContextMenu.member.avatar_url}/><span><strong>{memberContextMenu.member.display_name || 'Nexora user'}</strong><small>{userTagLabel(memberContextMenu.member.user_tag)}</small></span></div>
+          <button type="button" role="menuitem" onClick={() => { openMemberProfilePreview(memberContextMenu.member); setMemberContextMenu(null) }}><Users size={16}/> View Profile</button>
+          {memberContextMenu.member.id !== session.user.id && <>
+            <button type="button" role="menuitem" onClick={() => { const id = memberContextMenu.member.id; setMemberContextMenu(null); openDirectMessage(id) }}><MessageSquare size={16}/> Message</button>
+            {(() => {
+              const id = memberContextMenu.member.id
+              const outgoingRequest = friendRequests.find(request => request.user_id === session.user.id && request.friend_id === id)
+              const incomingRequest = friendRequests.find(request => request.user_id === id && request.friend_id === session.user.id)
+              const alreadyFriends = friends.includes(id)
+              if (alreadyFriends) return <button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); unfriendMember(id) }}><UserMinus size={16}/> Remove Friend</button>
+              if (incomingRequest) return <button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); respondFriendRequest(incomingRequest.id, 'accepted') }}><UserPlus size={16}/> Accept Friend Request</button>
+              if (outgoingRequest) return <button type="button" role="menuitem" disabled><Check size={16}/> Request Sent</button>
+              return <button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); sendFriendRequest(id) }}><UserPlus size={16}/> Add Friend</button>
+            })()}
+            <button type="button" role="menuitem" className="is-danger" onClick={() => { const id = memberContextMenu.member.id; setMemberContextMenu(null); blockUser(id) }}><ShieldAlert size={16}/> Block</button>
+            {activeCommunity && communityMemberIds.includes(memberContextMenu.member.id) && (activeCommunity.owner_id === session.user.id || userRole === 'owner') && <>
+              <div className="nexora-member-context-separator"/>
+              <button type="button" role="menuitem" className="is-danger" onClick={() => { const id = memberContextMenu.member.id; setMemberContextMenu(null); moderateCommunityMember(id, 'kick') }}><UserMinus size={16}/> Kick from Community</button>
+              <button type="button" role="menuitem" className="is-danger" onClick={() => { const id = memberContextMenu.member.id; setMemberContextMenu(null); moderateCommunityMember(id, 'ban') }}><ShieldCheck size={16}/> Ban from Community</button>
+            </>}
+          </>}
+        </div>
+      </div>
+    )}
+    {reportDialogMessage && (
+      <div className="nexora-moderation-backdrop" onMouseDown={event => {
+        if (event.target === event.currentTarget && !reportSubmitting) {
+          setReportDialogMessage(null)
+          setReportReason('')
+        }
+      }}>
+        <form className="nexora-moderation-modal is-ban" onSubmit={submitDirectMessageReport} role="dialog" aria-modal="true" aria-labelledby="nexora-report-title">
+          <button type="button" className="nexora-moderation-close" onClick={() => { if (!reportSubmitting) { setReportDialogMessage(null); setReportReason('') } }} aria-label="Close" disabled={reportSubmitting}>
+            <X size={19}/>
+          </button>
+          <div className="nexora-moderation-symbol"><ShieldAlert size={25}/></div>
+          <div className="nexora-moderation-eyebrow">MESSAGE MODERATION</div>
+          <h2 id="nexora-report-title">Report message</h2>
+          <p className="nexora-moderation-intro">Tell the Nexora moderation team why this message should be reviewed.</p>
+          <div className="nexora-moderation-member">
+            <div><strong>{allMembers.find(member => member.id === reportDialogMessage.sender_id)?.display_name || 'Nexora member'}</strong><span>Reported message</span></div>
+          </div>
+          <blockquote className="nexora-report-message-preview">{String(reportDialogMessage.content || '').startsWith('GIF:') ? 'Attached GIF' : String(reportDialogMessage.content || '').slice(0, 500)}</blockquote>
+          <label className="nexora-moderation-reason-label" htmlFor="nexora-report-reason">REASON <span>REQUIRED</span></label>
+          <textarea id="nexora-report-reason" value={reportReason} onChange={event => setReportReason(event.target.value)} placeholder="Explain why you're reporting this message…" maxLength={1000} rows={4} required disabled={reportSubmitting}/>
+          <div className="nexora-moderation-footer">
+            <button type="button" className="nexora-moderation-cancel" onClick={() => { setReportDialogMessage(null); setReportReason('') }} disabled={reportSubmitting}>Cancel</button>
+            <button type="submit" className="nexora-moderation-confirm" disabled={reportSubmitting || !reportReason.trim()}>
+              {reportSubmitting ? 'Submitting…' : 'Submit report'}
+            </button>
+          </div>
+        </form>
+      </div>
+    )}
+    {moderationDialog && (
+      <div className="nexora-moderation-backdrop" onMouseDown={event => {
+        if (event.target === event.currentTarget && !moderationBusy) {
+          setModerationDialog(null)
+          setModerationReason('')
+        }
+      }}>
+        <form className={`nexora-moderation-modal ${moderationDialog.action === 'ban' ? 'is-ban' : 'is-kick'}`} onSubmit={confirmModerateCommunityMember} role="dialog" aria-modal="true" aria-labelledby="nexora-moderation-title">
+          <button type="button" className="nexora-moderation-close" onClick={() => { if (!moderationBusy) { setModerationDialog(null); setModerationReason('') } }} aria-label="Close" disabled={moderationBusy}>
+            <X size={19}/>
+          </button>
+          <div className="nexora-moderation-symbol">
+            {moderationDialog.action === 'ban' ? <ShieldCheck size={25}/> : <UserMinus size={25}/>}
+          </div>
+          <div className="nexora-moderation-eyebrow">COMMUNITY MODERATION</div>
+          <h2 id="nexora-moderation-title">{moderationDialog.action === 'ban' ? 'Ban member' : 'Kick member'}</h2>
+          <p className="nexora-moderation-intro">
+            {moderationDialog.action === 'ban'
+              ? 'This member will be removed from the community and won’t be able to rejoin while the ban is active.'
+              : 'This member will be removed from the community. They may be able to rejoin with a valid invite.'}
+          </p>
+          <div className="nexora-moderation-member">
+            <Avatar name={moderationDialog.target?.display_name || 'Nexora user'} url={moderationDialog.target?.avatar_url}/>
+            <div>
+              <strong>{moderationDialog.target?.display_name || 'Nexora user'}</strong>
+              <span>{userTagLabel(moderationDialog.target?.user_tag)}</span>
+            </div>
+            <span className="nexora-moderation-server">{activeCommunity?.name || 'Community'}</span>
+          </div>
+          <label className="nexora-moderation-reason-label" htmlFor="nexora-moderation-reason">REASON <span>OPTIONAL</span></label>
+          <textarea
+            id="nexora-moderation-reason"
+            value={moderationReason}
+            onChange={event => setModerationReason(event.target.value)}
+            placeholder={moderationDialog.action === 'ban' ? 'Why are you banning this member?' : 'Why are you kicking this member?'}
+            maxLength={500}
+            rows={3}
+            disabled={moderationBusy}
+          />
+          <div className="nexora-moderation-footer">
+            <button type="button" className="nexora-moderation-cancel" onClick={() => { setModerationDialog(null); setModerationReason('') }} disabled={moderationBusy}>Cancel</button>
+            <button type="submit" className="nexora-moderation-confirm" disabled={moderationBusy}>
+              {moderationBusy ? <><LoaderCircle size={16} className="spin"/> Please wait…</> : moderationDialog.action === 'ban' ? <><ShieldCheck size={16}/> Ban member</> : <><UserMinus size={16}/> Kick member</>}
+            </button>
+          </div>
+        </form>
+      </div>
+    )}
+    {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}
+    {communityModal && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setCommunityModal(false) }}><form className="modal nexora-community-modal" onSubmit={communityMode === 'create' ? createCommunity : joinCommunity}><button type="button" className="modal-close" onClick={() => setCommunityModal(false)}><X size={18}/></button><div className="modal-icon"><MessageCircle size={21}/></div><h2>{communityMode === 'create' ? 'Create a community' : 'Join a community'}</h2><p>{communityMode === 'create' ? 'Give your new community a name. You can invite people after creating it.' : 'Paste a Nexora invite link or invitation code to join.'}</p><div className="nexora-community-tabs"><button type="button" className={communityMode === 'create' ? 'active' : ''} onClick={() => setCommunityMode('create')}>Create</button><button type="button" className={communityMode === 'join' ? 'active' : ''} onClick={() => setCommunityMode('join')}>Join</button></div>{communityMode === 'create' ? <><label>COMMUNITY NAME</label><input autoFocus value={communityName} onChange={e => setCommunityName(e.target.value)} placeholder="e.g. Gaming Lounge" maxLength={50}/></> : <><label>INVITE LINK OR CODE</label><input autoFocus value={inviteInput} onChange={e => setInviteInput(e.target.value)} placeholder="nexora://invite/… or paste code"/></>}<div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setCommunityModal(false)}>Cancel</button><button type="submit" className="create-button" disabled={communityBusy || !(communityMode === 'create' ? communityName.trim().length >= 2 : inviteInput.trim())}>{communityBusy ? 'Please wait…' : communityMode === 'create' ? 'Create community' : 'Join community'}</button></div></form></div>}
+    {modal && <div className="modal-backdrop" onMouseDown={e => {if(e.target === e.currentTarget)setModal(false)}}><form className="modal nexora-channel-create-modal" onSubmit={createChannel}><button type="button" className="modal-close" onClick={() => setModal(false)}><X size={18}/></button><div className="modal-icon">{newChannelType === 'voice' ? <Headphones size={21}/> : <Hash size={21}/>}</div><h2>Create a {newChannelType === 'voice' ? 'voice room' : 'text channel'}</h2><p>{newChannelType === 'voice' ? 'Create a room where community members will be able to talk together.' : 'Add a text channel that community members can use to chat.'}</p><label>CHANNEL TYPE</label><NexoraSelect ariaLabel="Channel type" value={newChannelType} onChange={setNewChannelType} options={[{ value: "text", label: "Text channel" }, { value: "voice", label: "Voice room" }]}/><label>CHANNEL NAME</label><input autoFocus value={newChannel} onChange={e => setNewChannel(e.target.value)} placeholder={newChannelType === 'voice' ? 'e.g. Lounge' : 'e.g. announcements'} maxLength={40}/><div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setModal(false)}>Cancel</button><button type="submit" className="create-button" disabled={!newChannel.trim()}><Plus size={16}/> Create</button></div></form></div>}
+  </main>
+}
