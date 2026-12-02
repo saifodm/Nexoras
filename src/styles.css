@@ -5859,3 +5859,72 @@ body { font-size: 13px; }
 .nexora-game-activity-card strong{overflow:hidden;color:#f2efff;font-size:12px;text-overflow:ellipsis;white-space:nowrap;}
 .nexora-game-activity-card small{color:#aaa4ba;font-size:10px;}
 .nexora-game-activity-card>i{padding:4px 6px;border-radius:5px;background:rgba(70,190,135,.13);color:#8fe0b8;font-size:8px;font-style:normal;font-weight:900;letter-spacing:.08em;}
+
+
+/* Discord-style message replies */
+.nexora-channel-reply-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 6px;
+  color: #aaa0c2;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s ease, background .15s ease, color .15s ease;
+}
+.message:hover .nexora-channel-reply-action,
+.nexora-channel-reply-action:focus-visible { opacity: 1; }
+.nexora-channel-reply-action:hover { color: #fff; background: rgba(139,92,246,.2); }
+.nexora-message-reply-quote,
+.nexora-dm-reply-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: fit-content;
+  max-width: min(100%, 520px);
+  margin: 5px 0 7px;
+  padding: 7px 10px;
+  border: 0;
+  border-left: 3px solid #8b5cf6;
+  border-radius: 0 7px 7px 0;
+  color: inherit;
+  background: rgba(139,92,246,.08);
+  text-align: left;
+  cursor: pointer;
+}
+.nexora-message-reply-quote strong,
+.nexora-dm-reply-quote strong { font-size: 11px; color: #b7a0ff; }
+.nexora-message-reply-quote span,
+.nexora-dm-reply-quote span {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-muted, #aaa);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nexora-message-reply-quote:hover,
+.nexora-dm-reply-quote:hover { background: rgba(139,92,246,.16); }
+.nexora-channel-replying-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0 28px 7px;
+  padding: 8px 12px;
+  border-left: 3px solid #8b5cf6;
+  border-radius: 7px;
+  background: rgba(139,92,246,.09);
+}
+.nexora-channel-replying-bar span { display: flex; flex-direction: column; min-width: 0; font-size: 12px; }
+.nexora-channel-replying-bar small { overflow: hidden; color: var(--text-muted, #aaa); text-overflow: ellipsis; white-space: nowrap; }
+.nexora-channel-replying-bar button { border: 0; color: inherit; background: transparent; font-size: 20px; cursor: pointer; }
+.nexora-dm-reply-quote { font: inherit; }
+@media (hover: none) {
+  .nexora-channel-reply-action { opacity: 1; }
+}
