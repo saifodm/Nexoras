@@ -114,6 +114,40 @@ function Avatar({ name, url, className = '', decoration = 'none' }) {
   )
 }
 
+function GameActivityCard({ activity }) {
+  const [now, setNow] = useState(Date.now())
+  const [failedArtworkUrl, setFailedArtworkUrl] = useState('')
+
+  useEffect(() => {
+    if (!activity?.startedAt) return undefined
+    const intervalId = window.setInterval(() => setNow(Date.now()), 30000)
+    return () => window.clearInterval(intervalId)
+  }, [activity?.startedAt])
+
+  const elapsedMinutes = activity?.startedAt ? Math.max(0, Math.floor((now - Number(activity.startedAt)) / 60000)) : null
+  const durationLabel = elapsedMinutes === null
+    ? 'Playing on Nexora Desktop'
+    : elapsedMinutes < 1
+      ? 'Playing for less than a minute'
+      : elapsedMinutes >= 60
+        ? `Playing for ${Math.floor(elapsedMinutes / 60)}h ${elapsedMinutes % 60}m`
+        : `Playing for ${elapsedMinutes}m`
+  const artworkAvailable = activity?.artworkUrl && failedArtworkUrl !== activity.artworkUrl
+
+  return (
+    <div className="nexora-game-activity-card">
+      {artworkAvailable
+        ? <img className="nexora-game-activity-artwork" src={activity.artworkUrl} alt="" loading="lazy" onError={() => setFailedArtworkUrl(activity.artworkUrl)} />
+        : <span className="nexora-game-activity-icon"><Gamepad2 size={19}/></span>}
+      <span>
+        <strong>{activity.name}</strong>
+        <small>{durationLabel}</small>
+      </span>
+      <i>LIVE</i>
+    </div>
+  )
+}
+
 function AuthScreen() {
   const [mode, setMode] = useState('login')
   const [email, setEmail] = useState('')
@@ -1123,11 +1157,22 @@ export default function App() {
       setGameActivity(null)
       return undefined
     }
+    const normalizeActivity = activity => {
+      if (!activity?.name) return null
+      const startedAt = Number(activity.startedAt)
+      return {
+        name: String(activity.name),
+        startedAt: Number.isFinite(startedAt) && startedAt > 0 ? startedAt : null,
+        artworkUrl: typeof activity.artworkUrl === 'string' && activity.artworkUrl.startsWith('https://')
+          ? activity.artworkUrl
+          : null
+      }
+    }
     const unsubscribe = desktop.onGameActivity(activity => {
-      if (active) setGameActivity(activity?.name ? { name: String(activity.name) } : null)
+      if (active) setGameActivity(normalizeActivity(activity))
     })
     desktop.getGameActivity().then(activity => {
-      if (active) setGameActivity(activity?.name ? { name: String(activity.name) } : null)
+      if (active) setGameActivity(normalizeActivity(activity))
     }).catch(() => {})
     return () => {
       active = false
@@ -1191,7 +1236,11 @@ export default function App() {
       display_name: profile?.display_name || session.user.user_metadata?.display_name || session.user.email?.split('@')[0] || 'Nexora user',
       avatar_url: profile?.avatar_url || null,
       online_at: new Date().toISOString(),
-      game_activity: gameActivity?.name ? { name: gameActivity.name } : null
+      game_activity: gameActivity?.name ? {
+        name: gameActivity.name,
+        startedAt: gameActivity.startedAt,
+        artworkUrl: gameActivity.artworkUrl
+      } : null
     }).catch(() => {})
   }, [gameActivity, onlinePresenceReady, session, profile?.display_name, profile?.avatar_url])
 
@@ -4623,7 +4672,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             })}
             {onlineMembers.find(member => member.user_id === selectedProfile.id)?.game_activity?.name && <div className="nexora-profile-section nexora-game-activity">
               <h3>PLAYING NOW</h3>
-              <div className="nexora-game-activity-card"><span className="nexora-game-activity-icon"><Gamepad2 size={19}/></span><span><strong>{onlineMembers.find(member => member.user_id === selectedProfile.id).game_activity.name}</strong><small>Playing on Nexora Desktop</small></span><i>LIVE</i></div>
+              <GameActivityCard activity={onlineMembers.find(member => member.user_id === selectedProfile.id).game_activity}/>
             </div>}
             {selectedProfile.custom_status && <div className="nexora-profile-section">
               <h3>CUSTOM STATUS</h3>
