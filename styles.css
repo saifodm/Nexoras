@@ -4420,3 +4420,91 @@ select option:checked {
 .nexora-admin-community-messages,.nexora-admin-community-moderation{display:flex;flex-direction:column;gap:10px}.nexora-admin-community-message-note{color:#89869c;font-size:10px}.nexora-admin-community-messages>article,.nexora-admin-community-moderation section>article{padding:11px;border:1px solid rgba(255,255,255,.06);border-radius:9px;background:rgba(255,255,255,.02)}.nexora-admin-community-messages>article>div{display:flex;align-items:center;justify-content:space-between;gap:8px}.nexora-admin-community-messages>article strong,.nexora-admin-community-moderation strong{color:#eae6f3;font-size:10px}.nexora-admin-community-messages>article small,.nexora-admin-community-moderation small{color:#858198;font-size:9px}.nexora-admin-community-messages>article p,.nexora-admin-community-moderation p{margin:7px 0 0;color:#c6c1d1;font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.nexora-admin-community-moderation section{padding:12px;border:1px solid rgba(255,255,255,.06);border-radius:10px}.nexora-admin-community-moderation h4{margin:0 0 9px;color:#e8e4f2;font-size:11px}
 .nexora-admin-community-empty{padding:18px 8px;color:#858198;text-align:center;font-size:10px}.nexora-admin-community-empty.large{display:flex;min-height:230px;align-items:center;justify-content:center;gap:9px}
 @media(max-width:850px){.nexora-admin-community-browser{grid-template-columns:1fr}.nexora-admin-community-picker-list{max-height:220px}}@media(max-width:520px){.nexora-admin-community-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.nexora-admin-community-info-grid{grid-template-columns:1fr}.nexora-admin-community-heading{align-items:flex-start;flex-wrap:wrap}}
+
+/* Nexora premium visual refresh — CSS-only; preserves all application behavior. */
+:root {
+  color-scheme: dark;
+  --nexora-accent: #8b5cf6;
+  --nexora-accent-bright: #a78bfa;
+  --nexora-panel: #11111d;
+  --nexora-panel-raised: #171629;
+  --nexora-line: rgba(190, 170, 255, .12);
+}
+body {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(105, 65, 190, .12), transparent 34%),
+    radial-gradient(ellipse at 92% 100%, rgba(74, 45, 145, .10), transparent 32%),
+    #090a10;
+}
+.app-shell {
+  background: linear-gradient(135deg, #0b0b15 0%, #0d0c18 52%, #0a0a13 100%);
+}
+.server-rail {
+  background: linear-gradient(180deg, #090912, #0d0b18 72%, #090912);
+  border-right-color: var(--nexora-line);
+}
+.channel-sidebar {
+  background: linear-gradient(180deg, rgba(18, 17, 31, .98), rgba(15, 14, 25, .98));
+  border-right-color: var(--nexora-line);
+}
+.workspace-switch {
+  border-bottom-color: var(--nexora-line);
+}
+.brand-mark, .workspace-logo {
+  box-shadow: 0 7px 24px rgba(124, 84, 235, .28), inset 0 1px rgba(255,255,255,.2);
+}
+.server-icon, .add-server, .explore {
+  transition: transform .18s ease, background .18s ease, box-shadow .18s ease, border-radius .18s ease;
+}
+.server-icon:hover, .add-server:hover, .explore:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 18px rgba(111, 77, 206, .18);
+}
+.server-icon.selected {
+  box-shadow: inset 3px 0 #b49aff, 0 5px 18px rgba(111, 77, 206, .18);
+}
+.channel-link {
+  min-height: 38px;
+  transition: color .16s ease, background .16s ease, transform .16s ease;
+}
+.channel-link:hover {
+  transform: translateX(2px);
+  background: rgba(151, 118, 235, .10);
+}
+.channel-link.active {
+  background: linear-gradient(100deg, rgba(117, 75, 211, .34), rgba(94, 65, 165, .16));
+  box-shadow: inset 2px 0 #a78bfa, inset 0 0 0 1px rgba(177, 145, 255, .10);
+  color: #e2d7ff;
+}
+.user-panel {
+  border-top-color: var(--nexora-line);
+  background: linear-gradient(90deg, rgba(139, 92, 246, .045), transparent);
+}
+.avatar {
+  box-shadow: 0 0 0 1px rgba(205, 190, 255, .12);
+}
+button, [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible, [role="button"]:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid rgba(183, 153, 255, .9);
+  outline-offset: 3px;
+}
+input, textarea, select {
+  accent-color: var(--nexora-accent);
+}
+::selection {
+  color: #fff;
+  background: rgba(139, 92, 246, .48);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand-mark, .workspace-logo, .channel-link, .server-icon, .add-server, .explore {
+    will-change: transform;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .server-icon, .add-server, .explore, .channel-link {
+    transition: none !important;
+    transform: none !important;
+  }
+}
