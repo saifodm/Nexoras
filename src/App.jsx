@@ -966,19 +966,17 @@ export default function App() {
 
   useEffect(() => {
     const handleWindowFocus = () => {
-      if (activeDm?.id && mainView === 'dm') {
-        markDmConversationRead(activeDm.id)
-        return
-      }
-
       const unreadConversation = dmConversations.find(conversation => (Number(dmUnreadCounts[conversation.id]) || 0) > 0)
-      if (unreadConversation) {
+      if (unreadConversation && !(mainView === 'dm' && activeDm?.id === unreadConversation.id)) {
         setHomeMode(true)
         setMainView('dm')
         setActiveDm(null)
         setDmTab(unreadConversation.status === 'pending' && unreadConversation.requested_by !== session?.user?.id ? 'requests' : 'messages')
+        refreshDmUnreadCounts()
+        return
       }
-      refreshDmUnreadCounts()
+      if (activeDm?.id && mainView === 'dm') markDmConversationRead(activeDm.id)
+      else refreshDmUnreadCounts()
     }
     window.addEventListener('focus', handleWindowFocus)
     return () => window.removeEventListener('focus', handleWindowFocus)
