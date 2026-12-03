@@ -1403,14 +1403,16 @@ export default function App() {
       .on('presence', { event: 'leave' }, syncMembers)
       .subscribe(async status => {
         if (status === 'SUBSCRIBED') {
-          await presenceChannel.track({
-            user_id: session.user.id,
-            display_name: profile?.display_name || session.user.user_metadata?.display_name || session.user.email?.split('@')[0] || 'Nexora user',
-            avatar_url: profile?.avatar_url || null,
-            status: normalizePresenceStatus(profile?.status),
-            online_at: new Date().toISOString(),
-            game_activity: null
-          })
+          if (normalizePresenceStatus(profile?.status) !== 'invisible') {
+            await presenceChannel.track({
+              user_id: session.user.id,
+              display_name: profile?.display_name || session.user.user_metadata?.display_name || session.user.email?.split('@')[0] || 'Nexora user',
+              avatar_url: profile?.avatar_url || null,
+              status: normalizePresenceStatus(profile?.status),
+              online_at: new Date().toISOString(),
+              game_activity: null
+            })
+          }
           setOnlinePresenceReady(true)
           syncMembers()
         }
@@ -4029,7 +4031,10 @@ export default function App() {
 
   const onlineCount = onlineMembers.length
   const onlineIds = new Set(onlineMembers.map(member => member.user_id))
-  const getMemberPresenceStatus = userId => normalizePresenceStatus(onlineMembers.find(member => member.user_id === userId)?.status || 'offline') === 'invisible' ? 'offline' : (onlineMembers.find(member => member.user_id === userId)?.status || 'offline')
+  const getMemberPresenceStatus = userId => {
+    const member = onlineMembers.find(item => item.user_id === userId)
+    return member ? normalizePresenceStatus(member.status) : 'offline'
+  }
   const currentPresenceStatus = normalizePresenceStatus(profile?.status)
 
 const communityRoster = allMembers.filter(member => communityMemberIds.includes(member.id))
