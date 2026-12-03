@@ -4822,7 +4822,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   const isOnline = onlineIds.has(member.id)
                   const canManage = (activeCommunity?.owner_id === session.user.id || userRole === 'owner') && !isOwner && member.id !== session.user.id
                   return <div className="nexora-server-member-row" key={member.id}>
-                    <button type="button" className="nexora-member-profile-trigger nexora-server-member-avatar" onClick={event => openMemberContextMenu(member, event)} onContextMenu={event => openMemberContextMenu(member, event, true)} title={`Actions for ${member.display_name || 'member'}`}><Avatar name={member.display_name} url={member.avatar_url}/><i className={isOnline ? 'online' : ''}/></button>
+                    <button type="button" className="nexora-member-profile-trigger nexora-server-member-avatar" onClick={event => openMemberProfilePreview(member, event)} onContextMenu={event => openMemberContextMenu(member, event, true)} title={`View ${member.display_name || 'member'}'s profile · right-click for actions`}><Avatar name={member.display_name} url={member.avatar_url}/><i className={isOnline ? 'online' : ''}/></button>
                     <div className="nexora-server-member-info"><strong>{member.display_name || 'Nexora user'} {member.id === session.user.id ? <small>(You)</small> : null}</strong><span>{userTagLabel(member.user_tag)}</span></div>
                     <span className={`nexora-server-member-status ${isOnline ? 'online' : ''}`}>{isOnline ? 'Online' : 'Offline'}</span>
                     {isOwner ? <span className="nexora-server-owner-pill"><Crown size={13}/> Owner</span> : <span className="nexora-server-member-pill">Member</span>}
