@@ -3537,6 +3537,16 @@ export default function App() {
     setSelectedProfile(targetProfile);
   }
 
+  useEffect(() => {
+    if (mainView !== 'dm' || !activeDm || !session?.user?.id) return;
+    const otherUserId = activeDm.user_one === session.user.id ? activeDm.user_two : activeDm.user_one;
+    if (!otherUserId) return;
+    const knownProfile = allMembers.find(member => member.id === otherUserId)
+      || (profile?.id === otherUserId ? profile : {});
+    setSelectedProfile({ ...knownProfile, id: otherUserId });
+    setSelectedProfileAnchor(null);
+  }, [mainView, activeDm?.id, activeDm?.user_one, activeDm?.user_two, allMembers, profile, session?.user?.id]);
+
   async function saveSelectedProfileNote() {
     const peerId = selectedProfile?.id
     const userId = session?.user?.id
