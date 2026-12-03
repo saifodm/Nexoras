@@ -451,6 +451,7 @@ export default function App() {
   const [onlinePresenceReady, setOnlinePresenceReady] = useState(false)
   const [allMembers, setAllMembers] = useState([])
   const [selectedProfile, setSelectedProfile] = useState(null)
+  const [isDmDockedProfile, setIsDmDockedProfile] = useState(false)
   const [selectedProfileServerContext, setSelectedProfileServerContext] = useState(false)
   const [selectedProfileAnchor, setSelectedProfileAnchor] = useState(null)
   const [mutualProfileCommunities, setMutualProfileCommunities] = useState([])
@@ -3534,6 +3535,7 @@ export default function App() {
       setSelectedProfileAnchor(null);
     }
     setSelectedProfileServerContext(Boolean(serverContext));
+    setIsDmDockedProfile(false);
     setSelectedProfile(targetProfile);
   }
 
@@ -3543,6 +3545,7 @@ export default function App() {
     if (!otherUserId) return;
     const knownProfile = allMembers.find(member => member.id === otherUserId)
       || (profile?.id === otherUserId ? profile : {});
+    setIsDmDockedProfile(true);
     setSelectedProfile({ ...knownProfile, id: otherUserId });
     setSelectedProfileAnchor(null);
   }, [mainView, activeDm?.id, activeDm?.user_one, activeDm?.user_two, allMembers, profile, session?.user?.id]);
@@ -5725,11 +5728,11 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       {communityRoster.filter(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(serverRosterSearch.trim().toLowerCase())).length === 0 && <div className="nexora-server-roster-empty"><Users size={22}/><span>{serverRosterSearch ? 'No members match your search.' : 'No members in this server yet.'}</span></div>}
     </aside>}
     {selectedProfile && (
-      <div className={`nexora-profile-backdrop ${selectedProfileAnchor ? 'nexora-profile-popout-backdrop' : ''}`} onMouseDown={event => {
+      <div className={`nexora-profile-backdrop ${selectedProfileAnchor ? 'nexora-profile-popout-backdrop' : ''} ${isDmDockedProfile ? 'nexora-dm-docked-profile-backdrop' : ''}`} onMouseDown={event => {
         if (event.target === event.currentTarget) { setSelectedProfile(null); setSelectedProfileAnchor(null) }
       }}>
         <section
-          className={`nexora-profile-card profile-theme-${selectedProfile.profile_theme || 'default'} profile-effect-${selectedProfile.profile_effect || 'none'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''}`}
+          className={`nexora-profile-card profile-theme-${selectedProfile.profile_theme || 'default'} profile-effect-${selectedProfile.profile_effect || 'none'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''} ${isDmDockedProfile ? 'nexora-dm-docked-profile-card' : ''}`}
           style={selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : undefined}
           role="dialog" aria-modal="true" aria-label="Member profile"
           onContextMenu={event => { if (selectedProfile.id !== session.user.id) openMemberContextMenu(selectedProfile, event) }}>
