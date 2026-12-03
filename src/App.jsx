@@ -1167,6 +1167,8 @@ export default function App() {
     let cancelled = false
     let conversationId = null
     setBotMessagesLoading(true)
+    setBotMessages([])
+    setBotConversationId(null)
     async function loadBotInbox() {
       const { data: conversation, error: conversationError } = await supabase.from('nexora_bot_conversations')
         .select('id').eq('user_id', session.user.id).maybeSingle()
