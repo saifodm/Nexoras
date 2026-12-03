@@ -1030,6 +1030,13 @@ export default function App() {
             : conversation)
           .sort((a, b) => new Date(b.last_message_at || b.created_at).getTime() - new Date(a.last_message_at || a.created_at).getTime()))
         if (message.sender_id === userId) return
+        setClosedDmIds(current => {
+          if (!current.has(message.conversation_id)) return current
+          const next = new Set(current)
+          next.delete(message.conversation_id)
+          try { localStorage.setItem(`nexora:closed-dms:${userId}`, JSON.stringify([...next])) } catch {}
+          return next
+        })
         if (!dmConversations.some(conversation => conversation.id === message.conversation_id)) return
         const isViewingConversation = activeDm?.id === message.conversation_id && mainView === 'dm' && !document.hidden && document.hasFocus()
         if (isViewingConversation) {
