@@ -6498,3 +6498,23 @@ body { font-size: 13px; }
 .nexora-profile-message-composer button:disabled{opacity:.4;cursor:not-allowed}
 .nexora-profile-send-loading{width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:nexora-profile-send-spin .7s linear infinite}
 @keyframes nexora-profile-send-spin{to{transform:rotate(360deg)}}
+
+
+/* Discord-style private note beneath the profile preview message composer. */
+.nexora-profile-note{width:100%;margin-top:9px}
+.nexora-profile-note-display{display:flex;flex-direction:column;gap:7px;width:100%;padding:10px 12px;border:1px solid rgba(255,255,255,.055);border-radius:8px;background:rgba(20,20,29,.46);color:#b5bac1;text-align:left;font:inherit;cursor:pointer;transition:background .15s,border-color .15s}
+.nexora-profile-note-display:hover{border-color:rgba(151,123,238,.3);background:rgba(30,26,42,.72)}
+.nexora-profile-note-label{display:flex;align-items:center;justify-content:space-between;color:#858995;font-size:9px;font-weight:800;letter-spacing:.09em}
+.nexora-profile-note-label svg{color:#858995}
+.nexora-profile-note-display>span:last-child{font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.nexora-profile-note-display>span:last-child.is-empty{color:#858995}
+.nexora-profile-note-display>span:last-child.has-note{color:#d5d2dc}
+.nexora-profile-note-editor{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid rgba(151,123,238,.3);border-radius:8px;background:rgba(20,20,29,.62)}
+.nexora-profile-note-editor textarea{width:100%;min-height:62px;resize:vertical;border:0;outline:0;background:transparent;color:#e8e5ef;font:inherit;font-size:11px;line-height:1.5}
+.nexora-profile-note-editor textarea::placeholder{color:#858995}
+.nexora-profile-note-editor-footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nexora-profile-note-editor-footer>span{color:#858995;font-size:9px}
+.nexora-profile-note-editor-footer>div{display:flex;gap:6px}
+.nexora-profile-note-editor-footer button{min-height:27px;padding:0 10px;border:0;border-radius:6px;background:#7655d9;color:#fff;font-size:10px;font-weight:700;cursor:pointer}
+.nexora-profile-note-editor-footer button.secondary{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:#c4c0ce}
+.nexora-profile-note-editor-footer button:disabled{opacity:.5;cursor:wait}

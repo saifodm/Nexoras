@@ -616,6 +616,11 @@ export default function App() {
   const [dmDraft, setDmDraft] = useState('')
   const [profileDmDraft, setProfileDmDraft] = useState('')
   const [profileDmBusy, setProfileDmBusy] = useState(false)
+  const [selectedProfileNote, setSelectedProfileNote] = useState('')
+  const [selectedProfileNoteDraft, setSelectedProfileNoteDraft] = useState('')
+  const [selectedProfileNoteEditing, setSelectedProfileNoteEditing] = useState(false)
+  const [selectedProfileNoteLoading, setSelectedProfileNoteLoading] = useState(false)
+  const [selectedProfileNoteSaving, setSelectedProfileNoteSaving] = useState(false)
   const [dmBusy, setDmBusy] = useState(false)
   const [dmTab, setDmTab] = useState('messages')
   const [dmReplyTo, setDmReplyTo] = useState(null)
@@ -650,6 +655,40 @@ export default function App() {
     })
     return () => { alive = false; listener.subscription.unsubscribe() }
   }, [])
+
+  // Load the signed-in user's private note whenever a profile preview is opened.
+  useEffect(() => {
+    const peerId = selectedProfile?.id
+    const userId = session?.user?.id
+    let cancelled = false
+    setSelectedProfileNote('')
+    setSelectedProfileNoteDraft('')
+    setSelectedProfileNoteEditing(false)
+    if (!peerId || !userId || peerId === userId) {
+      setSelectedProfileNoteLoading(false)
+      return undefined
+    }
+    setSelectedProfileNoteLoading(true)
+    supabase.from('nexora_profile_notes')
+      .select('note')
+      .eq('user_id', userId)
+      .eq('peer_user_id', peerId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return
+        if (error) {
+          setNotice(`Could not load private note: ${error.message}`)
+          return
+        }
+        const note = data?.note || ''
+        setSelectedProfileNote(note)
+        setSelectedProfileNoteDraft(note)
+      })
+      .finally(() => {
+        if (!cancelled) setSelectedProfileNoteLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [selectedProfile?.id, session?.user?.id])
 
   // Load active global warnings for the signed-in user. They remain pending until acknowledged.
   useEffect(() => {
@@ -3444,6 +3483,32 @@ export default function App() {
     setSelectedProfile(targetProfile);
   }
 
+  async function saveSelectedProfileNote() {
+    const peerId = selectedProfile?.id
+    const userId = session?.user?.id
+    if (!peerId || !userId || peerId === userId || selectedProfileNoteSaving) return
+    const note = selectedProfileNoteDraft.trim().slice(0, 1000)
+    setSelectedProfileNoteSaving(true)
+    const result = note
+      ? await supabase.from('nexora_profile_notes').upsert({
+          user_id: userId,
+          peer_user_id: peerId,
+          note,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id,peer_user_id' })
+      : await supabase.from('nexora_profile_notes').delete()
+          .eq('user_id', userId)
+          .eq('peer_user_id', peerId)
+    if (result.error) {
+      setNotice(`Could not save private note: ${result.error.message}`)
+    } else {
+      setSelectedProfileNote(note)
+      setSelectedProfileNoteDraft(note)
+      setSelectedProfileNoteEditing(false)
+    }
+    setSelectedProfileNoteSaving(false)
+  }
+
   function openMemberContextMenu(memberOrId, event, serverContext = false) {
     event?.preventDefault()
     const source = typeof memberOrId === 'string' ? allMembers.find(item => item.id === memberOrId) : memberOrId
@@ -5677,7 +5742,35 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                     </button>
                   </form>
                 )}
-          </div>
+              </div>
+              {selectedProfile.id !== session.user.id && <div className="nexora-profile-note">
+                {selectedProfileNoteEditing ? (
+                  <form className="nexora-profile-note-editor" onSubmit={event => { event.preventDefault(); saveSelectedProfileNote() }}>
+                    <textarea
+                      autoFocus
+                      value={selectedProfileNoteDraft}
+                      onChange={event => setSelectedProfileNoteDraft(event.target.value.slice(0, 1000))}
+                      placeholder="Click to add a note"
+                      maxLength={1000}
+                      rows={3}
+                      aria-label="Private note about this member"
+                      disabled={selectedProfileNoteSaving || selectedProfileNoteLoading}
+                    />
+                    <div className="nexora-profile-note-editor-footer">
+                      <span>Only you can see this note</span>
+                      <div>
+                        <button type="button" className="secondary" onClick={() => { setSelectedProfileNoteDraft(selectedProfileNote); setSelectedProfileNoteEditing(false) }} disabled={selectedProfileNoteSaving}>Cancel</button>
+                        <button type="submit" disabled={selectedProfileNoteSaving || selectedProfileNoteLoading}>{selectedProfileNoteSaving ? 'Saving…' : 'Save'}</button>
+                      </div>
+                    </div>
+                  </form>
+                ) : (
+                  <button type="button" className="nexora-profile-note-display" onClick={() => { setSelectedProfileNoteDraft(selectedProfileNote); setSelectedProfileNoteEditing(true) }} disabled={selectedProfileNoteLoading}>
+                    <span className="nexora-profile-note-label">NOTE <Pencil size={12}/></span>
+                    <span className={selectedProfileNote ? 'has-note' : 'is-empty'}>{selectedProfileNoteLoading ? 'Loading note…' : (selectedProfileNote || 'Click to add a note')}</span>
+                  </button>
+                )}
+              </div>}
             </div>
           </div>
         </section>
