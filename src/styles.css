@@ -6463,3 +6463,10 @@ body { font-size: 13px; }
 .nexora-friend-person .nexora-message-author:hover {
   text-decoration:underline;
 }
+
+
+/* Discord-style user action menu is opened from avatar/name click targets. */
+.nexora-member-profile-trigger { cursor:pointer; }
+.nexora-message-author { cursor:pointer; }
+.nexora-member-context-menu { z-index: 14000; }
+.nexora-member-context-dismiss { z-index: 13999; }
