@@ -2209,13 +2209,14 @@ export default function App() {
 
   async function enableDesktopNotifications() {
     if (typeof window !== 'undefined' && typeof window.nexoraDesktop?.showNotification === 'function') {
-      setNotificationPermission('granted')
-      updateNotificationSetting('desktopNotifications', true)
       try {
-        await window.nexoraDesktop.showNotification({
+        const shown = await window.nexoraDesktop.showNotification({
           title: 'Nexora notifications enabled',
           body: 'You’ll see a Windows notification when a new message arrives.'
         })
+        if (!shown) throw new Error('Windows notifications are not supported on this device.')
+        setNotificationPermission('granted')
+        updateNotificationSetting('desktopNotifications', true)
         setNotice('Windows desktop notifications enabled.')
       } catch (error) {
         setNotice(`Could not enable Windows notifications: ${error.message || 'Notification setup failed'}`)
@@ -4413,7 +4414,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <div className="nexora-voice-settings-heading"><span>APP SETTINGS</span><h1>Notifications</h1><p>Choose when Nexora alerts you about new messages.</p></div>
             <section className="nexora-audio-card nexora-notification-card">
               <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Bell size={19}/></span><div><h2>Windows Desktop Notifications</h2><p>Show a Windows system notification when Nexora is minimized or in the background.</p></div></div>
-              <div className="nexora-notification-permission-row"><div><strong>{typeof window !== 'undefined' && window.nexoraDesktop?.showNotification ? 'Windows notification access' : 'Browser permission'}</strong><small>{notificationPermission === 'granted' ? (typeof window !== 'undefined' && window.nexoraDesktop?.showNotification ? 'Windows notifications ready' : 'Permission granted') : notificationPermission === 'denied' ? 'Blocked by browser settings' : notificationPermission === 'unsupported' ? 'Not supported in this environment' : 'Permission not requested yet'}</small></div><button type="button" onClick={enableDesktopNotifications} disabled={notificationPermission === 'unsupported' || notificationPermission === 'granted'}>{notificationPermission === 'granted' ? 'Enabled' : notificationPermission === 'denied' ? 'Permission blocked' : 'Enable notifications'}</button></div>
+              <div className="nexora-notification-permission-row"><div><strong>{typeof window !== 'undefined' && window.nexoraDesktop?.showNotification ? 'Windows notification access' : 'Browser permission'}</strong><small>{notificationPermission === 'granted' ? (typeof window !== 'undefined' && window.nexoraDesktop?.showNotification ? 'Windows notifications ready' : 'Permission granted') : notificationPermission === 'denied' ? 'Blocked by browser settings' : notificationPermission === 'unsupported' ? 'Not supported in this environment' : 'Permission not requested yet'}</small></div><button type="button" onClick={enableDesktopNotifications} disabled={notificationPermission === 'unsupported' || (notificationPermission === 'granted' && !(typeof window !== 'undefined' && window.nexoraDesktop?.showNotification))}>{typeof window !== 'undefined' && window.nexoraDesktop?.showNotification ? 'Send test notification' : notificationPermission === 'granted' ? 'Enabled' : notificationPermission === 'denied' ? 'Permission blocked' : 'Enable notifications'}</button></div>
               <label className="nexora-notification-toggle"><span><strong>Desktop message notifications</strong><small>Display a Windows notification when a new message arrives while Nexora is not focused.</small></span><input type="checkbox" checked={notificationSettings.desktopNotifications} onChange={event => updateNotificationSetting('desktopNotifications', event.target.checked)} disabled={notificationPermission !== 'granted'}/><i/></label>
             </section>
             <section className="nexora-audio-card nexora-notification-card">
