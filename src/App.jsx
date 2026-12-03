@@ -4,7 +4,7 @@ import {
   Hash, Plus, Search, Bell, Users, Inbox, Headphones, Sparkles,
   CircleHelp, LogOut, LoaderCircle, MessageCircle, Eye, EyeOff, X,
   Check, ChevronDown, AlertCircle, Send, Smile, UserPlus, UserMinus, MessageSquare, ArrowLeft, ShieldCheck,
-  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, Star, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2
+  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, Star, Pin, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import FormattedMessage from './components/FormattedMessage'
@@ -600,6 +600,7 @@ export default function App() {
   const [friendRequests, setFriendRequests] = useState([])
   const [friends, setFriends] = useState([])
   const [favoriteFriendIds, setFavoriteFriendIds] = useState([])
+  const [pinnedFriends, setPinnedFriends] = useState([])
   const [friendListSearch, setFriendListSearch] = useState('')
   const [blockedUsers, setBlockedUsers] = useState([])
   const [blockTargetId, setBlockTargetId] = useState('')
@@ -805,6 +806,25 @@ export default function App() {
     loadFriends()
     const sub = supabase.channel(`friend-requests-${session.user.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests' }, loadFriends)
+      .subscribe()
+    return () => { cancelled = true; supabase.removeChannel(sub) }
+  }, [session])
+
+  // Pinned friends are stored per account and sync across signed-in devices.
+  useEffect(() => {
+    if (!session) { setPinnedFriends([]); return }
+    let cancelled = false
+    async function loadPinnedFriends() {
+      const { data, error } = await supabase.from('nexora_friend_pins')
+        .select('friend_id, pinned_at')
+        .eq('user_id', session.user.id)
+      if (cancelled) return
+      if (error) { setNotice(`Could not load pinned friends: ${error.message}`); return }
+      setPinnedFriends(data || [])
+    }
+    loadPinnedFriends()
+    const sub = supabase.channel(`friend-pins-${session.user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'nexora_friend_pins', filter: `user_id=eq.${session.user.id}` }, loadPinnedFriends)
       .subscribe()
     return () => { cancelled = true; supabase.removeChannel(sub) }
   }, [session])
@@ -1190,6 +1210,24 @@ export default function App() {
     else setNotice(status === 'accepted' ? 'Friend added!' : 'Request declined.')
     const { data } = await supabase.from('friend_requests').select('id, user_id, friend_id, status, created_at').or(`user_id.eq.${session.user.id},friend_id.eq.${session.user.id}`).order('created_at', { ascending: false })
     if (data) { setFriendRequests(data.filter(row => row.status === 'pending')); setFriends([...new Set(data.filter(row => row.status === 'accepted').map(row => row.user_id === session.user.id ? row.friend_id : row.user_id))]) }
+  }
+
+  async function togglePinnedFriend(memberId) {
+    if (!memberId || !friends.includes(memberId)) {
+      setNotice('You can only pin someone who is already your friend.')
+      return
+    }
+    const isPinned = pinnedFriends.some(item => item.friend_id === memberId)
+    const result = isPinned
+      ? await supabase.from('nexora_friend_pins').delete().eq('user_id', session.user.id).eq('friend_id', memberId)
+      : await supabase.from('nexora_friend_pins').upsert({ user_id: session.user.id, friend_id: memberId, pinned_at: new Date().toISOString() }, { onConflict: 'user_id,friend_id' })
+    if (result.error) {
+      setNotice(`Could not ${isPinned ? 'unpin' : 'pin'} friend: ${result.error.message}`)
+      return
+    }
+    setPinnedFriends(current => isPinned
+      ? current.filter(item => item.friend_id !== memberId)
+      : [...current.filter(item => item.friend_id !== memberId), { friend_id: memberId, pinned_at: new Date().toISOString() }])
   }
 
   async function toggleFavoriteFriend(memberId) {
@@ -5236,6 +5274,13 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   return member && (!friendListSearch.trim() || memberMatchesSearch(member, friendListSearch))
                 })
                 const sortedIds = [...filteredIds].sort((a, b) => {
+                  const aPinned = pinnedFriends.find(item => item.friend_id === a)
+                  const bPinned = pinnedFriends.find(item => item.friend_id === b)
+                  if (aPinned || bPinned) {
+                    if (!aPinned) return 1
+                    if (!bPinned) return -1
+                    return new Date(bPinned.pinned_at).getTime() - new Date(aPinned.pinned_at).getTime()
+                  }
                   const favoriteOrder = Number(favoriteFriendIds.includes(b)) - Number(favoriteFriendIds.includes(a))
                   if (favoriteOrder) return favoriteOrder
                   const onlineOrder = Number(onlineIds.has(b)) - Number(onlineIds.has(a))
@@ -5244,17 +5289,20 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   const bName = allMembers.find(item => item.id === b)?.display_name || ''
                   return aName.localeCompare(bName)
                 })
-                const favoriteCount = sortedIds.filter(id => favoriteFriendIds.includes(id)).length
+                const pinnedCount = sortedIds.filter(id => pinnedFriends.some(item => item.friend_id === id)).length
+                const favoriteCount = sortedIds.filter(id => !pinnedFriends.some(item => item.friend_id === id) && favoriteFriendIds.includes(id)).length
                 return sortedIds.map((id, index) => {
                   const member = allMembers.find(item => item.id === id)
                   const online = onlineIds.has(id)
                   const isFavorite = favoriteFriendIds.includes(id)
+                  const isPinned = pinnedFriends.some(item => item.friend_id === id)
                   return <Fragment key={id}>
-                    {index === 0 && isFavorite && <div className="nexora-friends-group-label">FAVORITES</div>}
-                    {index === favoriteCount && favoriteCount > 0 && <div className="nexora-friends-group-label">ALL FRIENDS</div>}
+                    {index === 0 && isPinned && <div className="nexora-friends-group-label">PINNED</div>}
+                    {index === pinnedCount && favoriteCount > 0 && <div className="nexora-friends-group-label">FAVORITES</div>}
+                    {index === pinnedCount + favoriteCount && sortedIds.length > pinnedCount + favoriteCount && <div className="nexora-friends-group-label">ALL FRIENDS</div>}
                     <div className="nexora-friend-row">
-                      <button type="button" className="nexora-member-profile-trigger nexora-friend-avatar" onClick={event => openMemberProfilePreview(member, event)} onContextMenu={event => openMemberContextMenu(member, event)} title={`View ${member.display_name || 'member'}'s profile · right-click for actions`}><Avatar name={member.display_name} url={member.avatar_url}/><i className={online ? 'online' : ''}/></button>
-                      <div className="nexora-friend-person"><button type="button" className="nexora-message-author" onClick={event => openMemberProfilePreview(member, event)} onContextMenu={event => openMemberContextMenu(member, event)}>{member.display_name || 'Nexora user'}</button><small>{userTagLabel(member.user_tag)} · {online ? 'Online' : 'Offline'}</small></div>
+                      <button type="button" className="nexora-member-profile-trigger nexora-friend-avatar" onClick={event => openMemberProfilePreview(member, event)} onContextMenu={event => openMemberContextMenu(member, event)} title={`View ${member.display_name || 'member'}'s profile · right-click for actions`}>{isPinned && <Pin className="nexora-friend-pin-avatar" size={13} aria-label="Pinned"/>}<Avatar name={member.display_name} url={member.avatar_url}/><i className={online ? 'online' : ''}/></button>
+                      <div className="nexora-friend-person"><button type="button" className="nexora-message-author" onClick={event => openMemberProfilePreview(member, event)} onContextMenu={event => openMemberContextMenu(member, event)}>{isPinned && <Pin className="nexora-friend-pin-name" size={12}/>} {member.display_name || 'Nexora user'}</button><small>{userTagLabel(member.user_tag)} · {online ? 'Online' : 'Offline'}</small></div>
                       <button className={isFavorite ? 'nexora-favorite-button active' : 'nexora-favorite-button'} title={isFavorite ? 'Remove from favorites' : 'Add to favorites'} aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'} onClick={() => toggleFavoriteFriend(id)}><Star size={16} fill={isFavorite ? 'currentColor' : 'none'}/></button>
                       <button onClick={() => openDirectMessage(id)}>Message</button>
                     </div>
@@ -5580,7 +5628,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         <div className="nexora-dm-list-context-menu" style={{ left: `${dmContextMenu.x}px`, top: `${dmContextMenu.y}px` }} role="menu" aria-label="Direct message actions" onMouseDown={event => event.stopPropagation()} onContextMenu={event => event.preventDefault()}>
           <button type="button" role="menuitem" onClick={() => { markDmConversationRead(dmContextMenu.conversation.id); setDmContextMenu(null) }}>✓　Mark As Read</button>
           <div className="nexora-dm-list-context-divider"/>
-          <button type="button" role="menuitem" onClick={() => saveDmContextSetting({ is_pinned: !dmContextSettings.is_pinned })}>📌　{dmContextSettings.is_pinned ? 'Unpin' : 'Pin'}</button>
+          <button type="button" role="menuitem" disabled={!friends.includes(dmContextMenu.member.id)} onClick={() => { togglePinnedFriend(dmContextMenu.member.id); setDmContextMenu(null) }}><Pin size={14}/>　{pinnedFriends.some(item => item.friend_id === dmContextMenu.member.id) ? 'Unpin' : 'Pin'}</button>
           <button type="button" role="menuitem" onClick={() => { toggleFavoriteFriend(dmContextMenu.member.id); setDmContextMenu(null) }}>★　{favoriteFriendIds.includes(dmContextMenu.member.id) ? 'Remove from Favorites' : 'Add to Favorites'}</button>
           <div className="nexora-dm-list-context-divider"/>
           <button type="button" role="menuitem" onClick={() => { openMemberProfilePreview(dmContextMenu.member); setDmContextMenu(null) }}>Profile</button>
