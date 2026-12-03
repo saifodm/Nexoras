@@ -457,6 +457,7 @@ export default function App() {
   const [mutualProfileCommunitiesLoading, setMutualProfileCommunitiesLoading] = useState(false)
   const [memberContextMenu, setMemberContextMenu] = useState(null)
   const [dmContextMenu, setDmContextMenu] = useState(null)
+  const [channelContextMenu, setChannelContextMenu] = useState(null)
   const [dmContextSettings, setDmContextSettings] = useState({ is_pinned: false, is_muted: false, is_ignored: false, note: '', nickname: '' })
   const [friendNicknames, setFriendNicknames] = useState({})
   const [friendNicknameDialog, setFriendNicknameDialog] = useState(null)
@@ -750,7 +751,7 @@ export default function App() {
     let cancelled = false
     async function load() {
       const [{ data: profileData, error: profileError }, { data: communityData, error: communityError }] = await Promise.all([
-        supabase.from('profiles').select('id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, profile_effect, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status, profile_showcase').eq('id', session.user.id).maybeSingle(),
+        supabase.from('profiles').select('id, public_id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, profile_effect, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status, profile_showcase').eq('id', session.user.id).maybeSingle(),
         supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url').order('created_at', { ascending: true })
       ])
       if (cancelled) return
@@ -761,7 +762,7 @@ export default function App() {
       setActiveCommunityId(current => current && nextCommunities.some(c => c.id === current) ? current : nextCommunities[0]?.id || null)
       const { data: membersData, error: membersError } = await supabase
         .from('profiles')
-        .select('id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status, profile_showcase')
+        .select('id, public_id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status, profile_showcase')
         .order('display_name', { ascending: true })
 
       if (cancelled) return
@@ -815,7 +816,7 @@ export default function App() {
     let cancelled = false
     async function loadCommunityChannels() {
       const [{ data, error }, { data: membershipData, error: membershipError }] = await Promise.all([
-        supabase.from('channels').select('id, name, type, user_limit, bitrate, created_at, community_id').eq('community_id', activeCommunityId).order('created_at', { ascending: true }),
+        supabase.from('channels').select('id, public_id, name, type, user_limit, bitrate, created_at, community_id').eq('community_id', activeCommunityId).order('created_at', { ascending: true }),
         supabase.from('community_members').select('user_id').eq('community_id', activeCommunityId)
       ])
       if (cancelled) return
@@ -948,7 +949,7 @@ export default function App() {
     async function loadConversations() {
       const id = session.user.id
       const { data, error } = await supabase.from('dm_conversations')
-        .select('id, user_one, user_two, status, requested_by, created_at')
+        .select('id, public_id, user_one, user_two, status, requested_by, created_at')
         .or(`user_one.eq.${id},user_two.eq.${id}`)
         .order('created_at', { ascending: false })
       if (cancelled) return
@@ -1323,7 +1324,7 @@ export default function App() {
       const payload = { user_one, user_two, status: isFriend ? 'accepted' : 'pending', requested_by: isFriend ? null : me }
       const { data, error } = await supabase.from('dm_conversations').insert(payload).select().single()
       if (error) {
-        const retry = await supabase.from('dm_conversations').select('id, user_one, user_two, status, requested_by, created_at').eq('user_one', user_one).eq('user_two', user_two).maybeSingle()
+        const retry = await supabase.from('dm_conversations').select('id, public_id, user_one, user_two, status, requested_by, created_at').eq('user_one', user_one).eq('user_two', user_two).maybeSingle()
         if (retry.error || !retry.data) { setNotice(`Could not open conversation: ${error.message}`); return }
         conversation = retry.data
       } else conversation = data
@@ -1338,7 +1339,7 @@ export default function App() {
   async function acceptMessageRequest(conversation) {
     const { data, error } = await supabase.from('dm_conversations')
       .update({ status: 'accepted' }).eq('id', conversation.id)
-      .eq('status', 'pending').select('id, user_one, user_two, status, requested_by, created_at').single()
+      .eq('status', 'pending').select('id, public_id, user_one, user_two, status, requested_by, created_at').single()
     if (error) { setNotice(`Could not accept message request: ${error.message}`); return }
     setDmConversations(previous => previous.map(item => item.id === data.id ? data : item))
     setActiveDm(data)
@@ -1503,7 +1504,7 @@ export default function App() {
       const payload = { user_one, user_two, status: isFriend ? 'accepted' : 'pending', requested_by: isFriend ? null : me }
       const { data, error } = await supabase.from('dm_conversations').insert(payload).select().single()
       if (error) {
-        const retry = await supabase.from('dm_conversations').select('id, user_one, user_two, status, requested_by, created_at')
+        const retry = await supabase.from('dm_conversations').select('id, public_id, user_one, user_two, status, requested_by, created_at')
           .eq('user_one', user_one).eq('user_two', user_two).maybeSingle()
         if (retry.error || !retry.data) {
           setNotice(`Could not open conversation: ${error.message}`)
@@ -4615,11 +4616,11 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </div>}
       {!homeMode && <>
         <div className="sidebar-section"><span>TEXT CHANNELS</span><button title="Create text channel" onClick={() => { setNewChannelType('text'); setModal(true) }}><Plus size={16}/></button></div>
-        {textChannels.map(c => <button key={c.id} className={`channel-link ${activeChannel === c.id && mainView === 'channels' ? 'active' : ''}`} onClick={() => { setMainView('channels'); setActiveChannel(c.id) }}><Hash size={17}/>{c.name}</button>)}
+        {textChannels.map(c => <button key={c.id} className={`channel-link ${activeChannel === c.id && mainView === 'channels' ? 'active' : ''}`} onClick={() => { setMainView('channels'); setActiveChannel(c.id) }} onContextMenu={event => { event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ channel: c, x, y }) }}><Hash size={17}/>{c.name}</button>)}
         {!textChannels.length && <div className="empty-sidebar">No text channels yet.</div>}
         <div className="sidebar-section voice-title"><span>VOICE ROOMS</span><button title="Create voice room" onClick={() => { setNewChannelType('voice'); setModal(true) }}><Plus size={16}/></button></div>
         {voiceChannels.map(c => <div className="nexora-sidebar-voice-group" key={c.id}>
-          <button className={`channel-link voice-channel-link ${activeVoiceChannelId === c.id && mainView === 'voice-room' ? 'active' : ''}`} onClick={() => openVoiceChannel(c)}><Headphones size={17}/><span className="nexora-sidebar-voice-name">{c.name}</span>{(joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length) > 0 && <span className="nexora-sidebar-voice-count">{joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length}</span>}</button>
+          <button className={`channel-link voice-channel-link ${activeVoiceChannelId === c.id && mainView === 'voice-room' ? 'active' : ''}`} onClick={() => openVoiceChannel(c)} onContextMenu={event => { event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ channel: c, x, y }) }}><Headphones size={17}/><span className="nexora-sidebar-voice-name">{c.name}</span>{(joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length) > 0 && <span className="nexora-sidebar-voice-count">{joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length}</span>}</button>
           {(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).length > 0 && <div className="nexora-sidebar-voice-members">{(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).map(member => {
             const liveStream = joinedVoiceChannelId === c.id ? voiceLiveShares[member.user_id] : null
             const isLive = joinedVoiceChannelId === c.id && voiceLiveUsers[member.user_id]
@@ -5856,8 +5857,15 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           <div className="nexora-dm-list-context-divider"/>
           <button type="button" role="menuitem" onClick={() => saveDmContextSetting({ is_muted: !dmContextSettings.is_muted })}>{dmContextSettings.is_muted ? 'Unmute' : 'Mute'} @{dmContextMenu.member.display_name || 'member'}　›</button>
           <div className="nexora-dm-list-context-divider"/>
-          <button type="button" role="menuitem" onClick={async () => { try { await navigator.clipboard.writeText(dmContextMenu.member.id); setNotice('User ID copied.') } catch { setNotice('Could not copy User ID.') } }}>▣　Copy User ID</button>
-          <button type="button" role="menuitem" onClick={async () => { try { await navigator.clipboard.writeText(dmContextMenu.conversation.id); setNotice('Channel ID copied.') } catch { setNotice('Could not copy Channel ID.') } }}>▣　Copy Channel ID</button>
+          <button type="button" role="menuitem" onClick={async () => { try { await navigator.clipboard.writeText(dmContextMenu.member.public_id || dmContextMenu.member.id); setNotice('User ID copied.') } catch { setNotice('Could not copy User ID.') } }}>▣　Copy User ID</button>
+          <button type="button" role="menuitem" onClick={async () => { try { await navigator.clipboard.writeText(dmContextMenu.conversation.public_id || dmContextMenu.conversation.id); setNotice('Channel ID copied.') } catch { setNotice('Could not copy Channel ID.') } }}>▣　Copy Channel ID</button>
+        </div>
+      </div>
+    )}
+    {channelContextMenu && (
+      <div className="nexora-member-context-dismiss" onMouseDown={event => { if (event.target === event.currentTarget) setChannelContextMenu(null) }} onContextMenu={event => { event.preventDefault(); setChannelContextMenu(null) }}>
+        <div className="nexora-dm-list-context-menu" style={{ left: `${channelContextMenu.x}px`, top: `${channelContextMenu.y}px` }} role="menu" aria-label="Channel actions" onMouseDown={event => event.stopPropagation()} onContextMenu={event => event.preventDefault()}>
+          <button type="button" role="menuitem" onClick={async () => { try { await navigator.clipboard.writeText(channelContextMenu.channel.public_id || channelContextMenu.channel.id); setNotice('Channel ID copied.') } catch { setNotice('Could not copy Channel ID.') } setChannelContextMenu(null) }}>▣　Copy Channel ID</button>
         </div>
       </div>
     )}
@@ -5866,6 +5874,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         <div className="nexora-member-context-menu" style={{ left: `${memberContextMenu.x}px`, top: `${memberContextMenu.y}px` }} role="menu" aria-label={`${memberContextMenu.member.display_name || 'Member'} actions`} onMouseDown={event => event.stopPropagation()} onContextMenu={event => event.preventDefault()}>
           <div className="nexora-member-context-heading"><Avatar name={memberContextMenu.member.display_name || 'Nexora user'} url={memberContextMenu.member.avatar_url}/><span><strong>{memberContextMenu.member.display_name || 'Nexora user'}</strong><small>{userTagLabel(memberContextMenu.member.user_tag)}</small></span></div>
           <button type="button" role="menuitem" onClick={() => { openMemberProfilePreview(memberContextMenu.member, undefined, memberContextMenu.serverContext); setMemberContextMenu(null) }}><Users size={16}/> View Profile</button>
+          <button type="button" role="menuitem" onClick={async () => { try { await navigator.clipboard.writeText(memberContextMenu.member.public_id || memberContextMenu.member.id); setNotice('User ID copied.') } catch { setNotice('Could not copy User ID.') } setMemberContextMenu(null) }}>▣　Copy User ID</button>
           {memberContextMenu.member.id !== session.user.id && <>
             <button type="button" role="menuitem" onClick={() => { const id = memberContextMenu.member.id; setMemberContextMenu(null); openDirectMessage(id) }}><MessageSquare size={16}/> Message</button>
             {(() => {
