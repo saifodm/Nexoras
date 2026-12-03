@@ -6865,7 +6865,7 @@ body { font-size: 13px; }
   }
 }
 
-.nexora-dm-layout.has-docked-profile { box-sizing: border-box; padding-right: 336px; }
+.nexora-dm-layout.has-docked-profile { box-sizing: border-box; padding-right: 78px; }
 .nexora-dm-member-preview-backdrop { position: fixed; inset: 0; z-index: 10010; pointer-events: none; background: transparent; }
 .nexora-dm-member-preview { position: fixed; width: min(340px, calc(100vw - 24px)); max-height: min(520px, calc(100dvh - 24px)); overflow: auto; border: 1px solid rgba(255,255,255,.1); border-radius: 14px; color: #f2f3f5; background: #20222b; box-shadow: 0 20px 60px rgba(0,0,0,.48); pointer-events: auto; animation: nexora-profile-in .16s ease-out; }
 .nexora-dm-member-preview .nexora-profile-banner { height: 104px; }
