@@ -6363,3 +6363,41 @@ body { font-size: 13px; }
 .dm-rail-item:hover .dm-rail-avatar,.dm-rail-item.active .dm-rail-avatar{border-radius:14px}
 .dm-rail-unread{position:absolute;right:-5px;bottom:-4px;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px;border:2px solid #090a10;border-radius:999px;background:#f0a33a;color:#21170b;font-size:9px;font-style:normal;font-weight:900;line-height:1;box-sizing:border-box}
 .dm-rail-item.has-unread .dm-rail-avatar{outline:2px solid #f0a33a;outline-offset:1px}
+
+
+/* Compact Discord-style circular server and DM rail icons */
+#root > .app-shell > .server-rail .brand-mark,
+#root > .app-shell > .server-rail .server-icon,
+#root > .app-shell > .server-rail .add-server,
+#root > .app-shell > .server-rail .explore,
+#root > .app-shell > .server-rail .dm-rail-item {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  flex: 0 0 40px;
+  border-radius: 50%;
+}
+#root > .app-shell > .server-rail .dm-rail-list { gap: 9px; }
+#root > .app-shell > .server-rail .dm-rail-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+#root > .app-shell > .server-rail .dm-rail-item:hover,
+#root > .app-shell > .server-rail .dm-rail-item.active,
+#root > .app-shell > .server-rail .server-icon:hover,
+#root > .app-shell > .server-rail .server-icon.selected {
+  border-radius: 13px;
+}
+#root > .app-shell > .server-rail .dm-rail-item:hover .dm-rail-avatar,
+#root > .app-shell > .server-rail .dm-rail-item.active .dm-rail-avatar {
+  border-radius: 13px;
+}
+/* Keep the unread number, but remove the extra decorative ring around the avatar. */
+#root > .app-shell > .server-rail .dm-rail-item.has-unread .dm-rail-avatar {
+  outline: none;
+}
+#root > .app-shell > .server-rail .dm-rail-avatar.nexora-avatar-decoration::after {
+  display: none !important;
+}
