@@ -614,6 +614,8 @@ export default function App() {
   const [pendingNotificationConversationId, setPendingNotificationConversationId] = useState('')
   const [dmMessages, setDmMessages] = useState([])
   const [dmDraft, setDmDraft] = useState('')
+  const [profileDmDraft, setProfileDmDraft] = useState('')
+  const [profileDmBusy, setProfileDmBusy] = useState(false)
   const [dmBusy, setDmBusy] = useState(false)
   const [dmTab, setDmTab] = useState('messages')
   const [dmReplyTo, setDmReplyTo] = useState(null)
@@ -1435,6 +1437,60 @@ export default function App() {
       {emojiPicker === `composer:${kind}` && <div className="nexora-composer-emoji-popover">{emojiChoices.map(emoji => <button type="button" key={emoji} onClick={() => { kind === 'channel' ? setDraft(value => value + emoji) : setDmDraft(value => value + emoji); setEmojiPicker('') }}>{emoji}</button>)}</div>}
       {gifPicker === kind && <div className="nexora-gif-picker"><div className="nexora-gif-search"><input value={gifQuery} onChange={event => setGifQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); searchGifs(gifQuery) } }} placeholder="Search GIFs…"/><button type="button" onClick={() => searchGifs(gifQuery)}>Search</button></div><div className="nexora-gif-grid">{gifResults.map(gif => <button type="button" key={gif.id} onClick={() => sendGif(gif.url, kind)}><img src={gif.preview} alt="GIF result" loading="lazy"/></button>)}</div>{gifLoading && <p>Searching GIFs…</p>}{!gifLoading && !gifResults.length && <p>Search Tenor to find a GIF.</p>}</div>}
     </>
+  }
+
+  async function sendProfilePreviewMessage(event) {
+    event.preventDefault()
+    const content = profileDmDraft.trim()
+    const memberId = selectedProfile?.id
+    if (!content || !memberId || memberId === session.user.id || profileDmBusy) return
+    setProfileDmBusy(true)
+    const me = session.user.id
+    const user_one = me < memberId ? me : memberId
+    const user_two = me < memberId ? memberId : me
+    let conversation = dmConversations.find(item => item.user_one === user_one && item.user_two === user_two)
+    let createdConversation = false
+    if (!conversation) {
+      const isFriend = friends.includes(memberId)
+      const payload = { user_one, user_two, status: isFriend ? 'accepted' : 'pending', requested_by: isFriend ? null : me }
+      const { data, error } = await supabase.from('dm_conversations').insert(payload).select().single()
+      if (error) {
+        const retry = await supabase.from('dm_conversations').select('id, user_one, user_two, status, requested_by, created_at')
+          .eq('user_one', user_one).eq('user_two', user_two).maybeSingle()
+        if (retry.error || !retry.data) {
+          setNotice(`Could not open conversation: ${error.message}`)
+          setProfileDmBusy(false)
+          return
+        }
+        conversation = retry.data
+      } else {
+        conversation = data
+        createdConversation = true
+      }
+      setDmConversations(previous => previous.some(item => item.id === conversation.id) ? previous : [conversation, ...previous])
+    }
+    if (conversation.status === 'pending' && conversation.requested_by !== me) {
+      setNotice('Accept this message request before replying.')
+      setProfileDmBusy(false)
+      return
+    }
+    if (conversation.status === 'pending' && !createdConversation) {
+      setNotice('Your message request has already been sent. Wait for them to accept.')
+      setProfileDmBusy(false)
+      return
+    }
+    const { error } = await supabase.from('dm_messages').insert({
+      conversation_id: conversation.id,
+      sender_id: me,
+      content
+    })
+    if (error) setNotice(`Private message not sent: ${error.message}`)
+    else {
+      setProfileDmDraft('')
+      setNotice('Message sent.')
+      refreshMemberProgress()
+    }
+    setProfileDmBusy(false)
   }
 
   async function sendDirectMessage(event) {
@@ -5606,17 +5662,21 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 <span className={`nexora-status-dot ${onlineIds.has(selectedProfile.id) ? 'is-online' : 'is-offline'}`}/>
                 {onlineIds.has(selectedProfile.id) ? 'Online' : 'Offline'}
                 {selectedProfile.id !== session.user.id && (
-              <div className="nexora-profile-actions nexora-profile-connection-actions">
-                <button type="button" className="nexora-profile-message-action" onClick={() => {
-                  const memberId = selectedProfile.id
-                  setSelectedProfile(null)
-                  setSelectedProfileAnchor(null)
-                  openDirectMessage(memberId)
-                }}>
-                  <MessageSquare size={15}/> Message
-                </button>
-              </div>
-            )}
+                  <form className="nexora-profile-message-composer" onSubmit={sendProfilePreviewMessage}>
+                    <input
+                      type="text"
+                      value={profileDmDraft}
+                      onChange={event => setProfileDmDraft(event.target.value)}
+                      placeholder={friends.includes(selectedProfile.id) ? `Message ${selectedProfile.display_name || 'this member'}` : 'Send a message request…'}
+                      aria-label="Write a direct message"
+                      maxLength={4000}
+                      disabled={profileDmBusy}
+                    />
+                    <button type="submit" disabled={!profileDmDraft.trim() || profileDmBusy} aria-label="Send message" title="Send message">
+                      {profileDmBusy ? <span className="nexora-profile-send-loading"/> : <MessageSquare size={17}/>}
+                    </button>
+                  </form>
+                )}
           </div>
             </div>
           </div>
