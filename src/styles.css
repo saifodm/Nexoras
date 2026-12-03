@@ -6346,3 +6346,8 @@ body { font-size: 13px; }
 .nexora-presence-avatar{position:relative;display:inline-flex;flex:0 0 auto}
 .nexora-presence-avatar>.nexora-presence-dot{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-width:2px;border-color:#202128}
 .nexora-server-roster-avatar i.is-online{background:#23a559}
+
+
+/* Discord-style unread direct-message indicators */
+.nexora-dm-list>button .nexora-dm-unread-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;box-sizing:border-box;margin-left:auto;padding:0 5px;border-radius:999px;background:#f0a33a;color:#21170b;font-size:10px;font-style:normal;font-weight:850;line-height:1}
+.nexora-dm-list>button:has(.nexora-dm-unread-badge) strong{color:#fff;font-weight:800}
