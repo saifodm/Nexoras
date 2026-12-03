@@ -117,13 +117,24 @@ function memberMatchesSearch(member, query) {
   return (member.display_name || '').toLowerCase().includes(value)
 }
 
-function Avatar({ name, url, className = '', decoration = 'none' }) {
+function getDefaultAvatarColor(seed = '') {
+  const palette = ['#5865F2', '#3B82C4', '#248A83', '#3B9B68', '#B77932', '#C05B79', '#9B59B6', '#536D9E', '#6874C8', '#B04E91']
+  let hash = 2166136261
+  for (const char of String(seed || 'Nexora user')) {
+    hash ^= char.charCodeAt(0)
+    hash = Math.imul(hash, 16777619)
+  }
+  return palette[(hash >>> 0) % palette.length]
+}
+
+function Avatar({ name, url, className = '', decoration = 'none', seed = '' }) {
   const decorationClass = decoration && decoration !== 'none' ? `nexora-avatar-decoration decoration-${decoration}` : ''
+  const fallbackColor = getDefaultAvatarColor(seed || name)
   return (
-    <div className={`avatar ${className} ${decorationClass}`} title={name}>
+    <div className={`avatar ${className} ${decorationClass} ${!url ? 'nexora-default-avatar' : ''}`} title={name} style={!url ? { backgroundColor: fallbackColor } : undefined}>
       {url
         ? <img src={url} alt="" className="nexora-avatar-image" />
-        : initials(name)}
+        : <img src="/nexora-default-user.svg" alt="" className="nexora-default-user-icon" />}
     </div>
   )
 }
@@ -4276,7 +4287,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               setActiveDm(conversation)
             }}
           >
-            <Avatar name={member?.display_name || 'Nexora member'} url={member?.avatar_url} className="dm-rail-avatar"/>
+            <Avatar name={member?.display_name || 'Nexora member'} url={member?.avatar_url} seed={otherId} className="dm-rail-avatar"/>
             {unreadCount > 0 && <i className="dm-rail-unread">{unreadCount > 99 ? '99+' : unreadCount}</i>}
           </button>
         })}
