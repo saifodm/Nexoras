@@ -3540,7 +3540,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (mainView !== 'dm' || !activeDm || !session?.user?.id) return;
+    if (mainView !== 'dm' || !activeDm || !session?.user?.id || selectedProfileAnchor) return;
     const otherUserId = activeDm.user_one === session.user.id ? activeDm.user_two : activeDm.user_one;
     if (!otherUserId) return;
     const knownProfile = allMembers.find(member => member.id === otherUserId)
@@ -3548,7 +3548,23 @@ export default function App() {
     setIsDmDockedProfile(true);
     setSelectedProfile({ ...knownProfile, id: otherUserId });
     setSelectedProfileAnchor(null);
-  }, [mainView, activeDm?.id, activeDm?.user_one, activeDm?.user_two, allMembers, profile, session?.user?.id]);
+  }, [mainView, activeDm?.id, activeDm?.user_one, activeDm?.user_two, allMembers, profile, session?.user?.id, selectedProfileAnchor]);
+
+  function closeSelectedProfilePreview() {
+    setSelectedProfileAnchor(null);
+    if (mainView === 'dm' && activeDm && session?.user?.id) {
+      const otherUserId = activeDm.user_one === session.user.id ? activeDm.user_two : activeDm.user_one;
+      if (otherUserId) {
+        const knownProfile = allMembers.find(member => member.id === otherUserId)
+          || (profile?.id === otherUserId ? profile : {});
+        setIsDmDockedProfile(true);
+        setSelectedProfile({ ...knownProfile, id: otherUserId });
+        return;
+      }
+    }
+    setIsDmDockedProfile(false);
+    setSelectedProfile(null);
+  }
 
   async function saveSelectedProfileNote() {
     const peerId = selectedProfile?.id
@@ -5729,16 +5745,18 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
     </aside>}
     {selectedProfile && (
       <div className={`nexora-profile-backdrop ${selectedProfileAnchor ? 'nexora-profile-popout-backdrop' : ''} ${isDmDockedProfile ? 'nexora-dm-docked-profile-backdrop' : ''}`} onMouseDown={event => {
-        if (event.target === event.currentTarget) { setSelectedProfile(null); setSelectedProfileAnchor(null) }
+        if (event.target === event.currentTarget) closeSelectedProfilePreview()
       }}>
         <section
           className={`nexora-profile-card profile-theme-${selectedProfile.profile_theme || 'default'} profile-effect-${selectedProfile.profile_effect || 'none'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''} ${isDmDockedProfile ? 'nexora-dm-docked-profile-card' : ''}`}
           style={selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : undefined}
           role="dialog" aria-modal="true" aria-label="Member profile"
           onContextMenu={event => { if (selectedProfile.id !== session.user.id) openMemberContextMenu(selectedProfile, event) }}>
-          <button type="button" className="nexora-profile-close" onClick={() => { setSelectedProfile(null); setSelectedProfileAnchor(null) }} aria-label="Close profile">
-            <X size={18}/>
-          </button>
+          {!isDmDockedProfile && (
+            <button type="button" className="nexora-profile-close" onClick={closeSelectedProfilePreview} aria-label="Close profile">
+              <X size={18}/>
+            </button>
+          )}
           <div className={`nexora-profile-banner ${selectedProfile.banner_url ? 'has-custom-banner' : ''}`} style={selectedProfile.banner_url ? { backgroundImage: `url("${selectedProfile.banner_url}")`, backgroundPosition: `${selectedProfile.banner_position_x ?? 50}% ${selectedProfile.banner_position_y ?? 50}%`, backgroundSize: `${Number(selectedProfile.banner_zoom ?? 1) * 100}% auto` } : undefined}>
             <div className="nexora-profile-banner-glow"/>
             {!selectedProfile.banner_url && <span className="nexora-profile-brand">NEXORA</span>}
