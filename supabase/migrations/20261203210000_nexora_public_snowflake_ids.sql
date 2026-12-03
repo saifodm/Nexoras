@@ -16,7 +16,7 @@ as $$
   )::text;
 $$;
 
-grant execute on function public.nexora_generate_public_id() to authenticated;
+grant execute on function public.nexora_generate_public_id() to authenticated, service_role;
 
 alter table public.profiles
   add column if not exists public_id text;
