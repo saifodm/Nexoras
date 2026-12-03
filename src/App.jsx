@@ -2210,14 +2210,14 @@ export default function App() {
   async function enableDesktopNotifications() {
     if (typeof window !== 'undefined' && typeof window.nexoraDesktop?.showNotification === 'function') {
       try {
-        const shown = await window.nexoraDesktop.showNotification({
-          title: 'Nexora notifications enabled',
-          body: 'You’ll see a Windows notification when a new message arrives.'
+        const result = await window.nexoraDesktop.showNotification({
+          title: 'Nexora notification test',
+          body: 'This is a test of Windows desktop notifications.'
         })
-        if (!shown) throw new Error('Windows notifications are not supported on this device.')
+        if (!result?.ok) throw new Error(result?.error || 'Windows did not confirm that the notification was displayed.')
         setNotificationPermission('granted')
         updateNotificationSetting('desktopNotifications', true)
-        setNotice('Windows desktop notifications enabled.')
+        setNotice(result.message || 'Windows confirmed that the notification was displayed.')
       } catch (error) {
         setNotice(`Could not enable Windows notifications: ${error.message || 'Notification setup failed'}`)
       }
@@ -2283,7 +2283,11 @@ export default function App() {
             kind: isDm ? 'dm' : 'message',
             conversationId: isDm ? row.conversation_id : null,
             silent: !notificationSettings.messageSounds
-          }).catch(() => {})
+          }).then(result => {
+            if (!result?.ok) setNotice(`Windows notification failed: ${result?.error || 'The notification was not confirmed.'}`)
+          }).catch(error => {
+            setNotice(`Windows notification failed: ${error?.message || 'The notification request could not be completed.'}`)
+          })
         } else if (typeof Notification !== 'undefined') {
           const desktopNotification = new Notification(title, { body, tag: `nexora-${kind}-${row.id}` })
           desktopNotification.onclick = () => window.focus()
