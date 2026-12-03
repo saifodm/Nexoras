@@ -6860,3 +6860,55 @@ body { font-size: 13px; }
     max-width: 88vw !important;
   }
 }
+
+
+/* DM docked profile: keep the panel flush, scrollable, and its controls fully visible. */
+.nexora-profile-card.nexora-dm-docked-profile-card {
+  box-sizing: border-box !important;
+  right: 0 !important;
+  left: auto !important;
+  width: min(320px, 38vw) !important;
+  max-width: 320px !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  padding-right: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: scroll !important;
+  overscroll-behavior-y: contain !important;
+  scrollbar-width: auto !important;
+  scrollbar-color: rgba(167,139,250,.72) rgba(255,255,255,.07) !important;
+}
+.nexora-profile-card.nexora-dm-docked-profile-card::-webkit-scrollbar {
+  width: 9px !important;
+}
+.nexora-profile-card.nexora-dm-docked-profile-card::-webkit-scrollbar-track {
+  background: rgba(255,255,255,.06) !important;
+}
+.nexora-profile-card.nexora-dm-docked-profile-card::-webkit-scrollbar-thumb {
+  background: rgba(167,139,250,.72) !important;
+  border: 2px solid #211b30 !important;
+  border-radius: 10px !important;
+}
+.nexora-profile-card.nexora-dm-docked-profile-card .nexora-profile-message-composer {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding-right: 8px !important;
+  overflow: visible !important;
+}
+.nexora-profile-card.nexora-dm-docked-profile-card .nexora-profile-message-composer input {
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+.nexora-profile-card.nexora-dm-docked-profile-card .nexora-profile-message-composer button {
+  box-sizing: border-box !important;
+  flex: 0 0 32px !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  margin-right: 0 !important;
+}
+@media (max-width: 900px) {
+  .nexora-profile-card.nexora-dm-docked-profile-card {
+    width: min(320px, 42vw) !important;
+  }
+}
