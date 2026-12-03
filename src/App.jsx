@@ -584,6 +584,7 @@ export default function App() {
   const [botConversationId, setBotConversationId] = useState(null)
   const [botMessages, setBotMessages] = useState([])
   const [botMessagesLoading, setBotMessagesLoading] = useState(false)
+  const [botDmClosed, setBotDmClosed] = useState(false)
   const [botCampaigns, setBotCampaigns] = useState([])
   const [botCampaignsLoading, setBotCampaignsLoading] = useState(false)
   const [botAudience, setBotAudience] = useState('all')
@@ -614,6 +615,7 @@ export default function App() {
   const [friendSearch, setFriendSearch] = useState('')
   const [friendsTab, setFriendsTab] = useState('all')
   const [dmConversations, setDmConversations] = useState([])
+  const [closedDmIds, setClosedDmIds] = useState(() => new Set())
   const [dmUnreadCounts, setDmUnreadCounts] = useState({})
   const [activeDm, setActiveDm] = useState(null)
   const [pendingNotificationConversationId, setPendingNotificationConversationId] = useState('')
@@ -1145,7 +1147,7 @@ export default function App() {
   }, [session?.user?.id, activeDm?.id, activeDm?.status])
 
   useEffect(() => {
-    if (!session?.user?.id || mainView !== 'nexora-bot') return
+    if (!session?.user?.id) return
     let cancelled = false
     let conversationId = null
     setBotMessagesLoading(true)
@@ -1173,10 +1175,12 @@ export default function App() {
           conversationId = payload.new.conversation_id
           setBotConversationId(conversationId)
           setBotMessages(previous => previous.some(message => message.id === payload.new.id) ? previous : [...previous, payload.new])
+          setBotDmClosed(false)
+          try { localStorage.removeItem(`nexora:bot-dm-closed:${session.user.id}`) } catch {}
         }
       }).subscribe()
     return () => { cancelled = true; supabase.removeChannel(channel) }
-  }, [session?.user?.id, mainView])
+  }, [session?.user?.id])
 
   function handleDmDraftChange(value) {
     setDmDraft(value)
@@ -3604,15 +3608,27 @@ export default function App() {
     if (error) setNotice(`Could not save DM setting: ${error.message}`)
   }
 
-  async function closeDmFromContextMenu() {
-    if (!dmContextMenu) return
-    const conversation = dmContextMenu.conversation
-    const { error } = await supabase.from('dm_conversations').delete().eq('id', conversation.id)
-    if (error) { setNotice(`Could not close DM: ${error.message}`); return }
-    setDmConversations(current => current.filter(item => item.id !== conversation.id))
-    if (activeDm?.id === conversation.id) { setActiveDm(null); setDmMessages([]) }
+  async function closeDmConversation(conversation) {
+    if (!conversation || !session?.user?.id) return
+    const next = new Set(closedDmIds)
+    next.add(conversation.id)
+    setClosedDmIds(next)
+    try { localStorage.setItem(`nexora:closed-dms:${session.user.id}`, JSON.stringify([...next])) } catch {}
+    if (activeDm?.id === conversation.id) { setActiveDm(null); setDmMessages([]); setMainView('dm') }
     setDmContextMenu(null)
     setNotice('Direct message closed.')
+  }
+
+  async function closeDmFromContextMenu() {
+    if (!dmContextMenu) return
+    await closeDmConversation(dmContextMenu.conversation)
+  }
+
+  function closeNexoraBotDm() {
+    if (!session?.user?.id) return
+    setBotDmClosed(true)
+    try { localStorage.setItem(`nexora:bot-dm-closed:${session.user.id}`, '1') } catch {}
+    if (mainView === 'nexora-bot') setMainView('dm')
   }
 
   function highestRoleForMember(userId) {
