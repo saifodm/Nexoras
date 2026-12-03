@@ -2258,9 +2258,10 @@ export default function App() {
     const isAway = document.hidden || !document.hasFocus()
     if (isCurrentConversation && !isAway) return
 
-    if (notificationSettings.messageSounds) playMessageNotificationSound()
+    const hasNativeDesktopNotifications = typeof window.nexoraDesktop?.showNotification === 'function'
+    if (notificationSettings.messageSounds && !hasNativeDesktopNotifications) playMessageNotificationSound()
 
-    if (notificationSettings.desktopNotifications && isAway && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    if (notificationSettings.desktopNotifications && isAway && (hasNativeDesktopNotifications || (typeof Notification !== 'undefined' && Notification.permission === 'granted'))) {
       let title = 'New message'
       if (isDm) {
         const conversation = dmConversations.find(item => item.id === row.conversation_id)
@@ -2279,7 +2280,8 @@ export default function App() {
             title,
             body,
             kind: isDm ? 'dm' : 'message',
-            conversationId: isDm ? row.conversation_id : null
+            conversationId: isDm ? row.conversation_id : null,
+            silent: !notificationSettings.messageSounds
           }).catch(() => {})
         } else if (typeof Notification !== 'undefined') {
           const desktopNotification = new Notification(title, { body, tag: `nexora-${kind}-${row.id}` })
