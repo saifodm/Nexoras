@@ -6881,3 +6881,27 @@ body { font-size: 13px; }
 .nexora-dm-preview-status.is-idle { background: #faa61a; }
 .nexora-dm-preview-status.is-dnd { background: #ed4245; }
 @media (max-width: 760px) { .nexora-dm-layout.has-docked-profile { padding-right: 0; } }
+
+
+/* GIF picker sizing fix — keep the search controls inside the popup */
+.nexora-gif-picker {
+  box-sizing: border-box;
+  width: min(390px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  overflow-x: hidden;
+}
+.nexora-gif-search {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.nexora-gif-search input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+}
+.nexora-gif-search button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
