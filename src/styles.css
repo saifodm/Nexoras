@@ -6484,3 +6484,5 @@ body { font-size: 13px; }
 .nexora-friend-avatar .nexora-friend-pin-avatar { position:absolute; top:-5px; left:-5px; z-index:2; width:17px; height:17px; padding:2px; border:1px solid rgba(179,157,255,.55); border-radius:50%; color:#c8b7ff; background:#28213d; filter:drop-shadow(0 1px 3px rgba(0,0,0,.45)); }
 .nexora-friend-person .nexora-friend-pin-name { display:inline-block; margin-right:4px; color:#bba5ff; vertical-align:-2px; }
 .nexora-dm-list-context-menu>button:disabled { opacity:.42; cursor:not-allowed; }
+
+.nexora-home-dm-item .nexora-dm-pinned-icon { display:inline-block; margin-right:4px; color:#bba5ff; vertical-align:-1px; flex:none; }
