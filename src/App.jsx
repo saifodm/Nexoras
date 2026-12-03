@@ -4258,8 +4258,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
     />
     <input ref={bannerInputRef} type="file" accept="image/*" hidden onChange={uploadBanner} />
     <aside className="server-rail"><button className={`brand-mark ${homeMode ? 'active' : ''}`} title="Nexora Home · Friends" onClick={() => { setHomeMode(true); setMainView('friends'); setFriendsTab('all'); setActiveDm(null) }}>N<span>.</span></button>
-      {dmConversations.length > 0 && <div className="dm-rail-list" aria-label="Direct messages">
-        {dmConversations.map(conversation => {
+      {dmConversations.some(conversation => (Number(dmUnreadCounts[conversation.id]) || 0) > 0) && <div className="dm-rail-list" aria-label="Unread direct messages">
+        {dmConversations.filter(conversation => (Number(dmUnreadCounts[conversation.id]) || 0) > 0).map(conversation => {
           const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one
           const member = allMembers.find(item => item.id === otherId)
           const unreadCount = Number(dmUnreadCounts[conversation.id]) || 0
