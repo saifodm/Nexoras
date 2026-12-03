@@ -1187,15 +1187,28 @@ export default function App() {
     }
     loadBotInbox()
     const channel = supabase.channel(`nexora-bot-inbox-${session.user.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nexora_bot_conversations', filter: `user_id=eq.${session.user.id}` }, payload => {
+        if (cancelled || !payload.new?.id) return
+        conversationId = payload.new.id
+        setBotConversationId(conversationId)
+        supabase.from('nexora_bot_messages')
+          .select('id, conversation_id, campaign_id, title, content, created_at')
+          .eq('conversation_id', conversationId).order('created_at', { ascending: true }).limit(200)
+          .then(({ data, error }) => {
+            if (cancelled) return
+            if (error) setNotice(`Could not load Nexora Bot messages: ${error.message}`)
+            else if (data?.length) {
+              setBotMessages(data)
+              setBotDmClosed(false)
+              try { localStorage.removeItem(`nexora:bot-dm-closed:${session.user.id}`) } catch {}
+            }
+          })
+      })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nexora_bot_messages' }, payload => {
-        if (cancelled) return
-        if (!conversationId || payload.new.conversation_id === conversationId) {
-          conversationId = payload.new.conversation_id
-          setBotConversationId(conversationId)
-          setBotMessages(previous => previous.some(message => message.id === payload.new.id) ? previous : [...previous, payload.new])
-          setBotDmClosed(false)
-          try { localStorage.removeItem(`nexora:bot-dm-closed:${session.user.id}`) } catch {}
-        }
+        if (cancelled || !conversationId || payload.new.conversation_id !== conversationId) return
+        setBotMessages(previous => previous.some(message => message.id === payload.new.id) ? previous : [...previous, payload.new])
+        setBotDmClosed(false)
+        try { localStorage.removeItem(`nexora:bot-dm-closed:${session.user.id}`) } catch {}
       }).subscribe()
     return () => { cancelled = true; supabase.removeChannel(channel) }
   }, [session?.user?.id])
