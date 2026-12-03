@@ -594,6 +594,7 @@ export default function App() {
   const [friendSearch, setFriendSearch] = useState('')
   const [friendsTab, setFriendsTab] = useState('all')
   const [dmConversations, setDmConversations] = useState([])
+  const [dmUnreadCounts, setDmUnreadCounts] = useState({})
   const [activeDm, setActiveDm] = useState(null)
   const [pendingNotificationConversationId, setPendingNotificationConversationId] = useState('')
   const [dmMessages, setDmMessages] = useState([])
@@ -607,6 +608,7 @@ export default function App() {
   const [dmMenuMessageId, setDmMenuMessageId] = useState('')
   const [dmMenuPosition, setDmMenuPosition] = useState({ x: 0, y: 0 })
   const [dmTypingUsers, setDmTypingUsers] = useState([])
+  const totalDmUnreadCount = Object.values(dmUnreadCounts).reduce((total, count) => total + (Number(count) || 0), 0)
   const dmTypingChannelRef = useRef(null)
   const dmTypingTimersRef = useRef({})
   const [channelTypingUsers, setChannelTypingUsers] = useState([])
@@ -877,6 +879,88 @@ export default function App() {
       .subscribe()
     return () => { cancelled = true; supabase.removeChannel(sub) }
   }, [session])
+
+  async function refreshDmUnreadCounts() {
+    if (!session?.user?.id || !dmConversations.length) {
+      setDmUnreadCounts({})
+      return
+    }
+    const userId = session.user.id
+    const { data: readStates, error: readError } = await supabase.from('nexora_dm_read_states')
+      .select('conversation_id, last_read_at').eq('user_id', userId)
+    if (readError) {
+      setNotice(`Could not load unread message states: ${readError.message}`)
+      return
+    }
+    const readAtByConversation = Object.fromEntries((readStates || []).map(row => [row.conversation_id, row.last_read_at]))
+    const counts = await Promise.all(dmConversations.map(async conversation => {
+      const query = supabase.from('dm_messages').select('id', { count: 'exact', head: true })
+        .eq('conversation_id', conversation.id).neq('sender_id', userId)
+      const lastReadAt = readAtByConversation[conversation.id]
+      const result = lastReadAt ? await query.gt('created_at', lastReadAt) : await query
+      return [conversation.id, result.error ? 0 : (result.count || 0)]
+    }))
+    setDmUnreadCounts(Object.fromEntries(counts))
+  }
+
+  async function markDmConversationRead(conversationId) {
+    if (!session?.user?.id || !conversationId) return
+    const lastReadAt = new Date().toISOString()
+    setDmUnreadCounts(current => ({ ...current, [conversationId]: 0 }))
+    const { error } = await supabase.from('nexora_dm_read_states').upsert({
+      user_id: session.user.id,
+      conversation_id: conversationId,
+      last_read_at: lastReadAt,
+      updated_at: lastReadAt
+    }, { onConflict: 'user_id,conversation_id' })
+    if (error) setNotice(`Could not sync read status: ${error.message}`)
+  }
+
+  useEffect(() => {
+    if (!session?.user?.id) { setDmUnreadCounts({}); return }
+    refreshDmUnreadCounts()
+  }, [session?.user?.id, dmConversations])
+
+  useEffect(() => {
+    if (!session?.user?.id) return
+    const userId = session.user.id
+    const channel = supabase.channel(`dm-unread-${userId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dm_messages' }, payload => {
+        const message = payload.new
+        if (!message?.conversation_id || message.sender_id === userId) return
+        if (!dmConversations.some(conversation => conversation.id === message.conversation_id)) return
+        const isViewingConversation = activeDm?.id === message.conversation_id && mainView === 'dm' && !document.hidden && document.hasFocus()
+        if (isViewingConversation) {
+          markDmConversationRead(message.conversation_id)
+        } else {
+          setDmUnreadCounts(current => ({
+            ...current,
+            [message.conversation_id]: (Number(current[message.conversation_id]) || 0) + 1
+          }))
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'nexora_dm_read_states', filter: `user_id=eq.${userId}` }, () => refreshDmUnreadCounts())
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [session?.user?.id, dmConversations, activeDm?.id, mainView])
+
+  useEffect(() => {
+    if (!session?.user?.id || !activeDm?.id || mainView !== 'dm' || document.hidden || !document.hasFocus()) return
+    markDmConversationRead(activeDm.id)
+  }, [session?.user?.id, activeDm?.id, mainView])
+
+  useEffect(() => {
+    const handleWindowFocus = () => {
+      if (activeDm?.id && mainView === 'dm') markDmConversationRead(activeDm.id)
+      else refreshDmUnreadCounts()
+    }
+    window.addEventListener('focus', handleWindowFocus)
+    return () => window.removeEventListener('focus', handleWindowFocus)
+  }, [session?.user?.id, activeDm?.id, mainView, dmConversations])
+
+  useEffect(() => {
+    window.nexoraDesktop?.setUnreadCount?.(totalDmUnreadCount).catch?.(() => {})
+  }, [totalDmUnreadCount])
 
   useEffect(() => {
     setDmReplyTo(null)
@@ -5102,11 +5186,11 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             {dmTab === 'messages' ? <>
               <h3>YOUR CONVERSATIONS</h3>
 <button type="button" className={`nexora-home-dm-item nexora-bot-dm-entry ${mainView === 'nexora-bot' ? 'active' : ''}`} onClick={() => { setHomeMode(true); setMainView('nexora-bot'); setActiveDm(null) }}><Avatar name="Nexora Bot" url="/nexora-bot-avatar.svg"/><span><strong>Nexora Bot <i className="nexora-bot-badge">BOT</i></strong><small>Official Nexora assistant</small></span></button>
-              {dmConversations.filter(c => c.status === 'accepted' || c.requested_by === session.user.id).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); return <button key={conversation.id} className={activeDm?.id === conversation.id ? 'active' : ''} onClick={() => setActiveDm(conversation)}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{member?.display_name || 'Nexora member'}</strong><small>{conversation.status === 'pending' ? 'Request sent · Waiting' : `${userTagLabel(member?.user_tag)} · Private conversation`}</small></span></button>})}
+              {dmConversations.filter(c => c.status === 'accepted' || c.requested_by === session.user.id).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); const unreadCount = dmUnreadCounts[conversation.id] || 0; return <button key={conversation.id} className={activeDm?.id === conversation.id ? 'active' : ''} onClick={() => setActiveDm(conversation)}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{member?.display_name || 'Nexora member'}</strong><small>{conversation.status === 'pending' ? 'Request sent · Waiting' : `${userTagLabel(member?.user_tag)} · Private conversation`}</small></span>{unreadCount > 0 && <i className="nexora-dm-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</i>}</button>})}
               {!dmConversations.some(c => c.status === 'accepted' || c.requested_by === session.user.id) && <p>No conversations yet. Open a profile and choose Message to start.</p>}
             </> : <>
               <h3>MESSAGE REQUESTS</h3>
-              {dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); return <button key={conversation.id} className={activeDm?.id === conversation.id ? 'active' : ''} onClick={() => setActiveDm(conversation)}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)} · Wants to message you</small></span></button>})}
+              {dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); const unreadCount = dmUnreadCounts[conversation.id] || 0; return <button key={conversation.id} className={activeDm?.id === conversation.id ? 'active' : ''} onClick={() => setActiveDm(conversation)}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)} · Wants to message you</small></span>{unreadCount > 0 && <i className="nexora-dm-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</i>}</button>})}
               {!dmConversations.some(c => c.status === 'pending' && c.requested_by !== session.user.id) && <p>No message requests.</p>}
             </>}
           </aside>
