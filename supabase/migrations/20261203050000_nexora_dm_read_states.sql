@@ -25,6 +25,13 @@ create policy "Users can update their own DM read states"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
+-- Treat messages that existed before this feature as already read.
+insert into public.nexora_dm_read_states (user_id, conversation_id, last_read_at)
+select participants.user_id, conversations.id, now()
+from public.dm_conversations as conversations
+cross join lateral (values (conversations.user_one), (conversations.user_two)) as participants(user_id)
+on conflict (user_id, conversation_id) do nothing;
+
 grant select, insert, update on public.nexora_dm_read_states to authenticated;
 
 do $$
