@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer } = require('electron')
+const { app, BrowserWindow, ipcMain, desktopCapturer, Notification } = require('electron')
 const path = require('path')
 const { execFile } = require('child_process')
 
@@ -87,6 +87,25 @@ function pollRunningGames() {
 }
 
 ipcMain.handle('nexora:get-game-activity', () => currentGameActivity)
+ipcMain.handle('nexora:show-notification', (_event, payload = {}) => {
+  if (!Notification.isSupported()) return false
+  const title = String(payload.title || 'Nexora').slice(0, 100)
+  const body = String(payload.body || 'You have a new message.').slice(0, 240)
+  const notification = new Notification({ title, body, silent: payload.silent !== false })
+  notification.on('click', () => {
+    const target = BrowserWindow.getAllWindows().find(window => !window.isDestroyed())
+    if (!target) return
+    if (target.isMinimized()) target.restore()
+    target.show()
+    target.focus()
+    target.webContents.send('nexora:notification-click', {
+      kind: payload.kind === 'dm' ? 'dm' : 'message',
+      conversationId: typeof payload.conversationId === 'string' ? payload.conversationId : null
+    })
+  })
+  notification.show()
+  return true
+})
 ipcMain.handle('nexora:get-screen-sources', async () => {
   const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 360, height: 220 }, fetchWindowIcons: true })
   return sources.map(source => ({ id: source.id, name: source.name, type: source.id.startsWith('screen:') ? 'screen' : 'window', thumbnail: source.thumbnail && !source.thumbnail.isEmpty() ? source.thumbnail.toDataURL() : '', appIcon: source.appIcon && !source.appIcon.isEmpty() ? source.appIcon.toDataURL() : '' }))
@@ -108,6 +127,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  if (process.platform === 'win32') app.setAppUserModelId('com.nexora.desktop')
 
   createWindow()
   pollRunningGames()
