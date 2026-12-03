@@ -3,6 +3,13 @@ const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('nexoraDesktop', Object.freeze({
   getGameActivity: () => ipcRenderer.invoke('nexora:get-game-activity'),
   getScreenSources: () => ipcRenderer.invoke('nexora:get-screen-sources'),
+  showNotification: payload => ipcRenderer.invoke('nexora:show-notification', payload),
+  onNotificationClick: callback => {
+    if (typeof callback !== 'function') return () => {}
+    const listener = (_event, payload) => callback(payload)
+    ipcRenderer.on('nexora:notification-click', listener)
+    return () => ipcRenderer.removeListener('nexora:notification-click', listener)
+  },
   onGameActivity: callback => {
     if (typeof callback !== 'function') return () => {}
     const listener = (_event, activity) => callback(activity)
