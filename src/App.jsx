@@ -621,6 +621,7 @@ export default function App() {
   const [profileDmDraft, setProfileDmDraft] = useState('')
   const [profileDmBusy, setProfileDmBusy] = useState(false)
   const [selectedProfileNote, setSelectedProfileNote] = useState('')
+  const [profileNoteAutoEditUserId, setProfileNoteAutoEditUserId] = useState('')
   const [selectedProfileNoteDraft, setSelectedProfileNoteDraft] = useState('')
   const [selectedProfileNoteEditing, setSelectedProfileNoteEditing] = useState(false)
   const [selectedProfileNoteLoading, setSelectedProfileNoteLoading] = useState(false)
@@ -687,6 +688,10 @@ export default function App() {
         const note = data?.note || ''
         setSelectedProfileNote(note)
         setSelectedProfileNoteDraft(note)
+        if (profileNoteAutoEditUserId === peerId) {
+          setSelectedProfileNoteEditing(true)
+          setProfileNoteAutoEditUserId('')
+        }
       })
       .finally(() => {
         if (!cancelled) setSelectedProfileNoteLoading(false)
@@ -5839,7 +5844,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           <div className="nexora-dm-list-context-divider"/>
           <button type="button" role="menuitem" onClick={() => { openMemberProfilePreview(dmContextMenu.member); setDmContextMenu(null) }}>Profile</button>
           <button type="button" role="menuitem" onClick={() => setNotice('Private voice calls are not available yet. The calling system will be added separately.')}>Start a Call</button>
-          <button type="button" role="menuitem" onClick={async () => { const note = window.prompt('Private note about this person', dmContextSettings.note || ''); if (note !== null) await saveDmContextSetting({ note: note.slice(0, 1000) }) }}>Add Note<small className="nexora-dm-context-subtext">Only visible to you</small></button>
+          <button type="button" role="menuitem" onClick={() => { const member = dmContextMenu.member; setProfileNoteAutoEditUserId(member.id); openMemberProfilePreview(member); setDmContextMenu(null) }}>Add Note<small className="nexora-dm-context-subtext">Only visible to you</small></button>
           <button type="button" role="menuitem" onClick={() => { const member = dmContextMenu.member; setFriendNicknameDraft(friendNicknames[member.id] || ''); setFriendNicknameDialog({ member }); setDmContextMenu(null) }}>{friendNicknames[dmContextMenu.member.id] ? 'Edit Friend Nickname' : 'Add Friend Nickname'}</button>
           <button type="button" role="menuitem" onClick={closeDmFromContextMenu}>Close DM</button>
           <div className="nexora-dm-list-context-divider"/>
