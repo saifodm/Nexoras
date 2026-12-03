@@ -4527,8 +4527,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             key={conversation.id}
             type="button"
             className={`dm-rail-item ${mainView === 'dm' && activeDm?.id === conversation.id ? 'active' : ''} ${unreadCount > 0 ? 'has-unread' : ''}`}
-            title={`${member?.display_name || 'Nexora member'}${unreadCount > 0 ? ` · ${unreadCount} unread` : ''}`}
-            aria-label={`Open DM with ${member?.display_name || 'Nexora member'}${unreadCount > 0 ? `, ${unreadCount} unread messages` : ''}`}
+            title={`${getFriendDisplayName(member)}${unreadCount > 0 ? ` · ${unreadCount} unread` : ''}`}
+            aria-label={`Open DM with ${getFriendDisplayName(member)}${unreadCount > 0 ? `, ${unreadCount} unread messages` : ''}`}
             onClick={() => {
               setHomeMode(true)
               setMainView('dm')
@@ -4536,7 +4536,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               setActiveDm(conversation)
             }}
           >
-            <Avatar name={member?.display_name || 'Nexora member'} url={member?.avatar_url} seed={otherId} className="dm-rail-avatar"/>
+            <Avatar name={getFriendDisplayName(member)} url={member?.avatar_url} seed={otherId} className="dm-rail-avatar"/>
             {unreadCount > 0 && <i className="dm-rail-unread">{unreadCount > 99 ? '99+' : unreadCount}</i>}
           </button>
         })}
@@ -5434,7 +5434,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               {(() => {
                 const filteredIds = friends.filter(id => {
                   const member = allMembers.find(item => item.id === id)
-                  return member && (!friendListSearch.trim() || memberMatchesSearch(member, friendListSearch))
+                  return member && (!friendListSearch.trim() || memberMatchesSearch(member, friendListSearch) || getFriendDisplayName(member).toLowerCase().includes(friendListSearch.trim().toLowerCase()))
                 })
                 const sortedIds = [...filteredIds].sort((a, b) => {
                   const aPinned = pinnedFriends.find(item => item.friend_id === a)
@@ -5448,8 +5448,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   if (favoriteOrder) return favoriteOrder
                   const onlineOrder = Number(onlineIds.has(b)) - Number(onlineIds.has(a))
                   if (onlineOrder) return onlineOrder
-                  const aName = allMembers.find(item => item.id === a)?.display_name || ''
-                  const bName = allMembers.find(item => item.id === b)?.display_name || ''
+                  const aName = getFriendDisplayName(a, '')
+                  const bName = getFriendDisplayName(b, '')
                   return aName.localeCompare(bName)
                 })
                 const pinnedCount = sortedIds.filter(id => pinnedFriends.some(item => item.friend_id === id)).length
