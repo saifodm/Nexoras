@@ -87,11 +87,15 @@ function pollRunningGames() {
 }
 
 ipcMain.handle('nexora:get-game-activity', () => currentGameActivity)
-ipcMain.handle('nexora:show-notification', (_event, payload = {}) => {
-  if (!Notification.isSupported()) return false
+ipcMain.handle('nexora:show-notification', async (_event, payload = {}) => {
+  if (!Notification.isSupported()) {
+    return { ok: false, error: 'Electron reports that native desktop notifications are not supported.' }
+  }
+
   const title = String(payload.title || 'Nexora').slice(0, 100)
   const body = String(payload.body || 'You have a new message.').slice(0, 240)
   const notification = new Notification({ title, body, silent: payload.silent !== false })
+
   notification.on('click', () => {
     const target = BrowserWindow.getAllWindows().find(window => !window.isDestroyed())
     if (!target) return
@@ -103,8 +107,35 @@ ipcMain.handle('nexora:show-notification', (_event, payload = {}) => {
       conversationId: typeof payload.conversationId === 'string' ? payload.conversationId : null
     })
   })
-  notification.show()
-  return true
+
+  return new Promise(resolve => {
+    let settled = false
+    const finish = result => {
+      if (settled) return
+      settled = true
+      clearTimeout(timeout)
+      resolve(result)
+    }
+    const timeout = setTimeout(() => {
+      finish({
+        ok: false,
+        error: 'Windows did not confirm that the notification was displayed. Check the Nexora notification entry in Windows notification settings.'
+      })
+    }, 5000)
+
+    notification.once('show', () => {
+      finish({ ok: true, message: 'Windows confirmed that the notification was displayed.' })
+    })
+    notification.once('failed', (_event, error) => {
+      finish({ ok: false, error: String(error || 'Windows rejected the notification.') })
+    })
+
+    try {
+      notification.show()
+    } catch (error) {
+      finish({ ok: false, error: String(error?.message || error || 'Notification.show() failed.') })
+    }
+  })
 })
 ipcMain.handle('nexora:get-screen-sources', async () => {
   const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 360, height: 220 }, fetchWindowIcons: true })
