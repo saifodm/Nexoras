@@ -6486,3 +6486,15 @@ body { font-size: 13px; }
 .nexora-dm-list-context-menu>button:disabled { opacity:.42; cursor:not-allowed; }
 
 .nexora-home-dm-item .nexora-dm-pinned-icon { display:inline-block; margin-right:4px; color:#bba5ff; vertical-align:-1px; flex:none; }
+
+
+/* Inline message composer directly beneath profile presence */
+.nexora-profile-message-composer{display:flex;align-items:center;gap:8px;width:100%;margin-top:12px;padding:7px 8px 7px 13px;border:1px solid rgba(151,123,238,.28);border-radius:11px;background:rgba(22,18,34,.82);box-shadow:inset 0 1px 0 rgba(255,255,255,.025);transition:border-color .15s ease,box-shadow .15s ease}
+.nexora-profile-message-composer:focus-within{border-color:rgba(167,139,250,.72);box-shadow:0 0 0 3px rgba(139,92,246,.12)}
+.nexora-profile-message-composer input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#f4f0ff;font:inherit;font-size:12px}
+.nexora-profile-message-composer input::placeholder{color:#9189a5}
+.nexora-profile-message-composer button{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border:0;border-radius:8px;background:rgba(139,92,246,.2);color:#cbbcff;cursor:pointer;transition:background .15s ease,color .15s ease}
+.nexora-profile-message-composer button:hover:not(:disabled){background:#7655d9;color:#fff}
+.nexora-profile-message-composer button:disabled{opacity:.4;cursor:not-allowed}
+.nexora-profile-send-loading{width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:nexora-profile-send-spin .7s linear infinite}
+@keyframes nexora-profile-send-spin{to{transform:rotate(360deg)}}
