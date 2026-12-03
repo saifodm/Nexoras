@@ -5479,6 +5479,20 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <button className={friendsTab === 'pending' ? 'active' : ''} onClick={() => setFriendsTab('pending')}>Pending{friendRequests.length > 0 && <span>{friendRequests.length}</span>}</button>
           </div>
           {friendsTab === 'all' ? <>
+            <section className="nexora-active-now-section">
+              <div className="nexora-active-now-heading"><h3><span className="nexora-active-now-indicator"/>Active Now</h3><span>{friends.filter(id => onlineIds.has(id)).length} online</span></div>
+              {friends.some(id => onlineIds.has(id)) ? <div className="nexora-active-now-list">{friends.filter(id => onlineIds.has(id)).map(id => {
+                const member = allMembers.find(item => item.id === id)
+                const presence = onlineMembers.find(item => item.user_id === id)
+                if (!member) return null
+                const status = getMemberPresenceStatus(id)
+                return <button type="button" className="nexora-active-now-card" key={id} onClick={() => openDirectMessage(id)} title={`Message ${getFriendDisplayName(member)}`}>
+                  <span className="nexora-active-now-avatar"><Avatar name={getFriendDisplayName(member)} url={member.avatar_url}/><i className={`nexora-status-dot is-${status}`}/></span>
+                  <span className="nexora-active-now-details"><strong>{getFriendDisplayName(member, 'Nexora user')}</strong><small>{presence?.game_activity?.name ? `Playing ${presence.game_activity.name}` : status === 'idle' ? 'Away' : status === 'dnd' ? 'Do Not Disturb' : 'Online'}</small></span>
+                  <MessageCircle size={16}/>
+                </button>
+              })}</div> : <p className="nexora-active-now-empty">When your friends are online, you'll see them here.</p>}
+            </section>
             <section className="nexora-friend-add"><h3><UserPlus size={17}/> Add a friend</h3><div className="nexora-friend-search"><input value={friendSearch} onChange={event => setFriendSearch(event.target.value)} placeholder="Search name or username#tag (e.g. Khalid#4821)…"/><span>{friendSearch ? allMembers.filter(m => m.id !== session.user.id && memberMatchesSearch(m, friendSearch)).length : 'Find members'}</span></div>
               {friendSearch.trim() && <div className="nexora-friend-results">{allMembers.filter(m => m.id !== session.user.id && memberMatchesSearch(m, friendSearch)).slice(0, 8).map(member => <div className="nexora-friend-row" key={member.id}><Avatar name={member.display_name} url={member.avatar_url}/><div className="nexora-friend-person"><strong>{member.display_name || 'Nexora user'}</strong><small className="nexora-user-tag">{userTagLabel(member.user_tag)} · {friends.includes(member.id) ? 'Already friends' : friendRequests.some(r => r.user_id === session.user.id && r.friend_id === member.id) ? 'Request sent' : 'Nexora member'}</small></div><button disabled={friends.includes(member.id) || friendRequests.some(r => r.user_id === session.user.id && r.friend_id === member.id)} onClick={() => sendFriendRequest(member.id)}>{friends.includes(member.id) ? 'Friends' : 'Add friend'}</button></div>)}{!allMembers.some(m => m.id !== session.user.id && memberMatchesSearch(m, friendSearch)) && <p className="nexora-friends-empty">No members found. Check the name and tag.</p>}</div>}
             </section>
