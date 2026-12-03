@@ -451,6 +451,8 @@ export default function App() {
   const [onlinePresenceReady, setOnlinePresenceReady] = useState(false)
   const [allMembers, setAllMembers] = useState([])
   const [selectedProfile, setSelectedProfile] = useState(null)
+  const [dmPopupProfile, setDmPopupProfile] = useState(null)
+  const [dmPopupAnchor, setDmPopupAnchor] = useState(null)
   const [isDmDockedProfile, setIsDmDockedProfile] = useState(false)
   const [selectedProfileServerContext, setSelectedProfileServerContext] = useState(false)
   const [selectedProfileAnchor, setSelectedProfileAnchor] = useState(null)
@@ -3508,14 +3510,25 @@ export default function App() {
   const canManageAutomod = Boolean(isCommunityOwnerOrGlobalOwner || userRole === 'admin')
 
   function openMemberProfilePreview(memberOrId, event, serverContext = false) {
-    const source = typeof memberOrId === 'string'
-      ? allMembers.find(item => item.id === memberOrId)
-      : memberOrId;
+    const source = typeof memberOrId === 'string' ? allMembers.find(item => item.id === memberOrId) : memberOrId;
     const userId = source?.id || source?.user_id;
     if (!userId) return;
-    const knownProfile = allMembers.find(item => item.id === userId)
-      || (profile?.id === userId ? profile : {});
+    const knownProfile = allMembers.find(item => item.id === userId) || (profile?.id === userId ? profile : {});
     const targetProfile = { ...knownProfile, ...(source || {}), id: userId };
+    if (mainView === 'dm' && activeDm) {
+      if (event?.currentTarget?.getBoundingClientRect) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const margin = 12;
+        const width = Math.min(340, Math.max(0, window.innerWidth - margin * 2));
+        const fitsRight = rect.right + width + margin <= window.innerWidth - 336;
+        const left = Math.max(margin, Math.min(fitsRight ? rect.right + margin : rect.left - width - margin, window.innerWidth - width - margin));
+        const top = Math.max(margin, Math.min(rect.top, window.innerHeight - 440));
+        setDmPopupAnchor({ top, left });
+      } else setDmPopupAnchor({ top: 90, left: 24 });
+      setSelectedProfileServerContext(Boolean(serverContext));
+      setDmPopupProfile(targetProfile);
+      return;
+    }
     if (event?.currentTarget?.getBoundingClientRect) {
       const rect = event.currentTarget.getBoundingClientRect();
       const margin = 12;
@@ -3523,17 +3536,11 @@ export default function App() {
       const popoutHeight = Math.max(0, window.innerHeight - margin * 2);
       const fitsRight = rect.right + popoutWidth + margin <= window.innerWidth;
       const fitsLeft = rect.left - popoutWidth - margin >= margin;
-      const preferredLeft = fitsRight
-        ? rect.right + margin
-        : fitsLeft
-          ? rect.left - popoutWidth - margin
-          : margin;
+      const preferredLeft = fitsRight ? rect.right + margin : fitsLeft ? rect.left - popoutWidth - margin : margin;
       const left = Math.max(margin, Math.min(preferredLeft, window.innerWidth - popoutWidth - margin));
       const top = Math.max(margin, Math.min(rect.top, window.innerHeight - popoutHeight - margin));
       setSelectedProfileAnchor({ top, left });
-    } else {
-      setSelectedProfileAnchor(null);
-    }
+    } else setSelectedProfileAnchor(null);
     setSelectedProfileServerContext(Boolean(serverContext));
     setIsDmDockedProfile(false);
     setSelectedProfile(targetProfile);
@@ -5592,7 +5599,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </div>
       </> : mainView === 'dm' ? <>
         <header className="chat-header"><div className="channel-heading"><MessageSquare size={20}/><strong>Direct Messages</strong><span className="header-separator"/><span className="channel-description">Private conversations and message requests</span></div></header>
-        <div className="nexora-dm-layout">
+        <div className={`nexora-dm-layout ${activeDm ? "has-docked-profile" : ""}`}>
           <aside className="nexora-dm-list">
             <div className="nexora-dm-tabs">
               <button className={dmTab === 'messages' ? 'active' : ''} onClick={() => { setDmTab('messages'); setActiveDm(null) }}>Messages</button>
@@ -5743,6 +5750,21 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       })}
       {communityRoster.filter(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(serverRosterSearch.trim().toLowerCase())).length === 0 && <div className="nexora-server-roster-empty"><Users size={22}/><span>{serverRosterSearch ? 'No members match your search.' : 'No members in this server yet.'}</span></div>}
     </aside>}
+    {dmPopupProfile && mainView === 'dm' && activeDm && (
+      <div className="nexora-dm-member-preview-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setDmPopupProfile(null); setDmPopupAnchor(null); } }}>
+        <section className={`nexora-dm-member-preview profile-theme-${dmPopupProfile.profile_theme || 'default'} profile-effect-${dmPopupProfile.profile_effect || 'none'}`} style={dmPopupAnchor ? { top: `${dmPopupAnchor.top}px`, left: `${dmPopupAnchor.left}px` } : undefined} role="dialog" aria-label="Member profile preview">
+          <button type="button" className="nexora-profile-close" aria-label="Close profile" onClick={() => { setDmPopupProfile(null); setDmPopupAnchor(null); }}><X size={18}/></button>
+          <div className={`nexora-profile-banner ${dmPopupProfile.banner_url ? 'has-custom-banner' : ''}`} style={dmPopupProfile.banner_url ? { backgroundImage: `url("${dmPopupProfile.banner_url}")`, backgroundPosition: `${dmPopupProfile.banner_position_x ?? 50}% ${dmPopupProfile.banner_position_y ?? 50}%`, backgroundSize: `${Number(dmPopupProfile.banner_zoom ?? 1) * 100}% auto` } : undefined}>{!dmPopupProfile.banner_url && <span className="nexora-profile-brand">NEXORA</span>}</div>
+          <div className="nexora-dm-member-preview-main">
+            <Avatar name={dmPopupProfile.display_name || 'Nexora member'} url={dmPopupProfile.avatar_url} className="nexora-dm-member-preview-avatar"/>
+            <h2>{dmPopupProfile.display_name || 'Nexora member'}</h2>
+            <p className="nexora-dm-member-preview-tag">{userTagLabel(dmPopupProfile.user_tag)} · Nexora member</p>
+            {dmPopupProfile.about_me && <section><strong>ABOUT ME</strong><p>{dmPopupProfile.about_me}</p></section>}
+            <section><strong>STATUS</strong><p><i className={`nexora-dm-preview-status is-${getMemberPresenceStatus(dmPopupProfile.id)}`}/>{getMemberPresenceStatus(dmPopupProfile.id)}</p></section>
+          </div>
+        </section>
+      </div>
+    )}
     {selectedProfile && (
       <div className={`nexora-profile-backdrop ${selectedProfileAnchor ? 'nexora-profile-popout-backdrop' : ''} ${isDmDockedProfile ? 'nexora-dm-docked-profile-backdrop' : ''}`} onMouseDown={event => {
         if (event.target === event.currentTarget) closeSelectedProfilePreview()
