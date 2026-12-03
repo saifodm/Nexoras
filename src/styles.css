@@ -6785,3 +6785,78 @@ body { font-size: 13px; }
   .nexora-dm-message,
   .nexora-composer-wrap .nexora-dm-composer { transition: none; }
 }
+
+
+/* Discord-style docked member profile panel */
+.nexora-profile-backdrop,
+.nexora-profile-backdrop.nexora-profile-popout-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  display: block !important;
+  padding: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  pointer-events: none !important;
+  z-index: 9999 !important;
+}
+.nexora-profile-card,
+.nexora-profile-card.nexora-profile-popout-card {
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: auto !important;
+  width: min(304px, 38vw) !important;
+  max-width: 304px !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-height: 100vh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  border-radius: 12px 0 0 12px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  pointer-events: auto !important;
+  box-shadow: -12px 0 36px rgba(0,0,0,.32), 0 0 0 1px rgba(255,255,255,.07) !important;
+  animation: nexora-profile-dock-in .18s ease-out both !important;
+  scrollbar-width: thin;
+}
+.nexora-profile-card .nexora-profile-banner {
+  min-height: 108px !important;
+}
+.nexora-profile-card .nexora-profile-main {
+  padding: 0 16px 22px !important;
+}
+.nexora-profile-card .nexora-profile-avatar-wrap {
+  margin-top: -43px !important;
+}
+.nexora-profile-card .nexora-profile-avatar {
+  width: 84px !important;
+  height: 84px !important;
+}
+.nexora-profile-card .nexora-profile-identity h2 {
+  font-size: 19px !important;
+}
+.nexora-profile-card .nexora-profile-section {
+  margin-top: 13px !important;
+}
+.nexora-profile-card .nexora-profile-close {
+  z-index: 5;
+}
+@keyframes nexora-profile-dock-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (max-width: 900px) {
+  .nexora-profile-card,
+  .nexora-profile-card.nexora-profile-popout-card {
+    width: min(304px, 42vw) !important;
+  }
+}
+@media (max-width: 520px) {
+  .nexora-profile-card,
+  .nexora-profile-card.nexora-profile-popout-card {
+    width: min(304px, 88vw) !important;
+    max-width: 88vw !important;
+  }
+}
