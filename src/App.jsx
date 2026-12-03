@@ -3574,7 +3574,17 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (mainView !== 'dm' || !activeDm || !session?.user?.id || selectedProfileAnchor) return;
+    // The docked recipient profile belongs only to an active DM view.
+    // Clear it when navigating to a server/other view or when the DM is closed.
+    if (mainView !== 'dm' || !activeDm || !session?.user?.id) {
+      if (isDmDockedProfile) {
+        setIsDmDockedProfile(false);
+        setSelectedProfile(null);
+        setSelectedProfileAnchor(null);
+      }
+      return;
+    }
+    if (selectedProfileAnchor) return;
     const otherUserId = activeDm.user_one === session.user.id ? activeDm.user_two : activeDm.user_one;
     if (!otherUserId) return;
     const knownProfile = allMembers.find(member => member.id === otherUserId)
@@ -3582,7 +3592,7 @@ export default function App() {
     setIsDmDockedProfile(true);
     setSelectedProfile({ ...knownProfile, id: otherUserId });
     setSelectedProfileAnchor(null);
-  }, [mainView, activeDm?.id, activeDm?.user_one, activeDm?.user_two, allMembers, profile, session?.user?.id, selectedProfileAnchor]);
+  }, [mainView, activeDm?.id, activeDm?.user_one, activeDm?.user_two, allMembers, profile, session?.user?.id, selectedProfileAnchor, isDmDockedProfile]);
 
   function closeSelectedProfilePreview() {
     setSelectedProfileAnchor(null);
