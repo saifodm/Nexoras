@@ -6905,3 +6905,66 @@ body { font-size: 13px; }
   flex: 0 0 auto;
   white-space: nowrap;
 }
+
+/* GIF picker layout: force full-width result cards and keep the search action visible. */
+.nexora-gif-picker {
+  box-sizing: border-box !important;
+  width: min(420px, calc(100vw - 24px)) !important;
+  max-width: calc(100vw - 24px) !important;
+  padding: 12px !important;
+  overflow-x: hidden !important;
+}
+.nexora-gif-search {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+.nexora-gif-search input {
+  display: block !important;
+  flex: 1 1 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+.nexora-gif-search button {
+  display: inline-flex !important;
+  flex: 0 0 76px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 76px !important;
+  min-width: 76px !important;
+  max-width: 76px !important;
+  height: 36px !important;
+  padding: 0 8px !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+}
+.nexora-gif-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  gap: 8px !important;
+}
+.nexora-gif-grid > button {
+  display: block !important;
+  justify-self: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+.nexora-gif-grid > button > img {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
