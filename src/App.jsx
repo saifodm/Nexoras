@@ -458,6 +458,10 @@ export default function App() {
   const [memberContextMenu, setMemberContextMenu] = useState(null)
   const [dmContextMenu, setDmContextMenu] = useState(null)
   const [dmContextSettings, setDmContextSettings] = useState({ is_pinned: false, is_muted: false, is_ignored: false, note: '', nickname: '' })
+  const [friendNicknames, setFriendNicknames] = useState({})
+  const [friendNicknameDialog, setFriendNicknameDialog] = useState(null)
+  const [friendNicknameDraft, setFriendNicknameDraft] = useState('')
+  const [friendNicknameSaving, setFriendNicknameSaving] = useState(false)
   const [selectedProfileRoleIds, setSelectedProfileRoleIds] = useState([])
   const [profileRolesLoading, setProfileRolesLoading] = useState(false)
   const [profileRoleSaving, setProfileRoleSaving] = useState(false)
@@ -3523,6 +3527,44 @@ export default function App() {
     setMemberContextMenu({ member: target, x, y, serverContext })
   }
 
+  useEffect(() => {
+    if (!session?.user?.id) { setFriendNicknames({}); return }
+    let cancelled = false
+    supabase.from('nexora_friend_nicknames').select('friend_id, nickname').eq('user_id', session.user.id)
+      .then(({ data, error }) => {
+        if (cancelled) return
+        if (error) { setNotice(`Could not load friend nicknames: ${error.message}`); return }
+        setFriendNicknames(Object.fromEntries((data || []).map(row => [row.friend_id, row.nickname])))
+      })
+    return () => { cancelled = true }
+  }, [session?.user?.id])
+
+  function getFriendDisplayName(memberOrId, fallback = 'Nexora member') {
+    const member = typeof memberOrId === 'string' ? allMembers.find(item => item.id === memberOrId) : memberOrId
+    if (!member) return fallback
+    return friendNicknames[member.id] || member.display_name || fallback
+  }
+
+  async function saveFriendNickname() {
+    if (!friendNicknameDialog?.member?.id || !session?.user?.id) return
+    const nickname = friendNicknameDraft.trim().slice(0, 32)
+    setFriendNicknameSaving(true)
+    const { error } = nickname
+      ? await supabase.from('nexora_friend_nicknames').upsert({ user_id: session.user.id, friend_id: friendNicknameDialog.member.id, nickname, updated_at: new Date().toISOString() }, { onConflict: 'user_id,friend_id' })
+      : await supabase.from('nexora_friend_nicknames').delete().eq('user_id', session.user.id).eq('friend_id', friendNicknameDialog.member.id)
+    setFriendNicknameSaving(false)
+    if (error) { setNotice(`Could not save friend nickname: ${error.message}`); return }
+    setFriendNicknames(current => {
+      const next = { ...current }
+      if (nickname) next[friendNicknameDialog.member.id] = nickname
+      else delete next[friendNicknameDialog.member.id]
+      return next
+    })
+    setFriendNicknameDialog(null)
+    setFriendNicknameDraft('')
+    setNotice(nickname ? 'Friend nickname saved. Only you can see it.' : 'Friend nickname removed.')
+  }
+
   function openDmContextMenu(conversation, member, event) {
     event?.preventDefault()
     const menuWidth = 258
@@ -4485,8 +4527,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             key={conversation.id}
             type="button"
             className={`dm-rail-item ${mainView === 'dm' && activeDm?.id === conversation.id ? 'active' : ''} ${unreadCount > 0 ? 'has-unread' : ''}`}
-            title={`${member?.display_name || 'Nexora member'}${unreadCount > 0 ? ` · ${unreadCount} unread` : ''}`}
-            aria-label={`Open DM with ${member?.display_name || 'Nexora member'}${unreadCount > 0 ? `, ${unreadCount} unread messages` : ''}`}
+            title={`${getFriendDisplayName(member)}${unreadCount > 0 ? ` · ${unreadCount} unread` : ''}`}
+            aria-label={`Open DM with ${getFriendDisplayName(member)}${unreadCount > 0 ? `, ${unreadCount} unread messages` : ''}`}
             onClick={() => {
               setHomeMode(true)
               setMainView('dm')
@@ -4494,7 +4536,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               setActiveDm(conversation)
             }}
           >
-            <Avatar name={member?.display_name || 'Nexora member'} url={member?.avatar_url} seed={otherId} className="dm-rail-avatar"/>
+            <Avatar name={getFriendDisplayName(member)} url={member?.avatar_url} seed={otherId} className="dm-rail-avatar"/>
             {unreadCount > 0 && <i className="dm-rail-unread">{unreadCount > 99 ? '99+' : unreadCount}</i>}
           </button>
         })}
@@ -5392,7 +5434,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               {(() => {
                 const filteredIds = friends.filter(id => {
                   const member = allMembers.find(item => item.id === id)
-                  return member && (!friendListSearch.trim() || memberMatchesSearch(member, friendListSearch))
+                  return member && (!friendListSearch.trim() || memberMatchesSearch(member, friendListSearch) || getFriendDisplayName(member).toLowerCase().includes(friendListSearch.trim().toLowerCase()))
                 })
                 const sortedIds = [...filteredIds].sort((a, b) => {
                   const aPinned = pinnedFriends.find(item => item.friend_id === a)
@@ -5406,8 +5448,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   if (favoriteOrder) return favoriteOrder
                   const onlineOrder = Number(onlineIds.has(b)) - Number(onlineIds.has(a))
                   if (onlineOrder) return onlineOrder
-                  const aName = allMembers.find(item => item.id === a)?.display_name || ''
-                  const bName = allMembers.find(item => item.id === b)?.display_name || ''
+                  const aName = getFriendDisplayName(a, '')
+                  const bName = getFriendDisplayName(b, '')
                   return aName.localeCompare(bName)
                 })
                 const pinnedCount = sortedIds.filter(id => pinnedFriends.some(item => item.friend_id === id)).length
@@ -5423,7 +5465,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                     {index === pinnedCount + favoriteCount && sortedIds.length > pinnedCount + favoriteCount && <div className="nexora-friends-group-label">ALL FRIENDS</div>}
                     <div className="nexora-friend-row">
                       <button type="button" className="nexora-member-profile-trigger nexora-friend-avatar" onClick={event => openMemberProfilePreview(member, event)} onContextMenu={event => openMemberContextMenu(member, event)} title={`View ${member.display_name || 'member'}'s profile · right-click for actions`}>{isPinned && <Pin className="nexora-friend-pin-avatar" size={13} aria-label="Pinned"/>}<Avatar name={member.display_name} url={member.avatar_url}/><i className={online ? 'online' : ''}/></button>
-                      <div className="nexora-friend-person"><button type="button" className="nexora-message-author" onClick={event => openMemberProfilePreview(member, event)} onContextMenu={event => openMemberContextMenu(member, event)}>{isPinned && <Pin className="nexora-friend-pin-name" size={12}/>} {member.display_name || 'Nexora user'}</button><small>{userTagLabel(member.user_tag)} · {online ? 'Online' : 'Offline'}</small></div>
+                      <div className="nexora-friend-person"><button type="button" className="nexora-message-author" onClick={event => openMemberProfilePreview(member, event)} onContextMenu={event => openMemberContextMenu(member, event)}>{isPinned && <Pin className="nexora-friend-pin-name" size={12}/>} {getFriendDisplayName(member, 'Nexora user')}</button><small>{userTagLabel(member.user_tag)} · {online ? 'Online' : 'Offline'}</small></div>
                       <button className={isFavorite ? 'nexora-favorite-button active' : 'nexora-favorite-button'} title={isFavorite ? 'Remove from favorites' : 'Add to favorites'} aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'} onClick={() => toggleFavoriteFriend(id)}><Star size={16} fill={isFavorite ? 'currentColor' : 'none'}/></button>
                       <button onClick={() => openDirectMessage(id)}>Message</button>
                     </div>
@@ -5454,7 +5496,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             {dmTab === 'messages' ? <>
               <h3>YOUR CONVERSATIONS</h3>
 <button type="button" className={`nexora-home-dm-item nexora-bot-dm-entry ${mainView === 'nexora-bot' ? 'active' : ''}`} onClick={() => { setHomeMode(true); setMainView('nexora-bot'); setActiveDm(null) }}><Avatar name="Nexora Bot" url="/nexora-bot-avatar.svg"/><span><strong>Nexora Bot <i className="nexora-bot-badge">BOT</i></strong><small>Official Nexora assistant</small></span></button>
-              {dmConversations.filter(c => c.status === 'accepted' || c.requested_by === session.user.id).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); const unreadCount = dmUnreadCounts[conversation.id] || 0; return <button key={conversation.id} className={activeDm?.id === conversation.id ? 'active' : ''} onClick={() => setActiveDm(conversation)}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{pinnedFriends.some(item => item.friend_id === otherId) && <Pin className="nexora-dm-pinned-icon" size={12}/>} {member?.display_name || 'Nexora member'}</strong><small>{conversation.status === 'pending' ? 'Request sent · Waiting' : `${userTagLabel(member?.user_tag)} · Private conversation`}</small></span>{unreadCount > 0 && <i className="nexora-dm-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</i>}</button>})}
+              {dmConversations.filter(c => c.status === 'accepted' || c.requested_by === session.user.id).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); const unreadCount = dmUnreadCounts[conversation.id] || 0; return <button key={conversation.id} className={activeDm?.id === conversation.id ? 'active' : ''} onClick={() => setActiveDm(conversation)}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{pinnedFriends.some(item => item.friend_id === otherId) && <Pin className="nexora-dm-pinned-icon" size={12}/>} {getFriendDisplayName(member)}</strong><small>{conversation.status === 'pending' ? 'Request sent · Waiting' : `${userTagLabel(member?.user_tag)} · Private conversation`}</small></span>{unreadCount > 0 && <i className="nexora-dm-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</i>}</button>})}
               {!dmConversations.some(c => c.status === 'accepted' || c.requested_by === session.user.id) && <p>No conversations yet. Open a profile and choose Message to start.</p>}
             </> : <>
               <h3>MESSAGE REQUESTS</h3>
@@ -5463,10 +5505,10 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </>}
           </aside>
           <div className="nexora-dm-chat">{activeDm ? <>
-            <div className="nexora-dm-heading">{(() => { const id = activeDm.user_one === session.user.id ? activeDm.user_two : activeDm.user_one; const member = allMembers.find(m => m.id === id); if (!member) return <><Avatar name="Nexora member"/><div><strong>Nexora member</strong></div></>; return <><button type="button" className="nexora-member-profile-trigger" onClick={event => openMemberProfilePreview(member, event)} onContextMenu={event => openMemberContextMenu(member, event)} title={`View ${member.display_name || 'member'}'s profile · right-click for actions`}><Avatar name={member.display_name} url={member.avatar_url}/></button><div><button type="button" className="nexora-message-author" onClick={event => openMemberProfilePreview(member, event)} onContextMenu={event => openMemberContextMenu(member, event)}>{member.display_name || 'Nexora member'}</button><small>{userTagLabel(member.user_tag)} · {activeDm.status === 'pending' ? 'Message request' : 'Private conversation'}</small></div></>; })()}</div>
+            <div className="nexora-dm-heading">{(() => { const id = activeDm.user_one === session.user.id ? activeDm.user_two : activeDm.user_one; const member = allMembers.find(m => m.id === id); if (!member) return <><Avatar name="Nexora member"/><div><strong>Nexora member</strong></div></>; return <><button type="button" className="nexora-member-profile-trigger" onClick={event => openMemberProfilePreview(member, event)} onContextMenu={event => openMemberContextMenu(member, event)} title={`View ${member.display_name || 'member'}'s profile · right-click for actions`}><Avatar name={member.display_name} url={member.avatar_url}/></button><div><button type="button" className="nexora-message-author" onClick={event => openMemberProfilePreview(member, event)} onContextMenu={event => openMemberContextMenu(member, event)}>{getFriendDisplayName(member)}</button><small>{userTagLabel(member.user_tag)} · {activeDm.status === 'pending' ? 'Message request' : 'Private conversation'}</small></div></>; })()}</div>
             {activeDm.status === 'pending' && activeDm.requested_by !== session.user.id && <div className="nexora-message-request-banner"><strong>Message request</strong><p>This person isn't your friend yet. Accept to move this conversation into your DMs, or decline to remove it.</p><div><button onClick={() => acceptMessageRequest(activeDm)}>Accept</button><button className="secondary" onClick={() => declineMessageRequest(activeDm)}>Decline</button></div></div>}
-            {dmPins.length > 0 && <div className="nexora-dm-pinned-panel"><div className="nexora-dm-pinned-heading"><strong>📌 Pinned messages</strong><span>{dmPins.length}</span></div><div className="nexora-dm-pinned-list">{dmPins.map(pin => { const pinnedMessage = dmMessages.find(message => message.id === pin.message_id); if (!pinnedMessage) return null; const pinnedSender = pinnedMessage.sender_id === session.user.id ? 'You' : (allMembers.find(member => member.id === pinnedMessage.sender_id)?.display_name || 'Nexora member'); return <div className="nexora-dm-pinned-item" key={pin.id}><span><strong>{pinnedSender}</strong><small>{pinnedMessage.content.startsWith('GIF:') ? 'GIF' : pinnedMessage.content}</small></span><button type="button" onClick={() => toggleDmPin(pinnedMessage)} title="Unpin message">Unpin</button></div>})}</div></div>}
-             <div className="nexora-dm-messages" onClick={event => { if (!event.target.closest('.nexora-dm-action-menu')) setDmMenuMessageId('') }}>{dmMessages.map(message => { const sender = message.sender_id === session.user.id ? profile : allMembers.find(member => member.id === message.sender_id); const senderName = sender?.display_name || (message.sender_id === session.user.id ? 'You' : 'Nexora member'); const repliedMessage = message.reply_to_id ? dmMessages.find(item => item.id === message.reply_to_id) : null; const isMine = message.sender_id === session.user.id; const isPinned = dmPins.some(pin => pin.message_id === message.id); return <article id={`dm-message-${message.id}`} className={`nexora-dm-message ${isMine ? 'mine' : ''} ${isPinned ? 'is-pinned' : ''}`} key={message.id} onContextMenu={event => { event.preventDefault(); const menuWidth = 210; const menuHeight = isMine ? 190 : 145; setDmMenuPosition({ x: Math.max(8, Math.min(event.clientX, window.innerWidth - menuWidth - 8)), y: Math.max(8, Math.min(event.clientY, window.innerHeight - menuHeight - 8)) }); setDmMenuMessageId(message.id) }}><button type="button" className="nexora-member-profile-trigger nexora-dm-profile-trigger" onClick={event => openMemberProfilePreview(message.sender_id === session.user.id ? profile : (sender || { id: message.sender_id }), event)} onContextMenu={event => openMemberContextMenu(message.sender_id === session.user.id ? profile : (sender || { id: message.sender_id }), event)} title={`Actions for ${senderName}`}><Avatar name={senderName} url={sender?.avatar_url} className={isMine ? 'violet' : 'blue'}/></button><div className="nexora-dm-message-content"><div className="nexora-dm-message-meta"><button type="button" className="nexora-message-author" onClick={event => openMemberProfilePreview(message.sender_id === session.user.id ? profile : (sender || { id: message.sender_id }), event)} onContextMenu={event => openMemberContextMenu(message.sender_id === session.user.id ? profile : (sender || { id: message.sender_id }), event)} title={`Actions for ${senderName}`}>{senderName}</button><time>{new Date(message.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}{message.edited_at ? ' · edited' : ''}</time></div>{repliedMessage && <button type="button" className="nexora-dm-reply-quote" onClick={() => scrollToChatMessage('dm', repliedMessage.id)}><strong>Replying to {repliedMessage.sender_id === session.user.id ? 'yourself' : (allMembers.find(member => member.id === repliedMessage.sender_id)?.display_name || 'Nexora member')}</strong><span>{repliedMessage.content.startsWith('GIF:') ? 'GIF' : repliedMessage.content}</span></button>}{dmEditingId === message.id ? <div className="nexora-dm-edit-box"><input autoFocus value={dmEditDraft} maxLength={4000} onChange={event => setDmEditDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); saveDmMessageEdit(message) } if (event.key === 'Escape') { setDmEditingId(''); setDmEditDraft('') } }}/><button type="button" onClick={() => saveDmMessageEdit(message)} disabled={!dmEditDraft.trim()}>Save</button><button type="button" className="secondary" onClick={() => { setDmEditingId(''); setDmEditDraft('') }}>Cancel</button></div> : <div className="nexora-rendered-message">{renderMessageContent(message.content)}</div>}{renderReactions(message.id, 'dm')}{dmMenuMessageId === message.id && <div className="nexora-dm-action-menu" style={{ position: 'fixed', left: `${dmMenuPosition.x}px`, top: `${dmMenuPosition.y}px`, zIndex: 12000 }} onContextMenu={event => event.preventDefault()}>
+            {dmPins.length > 0 && <div className="nexora-dm-pinned-panel"><div className="nexora-dm-pinned-heading"><strong>📌 Pinned messages</strong><span>{dmPins.length}</span></div><div className="nexora-dm-pinned-list">{dmPins.map(pin => { const pinnedMessage = dmMessages.find(message => message.id === pin.message_id); if (!pinnedMessage) return null; const pinnedSender = pinnedMessage.sender_id === session.user.id ? 'You' : getFriendDisplayName(pinnedMessage.sender_id); return <div className="nexora-dm-pinned-item" key={pin.id}><span><strong>{pinnedSender}</strong><small>{pinnedMessage.content.startsWith('GIF:') ? 'GIF' : pinnedMessage.content}</small></span><button type="button" onClick={() => toggleDmPin(pinnedMessage)} title="Unpin message">Unpin</button></div>})}</div></div>}
+             <div className="nexora-dm-messages" onClick={event => { if (!event.target.closest('.nexora-dm-action-menu')) setDmMenuMessageId('') }}>{dmMessages.map(message => { const sender = message.sender_id === session.user.id ? profile : allMembers.find(member => member.id === message.sender_id); const senderName = message.sender_id === session.user.id ? 'You' : getFriendDisplayName(sender); const repliedMessage = message.reply_to_id ? dmMessages.find(item => item.id === message.reply_to_id) : null; const isMine = message.sender_id === session.user.id; const isPinned = dmPins.some(pin => pin.message_id === message.id); return <article id={`dm-message-${message.id}`} className={`nexora-dm-message ${isMine ? 'mine' : ''} ${isPinned ? 'is-pinned' : ''}`} key={message.id} onContextMenu={event => { event.preventDefault(); const menuWidth = 210; const menuHeight = isMine ? 190 : 145; setDmMenuPosition({ x: Math.max(8, Math.min(event.clientX, window.innerWidth - menuWidth - 8)), y: Math.max(8, Math.min(event.clientY, window.innerHeight - menuHeight - 8)) }); setDmMenuMessageId(message.id) }}><button type="button" className="nexora-member-profile-trigger nexora-dm-profile-trigger" onClick={event => openMemberProfilePreview(message.sender_id === session.user.id ? profile : (sender || { id: message.sender_id }), event)} onContextMenu={event => openMemberContextMenu(message.sender_id === session.user.id ? profile : (sender || { id: message.sender_id }), event)} title={`Actions for ${senderName}`}><Avatar name={senderName} url={sender?.avatar_url} className={isMine ? 'violet' : 'blue'}/></button><div className="nexora-dm-message-content"><div className="nexora-dm-message-meta"><button type="button" className="nexora-message-author" onClick={event => openMemberProfilePreview(message.sender_id === session.user.id ? profile : (sender || { id: message.sender_id }), event)} onContextMenu={event => openMemberContextMenu(message.sender_id === session.user.id ? profile : (sender || { id: message.sender_id }), event)} title={`Actions for ${senderName}`}>{senderName}</button><time>{new Date(message.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}{message.edited_at ? ' · edited' : ''}</time></div>{repliedMessage && <button type="button" className="nexora-dm-reply-quote" onClick={() => scrollToChatMessage('dm', repliedMessage.id)}><strong>Replying to {repliedMessage.sender_id === session.user.id ? 'yourself' : getFriendDisplayName(repliedMessage.sender_id)}</strong><span>{repliedMessage.content.startsWith('GIF:') ? 'GIF' : repliedMessage.content}</span></button>}{dmEditingId === message.id ? <div className="nexora-dm-edit-box"><input autoFocus value={dmEditDraft} maxLength={4000} onChange={event => setDmEditDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); saveDmMessageEdit(message) } if (event.key === 'Escape') { setDmEditingId(''); setDmEditDraft('') } }}/><button type="button" onClick={() => saveDmMessageEdit(message)} disabled={!dmEditDraft.trim()}>Save</button><button type="button" className="secondary" onClick={() => { setDmEditingId(''); setDmEditDraft('') }}>Cancel</button></div> : <div className="nexora-rendered-message">{renderMessageContent(message.content)}</div>}{renderReactions(message.id, 'dm')}{dmMenuMessageId === message.id && <div className="nexora-dm-action-menu" style={{ position: 'fixed', left: `${dmMenuPosition.x}px`, top: `${dmMenuPosition.y}px`, zIndex: 12000 }} onContextMenu={event => event.preventDefault()}>
                   <div className="nexora-dm-context-reactions">{['❤️','👍','😂','😮','😢','🔥'].map(emoji => <button type="button" key={emoji} title={`React with ${emoji}`} onClick={() => { toggleReaction(message.id, emoji, 'dm'); setDmMenuMessageId('') }}>{emoji}</button>)}<button type="button" title="More reactions" onClick={() => { setEmojiPicker(`dm:${message.id}`); setDmMenuMessageId('') }}>＋</button></div>
                   <div className="nexora-dm-context-divider"/>
                   <button type="button" onClick={() => { setDmReplyTo(message); setDmMenuMessageId('') }}><MessageSquare size={15}/> Reply</button>
@@ -5776,6 +5818,17 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </section>
       </div>
     )}
+    {friendNicknameDialog && (
+      <div className="nexora-friend-nickname-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !friendNicknameSaving) setFriendNicknameDialog(null) }}>
+        <form className="nexora-friend-nickname-modal" onSubmit={event => { event.preventDefault(); saveFriendNickname() }}>
+          <div className="nexora-friend-nickname-heading"><div><strong>{friendNicknames[friendNicknameDialog.member.id] ? 'Edit Friend Nickname' : 'Add Friend Nickname'}</strong><span>Only you can see this nickname.</span></div><button type="button" aria-label="Close" disabled={friendNicknameSaving} onClick={() => setFriendNicknameDialog(null)}><X size={17}/></button></div>
+          <label htmlFor="nexora-friend-nickname-input">NICKNAME</label>
+          <input id="nexora-friend-nickname-input" autoFocus maxLength={32} value={friendNicknameDraft} onChange={event => setFriendNicknameDraft(event.target.value)} placeholder={friendNicknameDialog.member.display_name || 'Enter a nickname'}/>
+          <small>Leave it empty to remove your nickname.</small>
+          <div className="nexora-friend-nickname-actions"><button type="button" className="secondary" disabled={friendNicknameSaving} onClick={() => setFriendNicknameDialog(null)}>Cancel</button><button type="submit" disabled={friendNicknameSaving}>{friendNicknameSaving ? 'Saving…' : 'Save'}</button></div>
+        </form>
+      </div>
+    )}
     {dmContextMenu && (
       <div className="nexora-member-context-dismiss" onMouseDown={event => { if (event.target === event.currentTarget) setDmContextMenu(null) }} onContextMenu={event => { event.preventDefault(); setDmContextMenu(null) }}>
         <div className="nexora-dm-list-context-menu" style={{ left: `${dmContextMenu.x}px`, top: `${dmContextMenu.y}px` }} role="menu" aria-label="Direct message actions" onMouseDown={event => event.stopPropagation()} onContextMenu={event => event.preventDefault()}>
@@ -5787,7 +5840,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           <button type="button" role="menuitem" onClick={() => { openMemberProfilePreview(dmContextMenu.member); setDmContextMenu(null) }}>Profile</button>
           <button type="button" role="menuitem" onClick={() => setNotice('Private voice calls are not available yet. The calling system will be added separately.')}>Start a Call</button>
           <button type="button" role="menuitem" onClick={async () => { const note = window.prompt('Private note about this person', dmContextSettings.note || ''); if (note !== null) await saveDmContextSetting({ note: note.slice(0, 1000) }) }}>Add Note<small className="nexora-dm-context-subtext">Only visible to you</small></button>
-          <button type="button" role="menuitem" onClick={async () => { const nickname = window.prompt('Friend nickname', dmContextSettings.nickname || ''); if (nickname !== null) await saveDmContextSetting({ nickname: nickname.slice(0, 48) }) }}>Add Friend Nickname</button>
+          <button type="button" role="menuitem" onClick={() => { const member = dmContextMenu.member; setFriendNicknameDraft(friendNicknames[member.id] || ''); setFriendNicknameDialog({ member }); setDmContextMenu(null) }}>{friendNicknames[dmContextMenu.member.id] ? 'Edit Friend Nickname' : 'Add Friend Nickname'}</button>
           <button type="button" role="menuitem" onClick={closeDmFromContextMenu}>Close DM</button>
           <div className="nexora-dm-list-context-divider"/>
           <button type="button" role="menuitem" onClick={() => setNotice('Nexora Apps integration is coming soon.')}>Apps　›</button>
@@ -5815,7 +5868,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               const outgoingRequest = friendRequests.find(request => request.user_id === session.user.id && request.friend_id === id)
               const incomingRequest = friendRequests.find(request => request.user_id === id && request.friend_id === session.user.id)
               const alreadyFriends = friends.includes(id)
-              if (alreadyFriends) return <button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); unfriendMember(id) }}><UserMinus size={16}/> Remove Friend</button>
+              if (alreadyFriends) return <><button type="button" role="menuitem" onClick={() => { const member = memberContextMenu.member; setFriendNicknameDraft(friendNicknames[id] || ''); setFriendNicknameDialog({ member }); setMemberContextMenu(null) }}><Pencil size={16}/> {friendNicknames[id] ? 'Edit Friend Nickname' : 'Add Friend Nickname'}</button><button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); unfriendMember(id) }}><UserMinus size={16}/> Remove Friend</button></>
               if (incomingRequest) return <button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); respondFriendRequest(incomingRequest.id, 'accepted') }}><UserPlus size={16}/> Accept Friend Request</button>
               if (outgoingRequest) return <button type="button" role="menuitem" disabled><Check size={16}/> Request Sent</button>
               return <button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); sendFriendRequest(id) }}><UserPlus size={16}/> Add Friend</button>
