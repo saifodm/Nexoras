@@ -11,6 +11,17 @@ import FormattedMessage from './components/FormattedMessage'
 import ScreenSharePanel from './components/ScreenSharePanel'
 import FormattedComposerInput from './components/FormattedComposerInput'
 
+const PRESENCE_STATUS_OPTIONS = [
+  { value: 'online', label: 'Online', description: 'You are available.' },
+  { value: 'idle', label: 'Idle', description: 'You may be away.' },
+  { value: 'dnd', label: 'Do Not Disturb', description: 'Suppress notifications in a future update.' },
+  { value: 'invisible', label: 'Invisible', description: 'Appear offline to other members.' }
+]
+
+function normalizePresenceStatus(status) {
+  return PRESENCE_STATUS_OPTIONS.some(option => option.value === status) ? status : 'online'
+}
+
 const COMMUNITY_ROLE_PERMISSIONS = [
   { key: 'kick_members', label: 'Kick Members', description: 'Remove members from this community.' },
   { key: 'ban_members', label: 'Ban Members', description: 'Ban members and prevent them from rejoining.' },
@@ -679,7 +690,7 @@ export default function App() {
       setActiveCommunityId(current => current && nextCommunities.some(c => c.id === current) ? current : nextCommunities[0]?.id || null)
       const { data: membersData, error: membersError } = await supabase
         .from('profiles')
-        .select('id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, banner_url, banner_position_x, banner_position_y, banner_zoom, about_me, custom_status, profile_showcase')
+        .select('id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status, profile_showcase')
         .order('display_name', { ascending: true })
 
       if (cancelled) return
@@ -1366,7 +1377,7 @@ export default function App() {
 
   // Supabase Presence broadcasts who is currently connected to Nexora.
   useEffect(() => {
-    if (!session) { setOnlineMembers([]); setOnlinePresenceReady(false); onlinePresenceChannelRef.current = null; return }
+    if (!session || !profile?.id) { setOnlineMembers([]); setOnlinePresenceReady(false); onlinePresenceChannelRef.current = null; return }
     let cancelled = false
     setOnlinePresenceReady(false)
     const presenceChannel = supabase.channel('nexora-online-members', {
@@ -1396,6 +1407,7 @@ export default function App() {
             user_id: session.user.id,
             display_name: profile?.display_name || session.user.user_metadata?.display_name || session.user.email?.split('@')[0] || 'Nexora user',
             avatar_url: profile?.avatar_url || null,
+            status: normalizePresenceStatus(profile?.status),
             online_at: new Date().toISOString(),
             game_activity: null
           })
@@ -1410,15 +1422,21 @@ export default function App() {
       if (onlinePresenceChannelRef.current === presenceChannel) onlinePresenceChannelRef.current = null
       supabase.removeChannel(presenceChannel)
     }
-  }, [session, profile?.display_name, profile?.avatar_url])
+  }, [session, profile?.id, profile?.display_name, profile?.avatar_url])
 
   useEffect(() => {
     const channel = onlinePresenceChannelRef.current
     if (!onlinePresenceReady || !channel || !session?.user?.id) return
+    const presenceStatus = normalizePresenceStatus(profile?.status)
+    if (presenceStatus === 'invisible') {
+      channel.untrack().catch(() => {})
+      return
+    }
     channel.track({
       user_id: session.user.id,
       display_name: profile?.display_name || session.user.user_metadata?.display_name || session.user.email?.split('@')[0] || 'Nexora user',
       avatar_url: profile?.avatar_url || null,
+      status: presenceStatus,
       online_at: new Date().toISOString(),
       game_activity: gameActivity?.name ? {
         name: gameActivity.name,
@@ -1426,7 +1444,7 @@ export default function App() {
         artworkUrl: gameActivity.artworkUrl
       } : null
     }).catch(() => {})
-  }, [gameActivity, onlinePresenceReady, session, profile?.display_name, profile?.avatar_url])
+  }, [gameActivity, onlinePresenceReady, session, profile?.display_name, profile?.avatar_url, profile?.status])
 
   useEffect(() => {
     setChannelReplyTo(null)
@@ -1923,6 +1941,23 @@ export default function App() {
       banner_url: communitySettings.banner_url.trim()
     } : item))
     setNotice('Server settings saved.')
+  }
+
+  async function updatePresenceStatus(nextStatus) {
+    if (!session?.user?.id || !PRESENCE_STATUS_OPTIONS.some(option => option.value === nextStatus)) return
+    const previousStatus = normalizePresenceStatus(profile?.status)
+    if (nextStatus === previousStatus) { setAccountMenuOpen(false); return }
+    setProfile(current => ({ ...current, status: nextStatus }))
+    setAllMembers(current => current.map(member => member.id === session.user.id ? { ...member, status: nextStatus } : member))
+    const { error } = await supabase.from('profiles').update({ status: nextStatus }).eq('id', session.user.id)
+    if (error) {
+      setProfile(current => ({ ...current, status: previousStatus }))
+      setAllMembers(current => current.map(member => member.id === session.user.id ? { ...member, status: previousStatus } : member))
+      setNotice(`Could not update your status: ${error.message}`)
+      return
+    }
+    setAccountMenuOpen(false)
+    setNotice(`Your status is now ${PRESENCE_STATUS_OPTIONS.find(option => option.value === nextStatus)?.label || 'updated'}.`)
   }
 
   async function signOut() {
@@ -3994,6 +4029,8 @@ export default function App() {
 
   const onlineCount = onlineMembers.length
   const onlineIds = new Set(onlineMembers.map(member => member.user_id))
+  const getMemberPresenceStatus = userId => normalizePresenceStatus(onlineMembers.find(member => member.user_id === userId)?.status || 'offline') === 'invisible' ? 'offline' : (onlineMembers.find(member => member.user_id === userId)?.status || 'offline')
+  const currentPresenceStatus = normalizePresenceStatus(profile?.status)
 
 const communityRoster = allMembers.filter(member => communityMemberIds.includes(member.id))
 const onlineList = communityRoster.filter(member => onlineIds.has(member.id))
@@ -4166,6 +4203,12 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       <div className="nexora-account-menu-wrap nexora-discord-account-wrap">
         {accountMenuOpen && <div className="nexora-account-dropdown">
           <div className="nexora-account-dropdown-heading"><strong>{profile?.display_name || 'Nexora user'}</strong><small>{userTagLabel(profile?.user_tag)} · {userRole ? userRole.toUpperCase() : 'MEMBER'}</small></div>
+          <div className="nexora-presence-picker">
+            <span className="nexora-presence-picker-label">SET YOUR STATUS</span>
+            {PRESENCE_STATUS_OPTIONS.map(option => <button type="button" key={option.value} className={`nexora-presence-option ${currentPresenceStatus === option.value ? 'active' : ''}`} onClick={() => updatePresenceStatus(option.value)} title={option.description}>
+              <i className={`nexora-presence-dot is-${option.value}`}/><span>{option.label}</span>{currentPresenceStatus === option.value && <Check size={14}/>}
+            </button>)}
+          </div>
           <button type="button" onClick={() => { setSelectedProfile({ ...profile, id: session.user.id, email: session.user.email }); setAccountMenuOpen(false) }}><Users size={16}/> My Profile</button>
           <button type="button" className={mainView === 'voice-settings' ? 'active' : ''} onClick={() => { setMainView('voice-settings'); setAccountMenuOpen(false); setSelectedProfile(null); setVoiceSettingsError('') }}><AudioLines size={16}/> Voice Settings</button>
           {['owner', 'admin', 'moderator'].includes(userRole) && <button type="button" className={mainView === 'admin' ? 'active' : ''} onClick={() => { setMainView('admin'); setActiveDm(null); setAccountMenuOpen(false) }}><ShieldCheck size={16}/> Admin Dashboard</button>}
@@ -4173,7 +4216,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </div>}
         <div className="nexora-discord-user-bar">
           <button type="button" className="nexora-discord-user-identity" aria-expanded={accountMenuOpen} onClick={() => setAccountMenuOpen(open => !open)}>
-            <Avatar name={profile?.display_name} url={profile?.avatar_url} className="violet"/>
+            <span className="nexora-presence-avatar"><Avatar name={profile?.display_name} url={profile?.avatar_url} className="violet"/><i className={`nexora-presence-dot is-${currentPresenceStatus}`}/></span>
             <span><strong>{profile?.display_name || 'Nexora user'}</strong><small>{userTagLabel(profile?.user_tag)}</small></span>
           </button>
           <div className="nexora-discord-user-controls">
@@ -5118,7 +5161,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             >
               <span className="nexora-server-roster-avatar">
                 <Avatar name={member.display_name || 'Nexora user'} url={member.avatar_url}/>
-                <i className={onlineIds.has(member.id) ? 'online' : ''}/>
+                <i className={`is-${getMemberPresenceStatus(member.id)}`}/>
               </span>
               <span className="nexora-server-roster-identity">
                 <strong style={bucket.role.isDefault ? undefined : { color: bucket.role.color || '#aeb3c2' }}>
@@ -5165,7 +5208,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 className="nexora-profile-avatar"
                 decoration={selectedProfile.avatar_decoration}
               />
-              <span className={`nexora-profile-status ${onlineIds.has(selectedProfile.id) ? 'is-online' : 'is-offline'}`}/>
+              <span className={`nexora-profile-status is-${getMemberPresenceStatus(selectedProfile.id)}`}/>
             </div>
             <div className="nexora-profile-identity">
               <h2 style={highestRoleForMember(selectedProfile.id) ? { color: highestRoleForMember(selectedProfile.id).color } : undefined}>{selectedProfile.display_name || 'Nexora user'}</h2>
