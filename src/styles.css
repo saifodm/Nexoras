@@ -6569,3 +6569,48 @@ body { font-size: 13px; }
 .nexora-friend-person strong{font-size:12px}
 .nexora-friend-person small{font-size:10px}
 @media(max-width:520px){.nexora-active-now-list{grid-template-columns:1fr}.nexora-active-now-section{padding:12px}}
+
+
+/* Friends page refresh: clearer hierarchy, spacious cards, and polished controls. */
+.nexora-friends-layout{background:radial-gradient(ellipse at 18% 0%,rgba(124,92,224,.10),transparent 42%)}
+.nexora-friends-main{min-width:0}
+.nexora-friends-page{width:min(1040px,100%);max-width:1040px;margin:0 auto;padding:30px clamp(18px,4vw,54px) 42px;box-sizing:border-box}
+.nexora-friends-top{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:23px}
+.nexora-friends-top h1{margin:5px 0 7px;font-size:30px;font-weight:850;letter-spacing:-.04em;color:#f6f3ff}
+.nexora-friends-top p{margin:0;color:#9692a8;font-size:12px}
+.nexora-friends-count{padding:8px 12px;border:1px solid rgba(174,151,255,.18);border-radius:999px;background:rgba(139,112,229,.10);color:#c9baff;font-size:11px;font-weight:750}
+.nexora-friends-tabs{display:flex;gap:7px;margin:0 0 20px;padding:4px;border:1px solid rgba(255,255,255,.055);border-radius:11px;background:rgba(12,12,20,.38);width:max-content}
+.nexora-friends-tabs>button{min-width:76px;padding:8px 13px;border:0;border-radius:8px;background:transparent;color:#9c98aa;font-size:11px;font-weight:750;cursor:pointer;transition:background .16s,color .16s}
+.nexora-friends-tabs>button:hover{background:rgba(255,255,255,.05);color:#eee}
+.nexora-friends-tabs>button.active{background:linear-gradient(135deg,#7657d7,#5940a9);color:#fff;box-shadow:0 4px 14px rgba(90,61,170,.25)}
+.nexora-friends-tabs>button span{margin-left:7px;padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.14);font-size:9px}
+.nexora-active-now-section,.nexora-friend-add,.nexora-friend-section{max-width:none;margin:0 0 16px;padding:17px 18px;border:1px solid rgba(255,255,255,.065);border-radius:14px;background:linear-gradient(145deg,rgba(30,28,44,.78),rgba(20,21,32,.88));box-shadow:0 8px 28px rgba(0,0,0,.10)}
+.nexora-active-now-heading{margin-bottom:13px}
+.nexora-active-now-heading h3,.nexora-friend-add>h3,.nexora-friend-section>h3,.nexora-friends-list-heading h3{color:#f0edf8;font-size:13px;font-weight:800;letter-spacing:-.01em}
+.nexora-active-now-list{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px}
+.nexora-active-now-card{min-height:58px;padding:10px 12px;border-color:rgba(255,255,255,.06);border-radius:11px;background:rgba(255,255,255,.025)}
+.nexora-active-now-card:hover{transform:translateY(-1px);border-color:rgba(160,133,255,.35);background:rgba(112,86,206,.13)}
+.nexora-friend-add>h3{display:flex;align-items:center;gap:9px;margin:0 0 12px}
+.nexora-friend-add>h3 svg{color:#b9a5ff}
+.nexora-friend-search{min-height:43px;padding:0 13px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(10,11,18,.48)}
+.nexora-friend-search:focus-within{border-color:rgba(160,133,255,.55);box-shadow:0 0 0 3px rgba(139,92,246,.10)}
+.nexora-friend-search input{font-size:12px}
+.nexora-friend-section{padding:16px 18px}
+.nexora-friends-list-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:9px}
+.nexora-friends-list-heading h3{margin:0}
+.nexora-friends-list-search{min-height:34px;border-radius:8px;background:rgba(9,10,17,.42)}
+.nexora-friend-row{min-height:62px;padding:9px 10px;gap:13px;border-top:1px solid rgba(255,255,255,.045);border-radius:9px;transition:background .15s ease}
+.nexora-friend-row:hover{background:rgba(255,255,255,.035)}
+.nexora-friend-row .nexora-friend-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:13px;overflow:visible}
+.nexora-friend-row .nexora-friend-avatar>.avatar{width:42px;height:42px;border-radius:13px}
+.nexora-friend-row .nexora-friend-avatar>i{right:-1px;bottom:-1px;width:10px;height:10px;border:2px solid #1d1b29;border-radius:50%}
+.nexora-friend-person{min-width:0;gap:5px}
+.nexora-friend-person .nexora-message-author{max-width:100%;overflow:hidden;color:#f0edf8;font-size:12px;font-weight:800;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+.nexora-friend-person .nexora-message-author:hover{color:#c9baff;text-decoration:underline}
+.nexora-friend-person small{color:#89869a;font-size:10px}
+.nexora-friend-row>button:not(.nexora-friend-avatar):not(.nexora-favorite-button){min-height:32px;padding:0 13px;border:1px solid rgba(163,137,255,.24);border-radius:8px;background:rgba(124,94,222,.14);color:#d8ccff;font-size:10px;font-weight:750;cursor:pointer;transition:background .15s,border-color .15s}
+.nexora-friend-row>button:not(.nexora-friend-avatar):not(.nexora-favorite-button):hover{border-color:rgba(163,137,255,.5);background:rgba(124,94,222,.27)}
+.nexora-friend-avatar,.nexora-friend-person .nexora-message-author{cursor:pointer}
+.nexora-friends-group-label{padding:13px 10px 7px;color:#8f8aa2;font-size:9px;font-weight:850;letter-spacing:.11em}
+.nexora-friends-empty,.nexora-active-now-empty{padding:16px 8px;color:#9290a3;font-size:11px}
+@media(max-width:700px){.nexora-friends-page{padding:20px 14px 30px}.nexora-friends-top{align-items:flex-start}.nexora-friends-top h1{font-size:25px}.nexora-friends-count{white-space:nowrap}.nexora-friend-add,.nexora-friend-section,.nexora-active-now-section{padding:13px}.nexora-friends-list-heading{align-items:flex-start;flex-direction:column}.nexora-friends-list-search{width:100%;box-sizing:border-box}}
