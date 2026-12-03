@@ -6788,8 +6788,8 @@ body { font-size: 13px; }
 
 
 /* Discord-style docked member profile panel */
-.nexora-profile-backdrop,
-.nexora-profile-backdrop.nexora-profile-popout-backdrop {
+.nexora-profile-backdrop.nexora-dm-docked-profile-backdrop,
+.nexora-profile-backdrop.nexora-dm-docked-profile-backdrop {
   position: fixed !important;
   inset: 0 !important;
   display: block !important;
@@ -6799,8 +6799,8 @@ body { font-size: 13px; }
   pointer-events: none !important;
   z-index: 9999 !important;
 }
-.nexora-profile-card,
-.nexora-profile-card.nexora-profile-popout-card {
+.nexora-profile-card.nexora-dm-docked-profile-card,
+.nexora-profile-card.nexora-dm-docked-profile-card.nexora-dm-docked-profile-card {
   position: fixed !important;
   top: 0 !important;
   right: 0 !important;
@@ -6821,26 +6821,26 @@ body { font-size: 13px; }
   animation: nexora-profile-dock-in .18s ease-out both !important;
   scrollbar-width: thin;
 }
-.nexora-profile-card .nexora-profile-banner {
+.nexora-profile-card.nexora-dm-docked-profile-card .nexora-profile-banner {
   min-height: 108px !important;
 }
-.nexora-profile-card .nexora-profile-main {
+.nexora-profile-card.nexora-dm-docked-profile-card .nexora-profile-main {
   padding: 0 16px 22px !important;
 }
-.nexora-profile-card .nexora-profile-avatar-wrap {
+.nexora-profile-card.nexora-dm-docked-profile-card .nexora-profile-avatar-wrap {
   margin-top: -43px !important;
 }
-.nexora-profile-card .nexora-profile-avatar {
+.nexora-profile-card.nexora-dm-docked-profile-card .nexora-profile-avatar {
   width: 84px !important;
   height: 84px !important;
 }
-.nexora-profile-card .nexora-profile-identity h2 {
+.nexora-profile-card.nexora-dm-docked-profile-card .nexora-profile-identity h2 {
   font-size: 19px !important;
 }
-.nexora-profile-card .nexora-profile-section {
+.nexora-profile-card.nexora-dm-docked-profile-card .nexora-profile-section {
   margin-top: 13px !important;
 }
-.nexora-profile-card .nexora-profile-close {
+.nexora-profile-card.nexora-dm-docked-profile-card .nexora-profile-close {
   z-index: 5;
 }
 @keyframes nexora-profile-dock-in {
@@ -6848,14 +6848,14 @@ body { font-size: 13px; }
   to { opacity: 1; transform: translateX(0); }
 }
 @media (max-width: 900px) {
-  .nexora-profile-card,
-  .nexora-profile-card.nexora-profile-popout-card {
+  .nexora-profile-card.nexora-dm-docked-profile-card,
+  .nexora-profile-card.nexora-dm-docked-profile-card.nexora-dm-docked-profile-card {
     width: min(304px, 42vw) !important;
   }
 }
 @media (max-width: 520px) {
-  .nexora-profile-card,
-  .nexora-profile-card.nexora-profile-popout-card {
+  .nexora-profile-card.nexora-dm-docked-profile-card,
+  .nexora-profile-card.nexora-dm-docked-profile-card.nexora-dm-docked-profile-card {
     width: min(304px, 88vw) !important;
     max-width: 88vw !important;
   }
