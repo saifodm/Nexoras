@@ -5854,23 +5854,23 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <div className="nexora-profile-status-line">
                 <span className={`nexora-status-dot ${onlineIds.has(selectedProfile.id) ? 'is-online' : 'is-offline'}`}/>
                 {onlineIds.has(selectedProfile.id) ? 'Online' : 'Offline'}
-                {selectedProfile.id !== session.user.id && (
-                  <form className="nexora-profile-message-composer" onSubmit={sendProfilePreviewMessage}>
-                    <input
-                      type="text"
-                      value={profileDmDraft}
-                      onChange={event => setProfileDmDraft(event.target.value)}
-                      placeholder={friends.includes(selectedProfile.id) ? `Message ${selectedProfile.display_name || 'this member'}` : 'Send a message request…'}
-                      aria-label="Write a direct message"
-                      maxLength={4000}
-                      disabled={profileDmBusy}
-                    />
-                    <button type="submit" disabled={!profileDmDraft.trim() || profileDmBusy} aria-label="Send message" title="Send message">
-                      {profileDmBusy ? <span className="nexora-profile-send-loading"/> : <MessageSquare size={17}/>}
-                    </button>
-                  </form>
-                )}
               </div>
+              {selectedProfile.id !== session.user.id && (
+                <form className="nexora-profile-message-composer" onSubmit={sendProfilePreviewMessage}>
+                  <input
+                    type="text"
+                    value={profileDmDraft}
+                    onChange={event => setProfileDmDraft(event.target.value)}
+                    placeholder={friends.includes(selectedProfile.id) ? `Message ${selectedProfile.display_name || 'this member'}` : 'Send a message request…'}
+                    aria-label="Write a direct message"
+                    maxLength={4000}
+                    disabled={profileDmBusy}
+                  />
+                  <button type="submit" disabled={!profileDmDraft.trim() || profileDmBusy} aria-label="Send message" title="Send message">
+                    {profileDmBusy ? <span className="nexora-profile-send-loading"/> : <MessageSquare size={17}/>}
+                  </button>
+                </form>
+              )}
               {selectedProfile.id !== session.user.id && <div className="nexora-profile-note">
                 {selectedProfileNoteEditing ? (
                   <form className="nexora-profile-note-editor" onSubmit={event => { event.preventDefault(); saveSelectedProfileNote() }}>
