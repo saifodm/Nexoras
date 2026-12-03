@@ -127,7 +127,9 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  if (process.platform === 'win32') app.setAppUserModelId('com.nexora.desktop')
+  if (process.platform === 'win32') {
+    app.setAppUserModelId(app.isPackaged ? 'com.nexora.desktop' : process.execPath)
+  }
 
   createWindow()
   pollRunningGames()
