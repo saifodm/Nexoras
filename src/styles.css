@@ -6401,3 +6401,24 @@ body { font-size: 13px; }
 #root > .app-shell > .server-rail .dm-rail-avatar.nexora-avatar-decoration::after {
   display: none !important;
 }
+
+
+/* Nexora default member avatar: clean silhouette with a stable per-user color. */
+.nexora-default-avatar { display:grid; place-items:center; overflow:hidden; }
+.nexora-default-user-icon { display:block; width:68%; height:68%; object-fit:contain; border:0!important; border-radius:0!important; }
+#root > .app-shell > .server-rail .nexora-avatar-decoration::after,
+#root > .app-shell > .server-rail .nexora-avatar-decoration::before,
+#root > .app-shell > .server-rail .dm-rail-avatar::after,
+#root > .app-shell > .server-rail .dm-rail-avatar::before {
+  content:none!important;
+  display:none!important;
+  border:0!important;
+  box-shadow:none!important;
+  background:none!important;
+}
+#root > .app-shell > .server-rail .dm-rail-avatar,
+#root > .app-shell > .server-rail .server-icon,
+#root > .app-shell > .server-rail .server-icon img {
+  outline:0!important;
+  box-shadow:none;
+}
