@@ -37,5 +37,5 @@ begin
   ) then
     alter publication supabase_realtime add table public.nexora_dm_read_states;
   end if;
-end
-$$;
+end;
+$;
