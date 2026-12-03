@@ -584,6 +584,7 @@ export default function App() {
   const [botConversationId, setBotConversationId] = useState(null)
   const [botMessages, setBotMessages] = useState([])
   const [botMessagesLoading, setBotMessagesLoading] = useState(false)
+  const [botDmClosed, setBotDmClosed] = useState(false)
   const [botCampaigns, setBotCampaigns] = useState([])
   const [botCampaignsLoading, setBotCampaignsLoading] = useState(false)
   const [botAudience, setBotAudience] = useState('all')
@@ -614,6 +615,7 @@ export default function App() {
   const [friendSearch, setFriendSearch] = useState('')
   const [friendsTab, setFriendsTab] = useState('all')
   const [dmConversations, setDmConversations] = useState([])
+  const [closedDmIds, setClosedDmIds] = useState(() => new Set())
   const [dmUnreadCounts, setDmUnreadCounts] = useState({})
   const [activeDm, setActiveDm] = useState(null)
   const [pendingNotificationConversationId, setPendingNotificationConversationId] = useState('')
@@ -1028,6 +1030,13 @@ export default function App() {
             : conversation)
           .sort((a, b) => new Date(b.last_message_at || b.created_at).getTime() - new Date(a.last_message_at || a.created_at).getTime()))
         if (message.sender_id === userId) return
+        setClosedDmIds(current => {
+          if (!current.has(message.conversation_id)) return current
+          const next = new Set(current)
+          next.delete(message.conversation_id)
+          try { localStorage.setItem(`nexora:closed-dms:${userId}`, JSON.stringify([...next])) } catch {}
+          return next
+        })
         if (!dmConversations.some(conversation => conversation.id === message.conversation_id)) return
         const isViewingConversation = activeDm?.id === message.conversation_id && mainView === 'dm' && !document.hidden && document.hasFocus()
         if (isViewingConversation) {
@@ -1145,10 +1154,21 @@ export default function App() {
   }, [session?.user?.id, activeDm?.id, activeDm?.status])
 
   useEffect(() => {
-    if (!session?.user?.id || mainView !== 'nexora-bot') return
+    if (!session?.user?.id) { setClosedDmIds(new Set()); setBotDmClosed(false); return }
+    try {
+      const savedClosedIds = JSON.parse(localStorage.getItem(`nexora:closed-dms:${session.user.id}`) || '[]')
+      setClosedDmIds(new Set(Array.isArray(savedClosedIds) ? savedClosedIds : []))
+      setBotDmClosed(localStorage.getItem(`nexora:bot-dm-closed:${session.user.id}`) === '1')
+    } catch { setClosedDmIds(new Set()); setBotDmClosed(false) }
+  }, [session?.user?.id])
+
+  useEffect(() => {
+    if (!session?.user?.id) return
     let cancelled = false
     let conversationId = null
     setBotMessagesLoading(true)
+    setBotMessages([])
+    setBotConversationId(null)
     async function loadBotInbox() {
       const { data: conversation, error: conversationError } = await supabase.from('nexora_bot_conversations')
         .select('id').eq('user_id', session.user.id).maybeSingle()
@@ -1167,16 +1187,31 @@ export default function App() {
     }
     loadBotInbox()
     const channel = supabase.channel(`nexora-bot-inbox-${session.user.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nexora_bot_conversations', filter: `user_id=eq.${session.user.id}` }, payload => {
+        if (cancelled || !payload.new?.id) return
+        conversationId = payload.new.id
+        setBotConversationId(conversationId)
+        supabase.from('nexora_bot_messages')
+          .select('id, conversation_id, campaign_id, title, content, created_at')
+          .eq('conversation_id', conversationId).order('created_at', { ascending: true }).limit(200)
+          .then(({ data, error }) => {
+            if (cancelled) return
+            if (error) setNotice(`Could not load Nexora Bot messages: ${error.message}`)
+            else if (data?.length) {
+              setBotMessages(data)
+              setBotDmClosed(false)
+              try { localStorage.removeItem(`nexora:bot-dm-closed:${session.user.id}`) } catch {}
+            }
+          })
+      })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nexora_bot_messages' }, payload => {
-        if (cancelled) return
-        if (!conversationId || payload.new.conversation_id === conversationId) {
-          conversationId = payload.new.conversation_id
-          setBotConversationId(conversationId)
-          setBotMessages(previous => previous.some(message => message.id === payload.new.id) ? previous : [...previous, payload.new])
-        }
+        if (cancelled || !conversationId || payload.new.conversation_id !== conversationId) return
+        setBotMessages(previous => previous.some(message => message.id === payload.new.id) ? previous : [...previous, payload.new])
+        setBotDmClosed(false)
+        try { localStorage.removeItem(`nexora:bot-dm-closed:${session.user.id}`) } catch {}
       }).subscribe()
     return () => { cancelled = true; supabase.removeChannel(channel) }
-  }, [session?.user?.id, mainView])
+  }, [session?.user?.id])
 
   function handleDmDraftChange(value) {
     setDmDraft(value)
@@ -3604,15 +3639,27 @@ export default function App() {
     if (error) setNotice(`Could not save DM setting: ${error.message}`)
   }
 
-  async function closeDmFromContextMenu() {
-    if (!dmContextMenu) return
-    const conversation = dmContextMenu.conversation
-    const { error } = await supabase.from('dm_conversations').delete().eq('id', conversation.id)
-    if (error) { setNotice(`Could not close DM: ${error.message}`); return }
-    setDmConversations(current => current.filter(item => item.id !== conversation.id))
-    if (activeDm?.id === conversation.id) { setActiveDm(null); setDmMessages([]) }
+  async function closeDmConversation(conversation) {
+    if (!conversation || !session?.user?.id) return
+    const next = new Set(closedDmIds)
+    next.add(conversation.id)
+    setClosedDmIds(next)
+    try { localStorage.setItem(`nexora:closed-dms:${session.user.id}`, JSON.stringify([...next])) } catch {}
+    if (activeDm?.id === conversation.id) { setActiveDm(null); setDmMessages([]); setMainView('dm') }
     setDmContextMenu(null)
     setNotice('Direct message closed.')
+  }
+
+  async function closeDmFromContextMenu() {
+    if (!dmContextMenu) return
+    await closeDmConversation(dmContextMenu.conversation)
+  }
+
+  function closeNexoraBotDm() {
+    if (!session?.user?.id) return
+    setBotDmClosed(true)
+    try { localStorage.setItem(`nexora:bot-dm-closed:${session.user.id}`, '1') } catch {}
+    if (mainView === 'nexora-bot') setMainView('dm')
   }
 
   function highestRoleForMember(userId) {
@@ -4524,8 +4571,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
     />
     <input ref={bannerInputRef} type="file" accept="image/*" hidden onChange={uploadBanner} />
     <aside className="server-rail"><button className={`brand-mark ${homeMode ? 'active' : ''}`} title="Nexora Home · Friends" onClick={() => { setHomeMode(true); setMainView('friends'); setFriendsTab('all'); setActiveDm(null) }}>N<span>.</span></button>
-      {dmConversations.some(conversation => (Number(dmUnreadCounts[conversation.id]) || 0) > 0) && <div className="dm-rail-list" aria-label="Unread direct messages">
-        {dmConversations.filter(conversation => (Number(dmUnreadCounts[conversation.id]) || 0) > 0).map(conversation => {
+      {dmConversations.some(conversation => !closedDmIds.has(conversation.id) && (Number(dmUnreadCounts[conversation.id]) || 0) > 0) && <div className="dm-rail-list" aria-label="Unread direct messages">
+        {dmConversations.filter(conversation => !closedDmIds.has(conversation.id) && (Number(dmUnreadCounts[conversation.id]) || 0) > 0).map(conversation => {
           const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one
           const member = allMembers.find(item => item.id === otherId)
           const unreadCount = Number(dmUnreadCounts[conversation.id]) || 0
@@ -4609,10 +4656,10 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </>}
       {homeMode && <div className="nexora-home-dm-list">
         <div className="nexora-home-dm-heading"><span>DIRECT MESSAGES</span><button title="Find people" onClick={() => { setMainView('friends'); setActiveDm(null) }}><Plus size={16}/></button></div>
-        <div className="nexora-home-dm-tabs"><button className={dmTab === 'messages' ? 'active' : ''} onClick={() => { setDmTab('messages'); setActiveDm(null); setMainView('dm') }}>All</button><button className={dmTab === 'requests' ? 'active' : ''} onClick={() => { setDmTab('requests'); setActiveDm(null); setMainView('dm') }}>Requests{dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).length > 0 ? ` (${dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).length})` : ''}</button></div>
-<button type="button" className={`nexora-home-dm-item nexora-bot-dm-entry ${mainView === 'nexora-bot' ? 'active' : ''}`} onClick={() => { setHomeMode(true); setMainView('nexora-bot'); setActiveDm(null) }}><Avatar name="Nexora Bot" url="/nexora-bot-avatar.svg"/><span><strong>Nexora Bot <i className="nexora-bot-badge">BOT</i></strong><small>Official Nexora assistant</small></span></button>
-        {dmConversations.filter(c => dmTab === 'messages' ? (c.status === 'accepted' || c.requested_by === session.user.id) : (c.status === 'pending' && c.requested_by !== session.user.id)).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); const displayName = getFriendDisplayName(otherId); return <button key={conversation.id} className={`nexora-home-dm-item ${activeDm?.id === conversation.id ? 'active' : ''}`} onClick={() => { setMainView('dm'); setActiveDm(conversation) }} onContextMenu={event => openDmContextMenu(conversation, member || { id: otherId }, event)} title={`Open ${displayName} · right-click for actions`}><Avatar name={displayName} url={member?.avatar_url}/><span><strong>{pinnedFriends.some(item => item.friend_id === otherId) && <Pin className="nexora-dm-pinned-icon" size={12}/>} {displayName}</strong><small>{userTagLabel(member?.user_tag)}{conversation.status === 'pending' ? ' · Pending' : ''}</small></span></button> })}
-        {!dmConversations.some(c => dmTab === 'messages' ? (c.status === 'accepted' || c.requested_by === session.user.id) : (c.status === 'pending' && c.requested_by !== session.user.id)) && <p className="nexora-home-dm-empty">{dmTab === 'requests' ? 'No requests yet' : 'No conversations yet'}</p>}
+        <div className="nexora-home-dm-tabs"><button className={dmTab === 'messages' ? 'active' : ''} onClick={() => { setDmTab('messages'); setActiveDm(null); setMainView('dm') }}>All</button><button className={dmTab === 'requests' ? 'active' : ''} onClick={() => { setDmTab('requests'); setActiveDm(null); setMainView('dm') }}>Requests{dmConversations.filter(c => !closedDmIds.has(c.id) && c.status === 'pending' && c.requested_by !== session.user.id).length > 0 ? ` (${dmConversations.filter(c => !closedDmIds.has(c.id) && c.status === 'pending' && c.requested_by !== session.user.id).length})` : ''}</button></div>
+{botMessages.length > 0 && !botDmClosed && <div className="nexora-home-dm-row"><button type="button" className={`nexora-home-dm-item nexora-bot-dm-entry ${mainView === 'nexora-bot' ? 'active' : ''}`} onClick={() => { setHomeMode(true); setMainView('nexora-bot'); setActiveDm(null) }}><Avatar name="Nexora Bot" url="/nexora-bot-avatar.svg"/><span><strong>Nexora Bot <i className="nexora-bot-badge">BOT</i></strong><small>Official Nexora assistant</small></span></button><button type="button" className="nexora-home-dm-close" aria-label="Close Nexora Bot DM" title="Close DM" onClick={closeNexoraBotDm}><X size={14}/></button></div>}
+        {dmConversations.filter(c => !closedDmIds.has(c.id) && (dmTab === 'messages' ? (c.status === 'accepted' || c.requested_by === session.user.id) : (c.status === 'pending' && c.requested_by !== session.user.id))).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); const displayName = getFriendDisplayName(otherId); return <div key={conversation.id} className="nexora-home-dm-row"><button type="button" className={`nexora-home-dm-item ${activeDm?.id === conversation.id ? 'active' : ''}`} onClick={() => { setMainView('dm'); setActiveDm(conversation) }} onContextMenu={event => openDmContextMenu(conversation, member || { id: otherId }, event)} title={`Open ${displayName} · right-click for actions`}><Avatar name={displayName} url={member?.avatar_url}/><span><strong>{pinnedFriends.some(item => item.friend_id === otherId) && <Pin className="nexora-dm-pinned-icon" size={12}/>} {displayName}</strong><small>{userTagLabel(member?.user_tag)}{conversation.status === 'pending' ? ' · Pending' : ''}</small></span></button><button type="button" className="nexora-home-dm-close" aria-label={`Close DM with ${displayName}`} title="Close DM" onClick={() => closeDmConversation(conversation)}><X size={14}/></button></div> })}
+        {!dmConversations.some(c => !closedDmIds.has(c.id) && (dmTab === 'messages' ? (c.status === 'accepted' || c.requested_by === session.user.id) : (c.status === 'pending' && c.requested_by !== session.user.id))) && <p className="nexora-home-dm-empty">{dmTab === 'requests' ? 'No requests yet' : 'No conversations yet'}</p>}
       </div>}
       {!homeMode && <>
         <div className="sidebar-section"><span>TEXT CHANNELS</span><button title="Create text channel" onClick={() => { setNewChannelType('text'); setModal(true) }}><Plus size={16}/></button></div>
@@ -5501,12 +5548,12 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </div>
             {dmTab === 'messages' ? <>
               <h3>YOUR CONVERSATIONS</h3>
-<button type="button" className={`nexora-home-dm-item nexora-bot-dm-entry ${mainView === 'nexora-bot' ? 'active' : ''}`} onClick={() => { setHomeMode(true); setMainView('nexora-bot'); setActiveDm(null) }}><Avatar name="Nexora Bot" url="/nexora-bot-avatar.svg"/><span><strong>Nexora Bot <i className="nexora-bot-badge">BOT</i></strong><small>Official Nexora assistant</small></span></button>
-              {dmConversations.filter(c => c.status === 'accepted' || c.requested_by === session.user.id).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); const displayName = getFriendDisplayName(otherId); const unreadCount = dmUnreadCounts[conversation.id] || 0; return <button key={conversation.id} className={activeDm?.id === conversation.id ? 'active' : ''} onClick={() => setActiveDm(conversation)}><Avatar name={displayName} url={member?.avatar_url}/><span><strong>{pinnedFriends.some(item => item.friend_id === otherId) && <Pin className="nexora-dm-pinned-icon" size={12}/>} {displayName}</strong><small>{conversation.status === 'pending' ? 'Request sent · Waiting' : `${userTagLabel(member?.user_tag)} · Private conversation`}</small></span>{unreadCount > 0 && <i className="nexora-dm-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</i>}</button>})}
+{botMessages.length > 0 && !botDmClosed && <div className="nexora-home-dm-row"><button type="button" className={`nexora-home-dm-item nexora-bot-dm-entry ${mainView === 'nexora-bot' ? 'active' : ''}`} onClick={() => { setHomeMode(true); setMainView('nexora-bot'); setActiveDm(null) }}><Avatar name="Nexora Bot" url="/nexora-bot-avatar.svg"/><span><strong>Nexora Bot <i className="nexora-bot-badge">BOT</i></strong><small>Official Nexora assistant</small></span></button><button type="button" className="nexora-home-dm-close" aria-label="Close Nexora Bot DM" title="Close DM" onClick={closeNexoraBotDm}><X size={14}/></button></div>}
+              {dmConversations.filter(c => !closedDmIds.has(c.id) && (c.status === 'accepted' || c.requested_by === session.user.id)).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); const displayName = getFriendDisplayName(otherId); const unreadCount = dmUnreadCounts[conversation.id] || 0; return <div key={conversation.id} className="nexora-home-dm-row"><button type="button" className={`nexora-home-dm-item ${activeDm?.id === conversation.id ? 'active' : ''}`} onClick={() => setActiveDm(conversation)}><Avatar name={displayName} url={member?.avatar_url}/><span><strong>{pinnedFriends.some(item => item.friend_id === otherId) && <Pin className="nexora-dm-pinned-icon" size={12}/>} {displayName}</strong><small>{conversation.status === 'pending' ? 'Request sent · Waiting' : `${userTagLabel(member?.user_tag)} · Private conversation`}</small></span>{unreadCount > 0 && <i className="nexora-dm-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</i>}</button><button type="button" className="nexora-home-dm-close" aria-label={`Close DM with ${displayName}`} title="Close DM" onClick={() => closeDmConversation(conversation)}><X size={14}/></button></div>})}
               {!dmConversations.some(c => c.status === 'accepted' || c.requested_by === session.user.id) && <p>No conversations yet. Open a profile and choose Message to start.</p>}
             </> : <>
               <h3>MESSAGE REQUESTS</h3>
-              {dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); const displayName = getFriendDisplayName(otherId); const unreadCount = dmUnreadCounts[conversation.id] || 0; return <button key={conversation.id} className={activeDm?.id === conversation.id ? 'active' : ''} onClick={() => setActiveDm(conversation)}><Avatar name={displayName} url={member?.avatar_url}/><span><strong>{displayName}</strong><small>{userTagLabel(member?.user_tag)} · Wants to message you</small></span>{unreadCount > 0 && <i className="nexora-dm-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</i>}</button>})}
+              {dmConversations.filter(c => !closedDmIds.has(c.id) && c.status === 'pending' && c.requested_by !== session.user.id).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); const displayName = getFriendDisplayName(otherId); const unreadCount = dmUnreadCounts[conversation.id] || 0; return <div key={conversation.id} className="nexora-home-dm-row"><button type="button" className={`nexora-home-dm-item ${activeDm?.id === conversation.id ? 'active' : ''}`} onClick={() => setActiveDm(conversation)}><Avatar name={displayName} url={member?.avatar_url}/><span><strong>{displayName}</strong><small>{userTagLabel(member?.user_tag)} · Wants to message you</small></span>{unreadCount > 0 && <i className="nexora-dm-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</i>}</button><button type="button" className="nexora-home-dm-close" aria-label={`Close DM with ${displayName}`} title="Close DM" onClick={() => closeDmConversation(conversation)}><X size={14}/></button></div>})}
               {!dmConversations.some(c => c.status === 'pending' && c.requested_by !== session.user.id) && <p>No message requests.</p>}
             </>}
           </aside>
