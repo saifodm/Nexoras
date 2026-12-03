@@ -91,7 +91,7 @@ ipcMain.handle('nexora:show-notification', (_event, payload = {}) => {
   if (!Notification.isSupported()) return false
   const title = String(payload.title || 'Nexora').slice(0, 100)
   const body = String(payload.body || 'You have a new message.').slice(0, 240)
-  const notification = new Notification({ title, body, silent: true })
+  const notification = new Notification({ title, body, silent: payload.silent !== false })
   notification.on('click', () => {
     const target = BrowserWindow.getAllWindows().find(window => !window.isDestroyed())
     if (!target) return
