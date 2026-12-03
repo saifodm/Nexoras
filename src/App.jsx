@@ -966,12 +966,23 @@ export default function App() {
 
   useEffect(() => {
     const handleWindowFocus = () => {
-      if (activeDm?.id && mainView === 'dm') markDmConversationRead(activeDm.id)
-      else refreshDmUnreadCounts()
+      if (activeDm?.id && mainView === 'dm') {
+        markDmConversationRead(activeDm.id)
+        return
+      }
+
+      const unreadConversation = dmConversations.find(conversation => (Number(dmUnreadCounts[conversation.id]) || 0) > 0)
+      if (unreadConversation) {
+        setHomeMode(true)
+        setMainView('dm')
+        setActiveDm(null)
+        setDmTab(unreadConversation.status === 'pending' && unreadConversation.requested_by !== session?.user?.id ? 'requests' : 'messages')
+      }
+      refreshDmUnreadCounts()
     }
     window.addEventListener('focus', handleWindowFocus)
     return () => window.removeEventListener('focus', handleWindowFocus)
-  }, [session?.user?.id, activeDm?.id, mainView, dmConversations])
+  }, [session?.user?.id, activeDm?.id, mainView, dmConversations, dmUnreadCounts])
 
   useEffect(() => {
     const updateTaskbarUnreadCount = window.nexoraDesktop?.setUnreadCount
