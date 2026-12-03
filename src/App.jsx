@@ -1365,6 +1365,15 @@ export default function App() {
       } else conversation = data
       setDmConversations(previous => previous.some(c => c.id === conversation.id) ? previous : [conversation, ...previous])
     }
+    // Opening a conversation manually should undo the local Close DM hide state.
+    // This lets the conversation reappear in the DM list even if it was closed earlier.
+    setClosedDmIds(current => {
+      if (!current.has(conversation.id)) return current
+      const next = new Set(current)
+      next.delete(conversation.id)
+      try { localStorage.setItem('nexora:closed-dms:' + me, JSON.stringify([...next])) } catch {}
+      return next
+    })
     setDmTab(conversation.status === 'pending' && conversation.requested_by !== me ? 'requests' : 'messages')
     setActiveDm(conversation)
     setSelectedProfile(null)
