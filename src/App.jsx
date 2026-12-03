@@ -653,6 +653,7 @@ export default function App() {
   const [gifQuery, setGifQuery] = useState('')
   const [gifResults, setGifResults] = useState([])
   const [gifLoading, setGifLoading] = useState(false)
+  const [gifError, setGifError] = useState('')
   const emojiChoices = ['😀','😂','🥹','😍','🥰','😎','😭','😡','🤔','🙌','👏','🔥','❤️','💜','💯','👍','👎','🎉','✨','👀','💀','🤝','🙏','🚀']
 
   useEffect(() => {
@@ -1468,16 +1469,41 @@ export default function App() {
 
   async function searchGifs(query) {
     const apiKey = import.meta.env.VITE_TENOR_API_KEY
-    if (!apiKey) { setNotice('Add VITE_TENOR_API_KEY to your .env file to enable GIF search.'); return }
-    if (!query.trim()) { setGifResults([]); return }
+    const searchTerm = query.trim()
+    setGifError('')
+    if (!apiKey) {
+      setGifResults([])
+      setGifError('GIF search is not configured. Add VITE_TENOR_API_KEY to your local .env file, then restart Nexora.')
+      return
+    }
+    if (!searchTerm) {
+      setGifResults([])
+      setGifError('Type something to search for GIFs.')
+      return
+    }
     setGifLoading(true)
+    setGifResults([])
     try {
-      const response = await fetch(`https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(query)}&key=${apiKey}&client_key=nexora&limit=18&media_filter=tinygif,gif`)
-      if (!response.ok) throw new Error(`Tenor returned ${response.status}`)
+      const response = await fetch(`https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(searchTerm)}&key=${apiKey}&client_key=nexora&limit=18&media_filter=tinygif,gif`)
+      if (!response.ok) {
+        const detail = response.status === 401 || response.status === 403
+          ? 'Tenor rejected the API key. Check that VITE_TENOR_API_KEY is valid.'
+          : `Tenor returned ${response.status}. Please try again.`
+        throw new Error(detail)
+      }
       const data = await response.json()
-      setGifResults((data.results || []).map(item => ({ id: item.id, url: item.media_formats?.gif?.url || item.media_formats?.tinygif?.url, preview: item.media_formats?.tinygif?.url || item.media_formats?.gif?.url })).filter(item => item.url))
-    } catch (error) { setNotice(`Could not search GIFs: ${error.message}`) }
-    finally { setGifLoading(false) }
+      const results = (data.results || []).map(item => ({
+        id: item.id,
+        url: item.media_formats?.gif?.url || item.media_formats?.tinygif?.url,
+        preview: item.media_formats?.tinygif?.url || item.media_formats?.gif?.url
+      })).filter(item => item.url && item.preview)
+      setGifResults(results)
+      if (!results.length) setGifError('No GIFs found. Try a different search.')
+    } catch (error) {
+      setGifError(error.message || 'Could not search GIFs. Please try again.')
+    } finally {
+      setGifLoading(false)
+    }
   }
 
   async function sendGif(url, kind) {
@@ -1529,9 +1555,9 @@ export default function App() {
   function EmojiGifTools({ kind }) {
     return <>
       <button type="button" title="Choose emoji" onClick={() => { setEmojiPicker(emojiPicker === `composer:${kind}` ? '' : `composer:${kind}`); setGifPicker('') }}><Smile size={19}/></button>
-      <button type="button" title="Search GIFs" onClick={() => { setGifPicker(gifPicker === kind ? '' : kind); setEmojiPicker(''); setGifQuery(''); setGifResults([]) }}>GIF</button>
+      <button type="button" title="Search GIFs" onClick={() => { setGifPicker(gifPicker === kind ? '' : kind); setEmojiPicker(''); setGifQuery(''); setGifResults([]); setGifError('') }}>GIF</button>
       {emojiPicker === `composer:${kind}` && <div className="nexora-composer-emoji-popover">{emojiChoices.map(emoji => <button type="button" key={emoji} onClick={() => { kind === 'channel' ? setDraft(value => value + emoji) : setDmDraft(value => value + emoji); setEmojiPicker('') }}>{emoji}</button>)}</div>}
-      {gifPicker === kind && <div className="nexora-gif-picker"><div className="nexora-gif-search"><input value={gifQuery} onChange={event => setGifQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); searchGifs(gifQuery) } }} placeholder="Search GIFs…"/><button type="button" onClick={() => searchGifs(gifQuery)}>Search</button></div><div className="nexora-gif-grid">{gifResults.map(gif => <button type="button" key={gif.id} onClick={() => sendGif(gif.url, kind)}><img src={gif.preview} alt="GIF result" loading="lazy"/></button>)}</div>{gifLoading && <p>Searching GIFs…</p>}{!gifLoading && !gifResults.length && <p>Search Tenor to find a GIF.</p>}</div>}
+      {gifPicker === kind && <div className="nexora-gif-picker"><div className="nexora-gif-search"><input value={gifQuery} onChange={event => setGifQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); searchGifs(gifQuery) } }} placeholder="Search GIFs…"/><button type="button" onClick={() => searchGifs(gifQuery)} disabled={gifLoading}>{gifLoading ? 'Searching…' : 'Search'}</button></div>{gifLoading && <p className="nexora-gif-feedback">Searching Tenor…</p>}{!gifLoading && gifError && <p className="nexora-gif-feedback is-error">{gifError}</p>}{!gifLoading && !gifError && !gifResults.length && <p className="nexora-gif-feedback">Search for a GIF to get started.</p>}<div className="nexora-gif-grid">{gifResults.map(gif => <button type="button" key={gif.id} onClick={() => sendGif(gif.url, kind)}><img src={gif.preview} alt="GIF result" loading="lazy"/></button>)}</div></div>}
     </>
   }
 
