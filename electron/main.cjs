@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, desktopCapturer, Notification, nativeImage } = require('electron')
+const zlib = require('zlib')
 const path = require('path')
 const { execFile } = require('child_process')
 
@@ -86,17 +87,104 @@ function pollRunningGames() {
   })
 }
 
+function createUnreadOverlayIcon(count) {
+  const size = 16
+  const pixels = Buffer.alloc(size * size * 4)
+  const glyphs = {
+    '0': ['111', '101', '101', '101', '111'],
+    '1': ['010', '110', '010', '010', '111'],
+    '2': ['111', '001', '111', '100', '111'],
+    '3': ['111', '001', '111', '001', '111'],
+    '4': ['101', '101', '111', '001', '001'],
+    '5': ['111', '100', '111', '001', '111'],
+    '6': ['111', '100', '111', '101', '111'],
+    '7': ['111', '001', '001', '001', '001'],
+    '8': ['111', '101', '111', '101', '111'],
+    '9': ['111', '101', '111', '001', '111'],
+    '+': ['000', '010', '111', '010', '000']
+  }
+  const label = count > 9 ? '9+' : String(count)
+  const textWidth = label.length * 3 + label.length - 1
+  const textX = Math.floor((size - textWidth) / 2)
+  const textY = 5
+
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dx = x - 7.5
+      const dy = y - 7.5
+      if (dx * dx + dy * dy > 56.25) continue
+      const offset = (y * size + x) * 4
+      pixels[offset] = 240
+      pixels[offset + 1] = 163
+      pixels[offset + 2] = 58
+      pixels[offset + 3] = 255
+    }
+  }
+
+  for (let characterIndex = 0; characterIndex < label.length; characterIndex += 1) {
+    const glyph = glyphs[label[characterIndex]]
+    for (let y = 0; y < glyph.length; y += 1) {
+      for (let x = 0; x < glyph[y].length; x += 1) {
+        if (glyph[y][x] !== '1') continue
+        const pixelX = textX + characterIndex * 4 + x
+        const pixelY = textY + y
+        const offset = (pixelY * size + pixelX) * 4
+        pixels[offset] = 35
+        pixels[offset + 1] = 25
+        pixels[offset + 2] = 12
+        pixels[offset + 3] = 255
+      }
+    }
+  }
+
+  const crcTable = createUnreadOverlayIcon.crcTable || (createUnreadOverlayIcon.crcTable = Array.from({ length: 256 }, (_, value) => {
+    let crc = value
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc & 1) ? (0xedb88320 ^ (crc >>> 1)) : (crc >>> 1)
+    return crc >>> 0
+  }))
+  const crc32 = buffer => {
+    let crc = 0xffffffff
+    for (const byte of buffer) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8)
+    return (crc ^ 0xffffffff) >>> 0
+  }
+  const pngChunk = (type, data) => {
+    const typeBuffer = Buffer.from(type, 'ascii')
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(data.length)
+    const checksum = Buffer.alloc(4)
+    checksum.writeUInt32BE(crc32(Buffer.concat([typeBuffer, data])))
+    return Buffer.concat([length, typeBuffer, data, checksum])
+  }
+
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(size, 0)
+  header.writeUInt32BE(size, 4)
+  header[8] = 8
+  header[9] = 6
+  const rows = Buffer.alloc(size * (size * 4 + 1))
+  for (let y = 0; y < size; y += 1) {
+    const rowStart = y * (size * 4 + 1)
+    pixels.copy(rows, rowStart + 1, y * size * 4, (y + 1) * size * 4)
+  }
+  const png = Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', zlib.deflateSync(rows)),
+    pngChunk('IEND', Buffer.alloc(0))
+  ])
+  return nativeImage.createFromBuffer(png)
+}
+
 ipcMain.handle('nexora:get-game-activity', () => currentGameActivity)
 ipcMain.handle('nexora:set-unread-count', (_event, value) => {
   const count = Math.max(0, Math.min(9999, Math.floor(Number(value) || 0)))
   for (const window of BrowserWindow.getAllWindows()) {
     if (window.isDestroyed()) continue
     if (count > 0) {
-      const label = count > 9 ? '9+' : String(count)
-      const fontSize = label.length > 1 ? 6 : 9
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="#f0a33a"/><text x="8" y="11.1" text-anchor="middle" font-family="Arial,sans-serif" font-size="${fontSize}" font-weight="700" fill="#17131a">${label}</text></svg>`
-      const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
-      window.setOverlayIcon(nativeImage.createFromDataURL(dataUrl), `${count} unread direct message${count === 1 ? '' : 's'}`)
+      const overlayIcon = createUnreadOverlayIcon(count)
+      if (!overlayIcon.isEmpty()) {
+        window.setOverlayIcon(overlayIcon, `${count} unread direct message${count === 1 ? '' : 's'}`)
+      }
       if (!window.isFocused()) window.flashFrame(true)
     } else {
       window.setOverlayIcon(null, '')
