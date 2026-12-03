@@ -97,6 +97,7 @@ set search_path = public, auth, pg_temp
 as $$
 declare
   v_campaign_id uuid;
+  v_conversation_id uuid;
   v_content text := trim(coalesce(_content, ''));
   v_title text := nullif(trim(coalesce(_title, '')), '');
   v_audience_type text := case when _target_user_id is null then 'all' else 'individual' end;
@@ -174,20 +175,13 @@ begin
     insert into public.nexora_bot_conversations (user_id)
     values (_target_user_id)
     on conflict (user_id) do update set updated_at = now()
-    returning id into v_campaign_id;
-
-    -- Restore the campaign identifier after the conversation upsert.
-    select c.id into v_campaign_id
-    from public.nexora_bot_campaigns c
-    where c.created_by = auth.uid()
-      and c.created_at = (select max(c2.created_at) from public.nexora_bot_campaigns c2 where c2.created_by = auth.uid());
+    returning id into v_conversation_id;
 
     insert into public.nexora_bot_messages (
       conversation_id, campaign_id, title, content, sent_by
+    ) values (
+      v_conversation_id, v_campaign_id, v_title, v_content, auth.uid()
     )
-    select conv.id, v_campaign_id, v_title, v_content, auth.uid()
-    from public.nexora_bot_conversations conv
-    where conv.user_id = _target_user_id
     on conflict (campaign_id, conversation_id) do nothing;
 
     get diagnostics v_recipient_count = row_count;
