@@ -5736,9 +5736,11 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           style={selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : undefined}
           role="dialog" aria-modal="true" aria-label="Member profile"
           onContextMenu={event => { if (selectedProfile.id !== session.user.id) openMemberContextMenu(selectedProfile, event) }}>
-          <button type="button" className="nexora-profile-close" onClick={() => { setSelectedProfile(null); setSelectedProfileAnchor(null) }} aria-label="Close profile">
-            <X size={18}/>
-          </button>
+          {!isDmDockedProfile && (
+            <button type="button" className="nexora-profile-close" onClick={() => { setSelectedProfile(null); setSelectedProfileAnchor(null) }} aria-label="Close profile">
+              <X size={18}/>
+            </button>
+          )}
           <div className={`nexora-profile-banner ${selectedProfile.banner_url ? 'has-custom-banner' : ''}`} style={selectedProfile.banner_url ? { backgroundImage: `url("${selectedProfile.banner_url}")`, backgroundPosition: `${selectedProfile.banner_position_x ?? 50}% ${selectedProfile.banner_position_y ?? 50}%`, backgroundSize: `${Number(selectedProfile.banner_zoom ?? 1) * 100}% auto` } : undefined}>
             <div className="nexora-profile-banner-glow"/>
             {!selectedProfile.banner_url && <span className="nexora-profile-brand">NEXORA</span>}
