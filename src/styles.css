@@ -6422,3 +6422,44 @@ body { font-size: 13px; }
   outline:0!important;
   box-shadow:none;
 }
+
+
+/* Consistent click targets for opening member profile previews */
+.nexora-member-profile-trigger {
+  cursor:pointer;
+}
+.nexora-member-profile-trigger.nexora-server-member-avatar,
+.nexora-member-profile-trigger.nexora-friend-avatar,
+.nexora-member-profile-trigger.nexora-dm-profile-trigger {
+  border:0;
+  padding:0;
+  color:inherit;
+  font:inherit;
+  background:transparent;
+}
+.nexora-dm-heading .nexora-member-profile-trigger {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border:0;
+  padding:0;
+  background:transparent;
+  cursor:pointer;
+}
+.nexora-dm-heading .nexora-message-author,
+.nexora-dm-message-meta .nexora-message-author,
+.nexora-friend-person .nexora-message-author {
+  border:0;
+  padding:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  font-weight:700;
+  cursor:pointer;
+  text-align:left;
+}
+.nexora-dm-heading .nexora-message-author:hover,
+.nexora-dm-message-meta .nexora-message-author:hover,
+.nexora-friend-person .nexora-message-author:hover {
+  text-decoration:underline;
+}
