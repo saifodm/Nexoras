@@ -6351,3 +6351,15 @@ body { font-size: 13px; }
 /* Discord-style unread direct-message indicators */
 .nexora-dm-list>button .nexora-dm-unread-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;box-sizing:border-box;margin-left:auto;padding:0 5px;border-radius:999px;background:#f0a33a;color:#21170b;font-size:10px;font-style:normal;font-weight:850;line-height:1}
 .nexora-dm-list>button:has(.nexora-dm-unread-badge) strong{color:#fff;font-weight:800}
+
+
+/* Discord-style DM shortcuts above the server list */
+.dm-rail-list{display:flex;width:100%;max-height:calc(100vh - 260px);flex-direction:column;align-items:center;gap:12px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.dm-rail-list::-webkit-scrollbar{display:none}
+.dm-rail-item{position:relative;display:grid;width:46px;height:46px;flex:0 0 46px;place-items:center;padding:0;border:0;border-radius:16px;background:#191a27;cursor:pointer;transition:border-radius .16s,background .16s}
+.dm-rail-item:hover,.dm-rail-item.active{border-radius:14px;background:#27203f}
+.dm-rail-item.active{box-shadow:inset 3px 0 #9b7aff}
+.dm-rail-avatar{width:46px;height:46px;border-radius:16px;overflow:hidden;transition:border-radius .16s}
+.dm-rail-item:hover .dm-rail-avatar,.dm-rail-item.active .dm-rail-avatar{border-radius:14px}
+.dm-rail-unread{position:absolute;right:-5px;bottom:-4px;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px;border:2px solid #090a10;border-radius:999px;background:#f0a33a;color:#21170b;font-size:9px;font-style:normal;font-weight:900;line-height:1;box-sizing:border-box}
+.dm-rail-item.has-unread .dm-rail-avatar{outline:2px solid #f0a33a;outline-offset:1px}
