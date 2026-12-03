@@ -548,6 +548,18 @@ export default function App() {
   const [moderationExpiresAt, setModerationExpiresAt] = useState('')
   const [globalModerationBusy, setGlobalModerationBusy] = useState(false)
   const [globalReports, setGlobalReports] = useState([])
+  const [botConversationId, setBotConversationId] = useState(null)
+  const [botMessages, setBotMessages] = useState([])
+  const [botMessagesLoading, setBotMessagesLoading] = useState(false)
+  const [botCampaigns, setBotCampaigns] = useState([])
+  const [botCampaignsLoading, setBotCampaignsLoading] = useState(false)
+  const [botAudience, setBotAudience] = useState('all')
+  const [botTargetUserId, setBotTargetUserId] = useState('')
+  const [botTargetSearch, setBotTargetSearch] = useState('')
+  const [botMessageTitle, setBotMessageTitle] = useState('')
+  const [botMessageDraft, setBotMessageDraft] = useState('')
+  const [botSendBusy, setBotSendBusy] = useState(false)
+  const [botConfirmOpen, setBotConfirmOpen] = useState(false)
   const [reportsLoading, setReportsLoading] = useState(false)
   const [reportStatusFilter, setReportStatusFilter] = useState('open')
   const [reportDialogMessage, setReportDialogMessage] = useState(null)
@@ -931,6 +943,40 @@ export default function App() {
       supabase.removeChannel(typingChannel)
     }
   }, [session?.user?.id, activeDm?.id, activeDm?.status])
+
+  useEffect(() => {
+    if (!session?.user?.id || mainView !== 'nexora-bot') return
+    let cancelled = false
+    let conversationId = null
+    setBotMessagesLoading(true)
+    async function loadBotInbox() {
+      const { data: conversation, error: conversationError } = await supabase.from('nexora_bot_conversations')
+        .select('id').eq('user_id', session.user.id).maybeSingle()
+      if (cancelled) return
+      if (conversationError) { setNotice(`Could not load Nexora Bot: ${conversationError.message}`); setBotMessagesLoading(false); return }
+      conversationId = conversation?.id || null
+      setBotConversationId(conversationId)
+      if (!conversationId) { setBotMessages([]); setBotMessagesLoading(false); return }
+      const { data, error } = await supabase.from('nexora_bot_messages')
+        .select('id, conversation_id, campaign_id, title, content, created_at')
+        .eq('conversation_id', conversationId).order('created_at', { ascending: true }).limit(200)
+      if (cancelled) return
+      if (error) setNotice(`Could not load Nexora Bot messages: ${error.message}`)
+      else setBotMessages(data || [])
+      setBotMessagesLoading(false)
+    }
+    loadBotInbox()
+    const channel = supabase.channel(`nexora-bot-inbox-${session.user.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nexora_bot_messages' }, payload => {
+        if (cancelled) return
+        if (!conversationId || payload.new.conversation_id === conversationId) {
+          conversationId = payload.new.conversation_id
+          setBotConversationId(conversationId)
+          setBotMessages(previous => previous.some(message => message.id === payload.new.id) ? previous : [...previous, payload.new])
+        }
+      }).subscribe()
+    return () => { cancelled = true; supabase.removeChannel(channel) }
+  }, [session?.user?.id, mainView])
 
   function handleDmDraftChange(value) {
     setDmDraft(value)
@@ -3689,6 +3735,46 @@ export default function App() {
     if (mainView === 'admin' && adminTab === 'overview' && ['owner', 'admin', 'moderator'].includes(userRole)) loadAdminAnalytics()
   }, [session, mainView, adminTab, userRole])
 
+  async function loadBotCampaigns() {
+    if (!session?.user?.id || !['owner', 'admin'].includes(userRole)) return
+    setBotCampaignsLoading(true)
+    const { data, error } = await supabase.from('nexora_bot_campaigns')
+      .select('id, created_by, audience_type, target_user_id, title, content, recipient_count, created_at')
+      .order('created_at', { ascending: false }).limit(50)
+    if (error) { setNotice(`Could not load Nexora Bot history: ${error.message}`); setBotCampaigns([]) }
+    else setBotCampaigns(data || [])
+    setBotCampaignsLoading(false)
+  }
+
+  async function executeNexoraBotSend() {
+    if (!['owner', 'admin'].includes(userRole) || botSendBusy) return
+    const content = botMessageDraft.trim()
+    if (!content) { setNotice('Write a message before sending.'); return }
+    if (botAudience === 'user' && (!botTargetUserId || botTargetUserId === session.user.id)) { setNotice('Choose another Nexora member.'); return }
+    setBotSendBusy(true)
+    const { data, error } = await supabase.rpc('nexora_bot_send_message', {
+      _target_user_id: botAudience === 'all' ? null : botTargetUserId,
+      _title: botMessageTitle.trim() || null,
+      _content: content
+    })
+    setBotSendBusy(false)
+    if (error) { setNotice(`Nexora Bot could not send the message: ${error.message}`); return }
+    const result = Array.isArray(data) ? data[0] : data
+    const count = Number(result?.recipient_count || 0)
+    setBotMessageDraft('')
+    setBotMessageTitle('')
+    setBotConfirmOpen(false)
+    setNotice(`Nexora Bot delivered the message to ${count.toLocaleString()} ${count === 1 ? 'member' : 'members'}.`)
+    await loadBotCampaigns()
+  }
+
+  function submitNexoraBotMessage(event) {
+    event.preventDefault()
+    if (!['owner', 'admin'].includes(userRole) || botSendBusy) return
+    if (botAudience === 'all') { setBotConfirmOpen(true); return }
+    executeNexoraBotSend()
+  }
+
   async function loadAdminCommunities() {
     if (!session || !['owner', 'admin', 'moderator'].includes(userRole)) return
     setAdminCommunitiesLoading(true)
@@ -4027,6 +4113,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       {homeMode && <div className="nexora-home-dm-list">
         <div className="nexora-home-dm-heading"><span>DIRECT MESSAGES</span><button title="Find people" onClick={() => { setMainView('friends'); setActiveDm(null) }}><Plus size={16}/></button></div>
         <div className="nexora-home-dm-tabs"><button className={dmTab === 'messages' ? 'active' : ''} onClick={() => { setDmTab('messages'); setActiveDm(null); setMainView('dm') }}>All</button><button className={dmTab === 'requests' ? 'active' : ''} onClick={() => { setDmTab('requests'); setActiveDm(null); setMainView('dm') }}>Requests{dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).length > 0 ? ` (${dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).length})` : ''}</button></div>
+<button type="button" className={`nexora-home-dm-item nexora-bot-dm-entry ${mainView === 'nexora-bot' ? 'active' : ''}`} onClick={() => { setHomeMode(true); setMainView('nexora-bot'); setActiveDm(null) }}><Avatar name="Nexora Bot"/><span><strong>Nexora Bot <i className="nexora-bot-badge">BOT</i></strong><small>Official Nexora account</small></span></button>
         {dmConversations.filter(c => dmTab === 'messages' ? (c.status === 'accepted' || c.requested_by === session.user.id) : (c.status === 'pending' && c.requested_by !== session.user.id)).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); return <button key={conversation.id} className={`nexora-home-dm-item ${activeDm?.id === conversation.id ? 'active' : ''}`} onClick={() => { setMainView('dm'); setActiveDm(conversation) }}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)}{conversation.status === 'pending' ? ' · Pending' : ''}</small></span></button> })}
         {!dmConversations.some(c => dmTab === 'messages' ? (c.status === 'accepted' || c.requested_by === session.user.id) : (c.status === 'pending' && c.requested_by !== session.user.id)) && <p className="nexora-home-dm-empty">{dmTab === 'requests' ? 'No requests yet' : 'No conversations yet'}</p>}
       </div>}
@@ -4638,6 +4725,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button className="nexora-admin-nav-disabled" type="button" disabled><ShieldCheck size={17}/> Roles &amp; Permissions <small>Coming soon</small></button>
               <button className={adminTab === 'moderation' ? 'active' : ''} onClick={() => setAdminTab('moderation')}><Gavel size={17}/> Moderation</button>
               <button className={adminTab === 'audit' ? 'active' : ''} onClick={() => setAdminTab('audit')}><ClipboardList size={17}/> Audit Logs</button>
+              {['owner', 'admin'].includes(userRole) && <button className={adminTab === 'bot' ? 'active' : ''} onClick={() => { setAdminTab('bot'); loadBotCampaigns() }}><MessageCircle size={17}/> Nexora Bot</button>}
               <div className="nexora-admin-nav-footer">
                 <span>YOUR ACCESS LEVEL</span>
                 <strong><ShieldCheck size={16}/> {userRole ? userRole.toUpperCase() : roleLoading ? 'CHECKING…' : 'MEMBER'}</strong>
@@ -4741,7 +4829,23 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 <div className="nexora-admin-section-heading"><div><span>COMMUNITY REWARDS</span><h2>Badges &amp; XP</h2><p>Members earn XP automatically. Staff can also award or revoke profile badges.</p></div><button type="button" className="nexora-admin-refresh" onClick={refreshMemberProgress}><RefreshCw size={15}/> Refresh</button></div>
                 <div className="nexora-admin-badge-grant-card"><div><strong>Award a badge</strong><small>Only Nexora Owner and Admin accounts can manage official badges.</small></div><select value={badgeTargetUserId} onChange={event => setBadgeTargetUserId(event.target.value)}><option value="">Choose a member…</option>{allMembers.map(member => <option key={member.id} value={member.id}>{member.display_name || 'Nexora user'} · #{member.user_tag || '----'}</option>)}</select><select value={badgeToGrant} onChange={event => setBadgeToGrant(event.target.value)}><option value="gamer">Gamer</option><option value="creator">Creator</option><option value="artist">Artist</option><option value="developer">Developer</option><option value="community-builder">Community Builder</option></select><button type="button" disabled={!badgeTargetUserId || badgeActionBusy || !['owner','admin'].includes(userRole)} onClick={() => manageGlobalBadge(badgeTargetUserId, badgeToGrant, true)}>{badgeActionBusy ? 'Saving…' : 'Grant badge'}</button></div>
                 <div className="nexora-admin-badge-member-list">{allMembers.map(member => { const xp = memberProgress.xp[member.id] || { xp: 0, level: 1 }; const badges = memberProgress.badges[member.id] || []; return <article key={member.id}><div className="nexora-admin-badge-member-identity"><Avatar name={member.display_name || 'Nexora user'} url={member.avatar_url}/><span><strong>{member.display_name || 'Nexora user'}</strong><small>Level {xp.level || 1} · {xp.xp || 0} XP</small></span></div><div className="nexora-admin-badge-pills">{badges.map(badge => <span key={badge.badge_key}>{badge.badge_key.replaceAll('-', ' ')}{badge.source === 'xp' ? ' · XP' : ''}{badge.source === 'admin' && <button type="button" disabled={badgeActionBusy || !['owner','admin'].includes(userRole)} onClick={() => manageGlobalBadge(member.id, badge.badge_key, false)} title="Revoke staff-awarded badge">×</button>}</span>)}{!badges.length && <small>No badges yet</small>}</div></article>})}</div>
-              </section> : adminTab === 'moderation' ? <section className="nexora-admin-moderation-page">
+              </section> : adminTab === 'bot' ? <section className="nexora-admin-bot-page">
+                <div className="nexora-admin-section-heading"><div><span>OFFICIAL COMMUNICATIONS</span><h2>Nexora Bot</h2><p>Send official Nexora messages to every account or one selected member. Messages appear in the recipient's Direct Messages with the BOT badge.</p></div><span className="nexora-bot-badge large">BOT</span></div>
+                {!['owner', 'admin'].includes(userRole) ? <div className="nexora-admin-access-card"><ShieldCheck size={24}/><strong>Admin access required</strong><p>Only Nexora Owner and Admin accounts can send bot messages.</p></div> : <>
+                  <form className="nexora-bot-compose-card" onSubmit={submitNexoraBotMessage}>
+                    <div className="nexora-bot-compose-heading"><Avatar name="Nexora Bot"/><div><strong>Nexora Bot <i className="nexora-bot-badge">BOT</i></strong><small>Official account · Messages are sent as Nexora Bot</small></div></div>
+                    <div className="nexora-bot-audience-switch"><button type="button" className={botAudience === 'all' ? 'active' : ''} onClick={() => setBotAudience('all')}>All users</button><button type="button" className={botAudience === 'user' ? 'active' : ''} onClick={() => setBotAudience('user')}>One user</button></div>
+                    {botAudience === 'user' && <div className="nexora-bot-target-picker"><label>RECIPIENT SEARCH<input value={botTargetSearch} onChange={event => setBotTargetSearch(event.target.value)} placeholder="Search name or tag…"/></label><label>SELECT MEMBER<select value={botTargetUserId} onChange={event => setBotTargetUserId(event.target.value)}><option value="">Choose a member</option>{allMembers.filter(member => member.id !== session.user.id && `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(botTargetSearch.toLowerCase())).map(member => <option key={member.id} value={member.id}>{member.display_name || 'Nexora member'} · #{member.user_tag || '----'}</option>)}</select></label></div>}
+                    <label className="nexora-bot-field">MESSAGE TITLE <small>Optional · up to 120 characters</small><input value={botMessageTitle} onChange={event => setBotMessageTitle(event.target.value)} maxLength={120} placeholder="e.g. Nexora update"/></label>
+                    <label className="nexora-bot-field">MESSAGE <textarea value={botMessageDraft} onChange={event => setBotMessageDraft(event.target.value)} maxLength={4000} rows={7} placeholder="Write an official message from Nexora Bot…" required/><small>{botMessageDraft.length}/4000 characters</small></label>
+                    <div className="nexora-bot-compose-footer"><span>{botAudience === 'all' ? `Will be sent to ${Math.max(0, allMembers.length - 1).toLocaleString()} registered members` : 'Will be sent only to the selected member'}</span><button type="submit" disabled={botSendBusy || !botMessageDraft.trim() || (botAudience === 'user' && !botTargetUserId)}><Send size={16}/> {botAudience === 'all' ? 'Review broadcast' : 'Send DM'}</button></div>
+                  </form>
+                  <section className="nexora-bot-history-card"><div className="nexora-bot-history-heading"><div><strong>Recent bot messages</strong><small>Latest 50 campaigns · delivery count recorded by the database</small></div><button type="button" onClick={loadBotCampaigns} disabled={botCampaignsLoading}><RefreshCw size={14}/> Refresh</button></div>
+                    {botCampaignsLoading ? <p className="nexora-bot-history-empty">Loading bot history…</p> : botCampaigns.length ? <div className="nexora-bot-history-list">{botCampaigns.map(campaign => { const sender = allMembers.find(member => member.id === campaign.created_by); const target = allMembers.find(member => member.id === campaign.target_user_id); return <article key={campaign.id}><div className="nexora-bot-history-top"><strong>{campaign.title || 'Nexora Bot message'}</strong><span>{campaign.audience_type === 'all' ? 'ALL USERS' : 'INDIVIDUAL'}</span></div><p>{campaign.content}</p><small>{campaign.audience_type === 'all' ? `All users · ${Number(campaign.recipient_count || 0).toLocaleString()} delivered` : `To ${target?.display_name || 'Nexora member'} · ${Number(campaign.recipient_count || 0)} delivered`} · Sent by {sender?.display_name || 'Nexora staff'} · {new Date(campaign.created_at).toLocaleString()}</small></article>})}</div> : <p className="nexora-bot-history-empty">No Nexora Bot messages have been sent yet.</p>}
+                  </section>
+                </>}
+                {botConfirmOpen && <div className="nexora-bot-confirm-backdrop" role="presentation"><section className="nexora-bot-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="nexora-bot-confirm-title"><span className="nexora-bot-confirm-icon"><MessageCircle size={22}/></span><h3 id="nexora-bot-confirm-title">Send to all Nexora users?</h3><p>This will deliver one Nexora Bot DM to every registered account except your own. The message cannot be recalled after delivery.</p><div><button type="button" className="secondary" onClick={() => setBotConfirmOpen(false)} disabled={botSendBusy}>Cancel</button><button type="button" onClick={executeNexoraBotSend} disabled={botSendBusy}>{botSendBusy ? 'Sending…' : 'Confirm broadcast'}</button></div></section></div>}
+               : adminTab === 'moderation' ? <section className="nexora-admin-moderation-page">
                 <div className="nexora-admin-section-heading"><div><span>PLATFORM SAFETY</span><h2>Global Moderation</h2><p>Issue and review platform-wide warnings and bans.</p></div><button className="nexora-admin-refresh" onClick={loadGlobalModeration} disabled={moderationLoading}><RefreshCw size={15}/> {moderationLoading ? 'Refreshing…' : 'Refresh'}</button></div>
                 {!['owner', 'admin', 'moderator'].includes(userRole) ? <div className="nexora-admin-access-card"><ShieldCheck size={24}/><strong>Staff access required</strong><p>Global moderation history is available to platform staff.</p></div> : <>
                   <div className="nexora-admin-reports-card">
@@ -4800,7 +4904,13 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </main>
           </div>
         </div>
-      </> : mainView === 'system' ? <>
+      </> : mainView === 'nexora-bot' ? <>
+        <header className="chat-header"><div className="channel-heading"><Avatar name="Nexora Bot"/><strong>Nexora Bot</strong><span className="nexora-bot-badge">BOT</span><span className="header-separator"/><span className="channel-description">Official Nexora messages</span></div></header>
+        <div className="nexora-bot-user-page"><div className="nexora-bot-user-intro"><Avatar name="Nexora Bot"/><div><div><h1>Nexora Bot</h1><span className="nexora-bot-badge large">BOT</span></div><p>Official announcements and important updates from the Nexora team.</p></div></div>
+          <div className="nexora-bot-user-thread">{botMessagesLoading ? <div className="nexora-bot-user-empty">Loading official messages…</div> : botMessages.length ? botMessages.map(message => <article className="nexora-bot-user-message" key={message.id}><div className="nexora-bot-user-message-head"><Avatar name="Nexora Bot"/><div><strong>Nexora Bot <i className="nexora-bot-badge">BOT</i></strong><small>{new Date(message.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</small></div></div>{message.title && <h3>{message.title}</h3>}<div className="nexora-rendered-message">{renderMessageContent(message.content)}</div></article>) : <div className="nexora-bot-user-empty"><MessageCircle size={30}/><strong>No messages yet</strong><span>Official messages from the Nexora team will appear here.</span></div>}</div>
+          <div className="nexora-bot-user-footer"><ShieldCheck size={15}/> This is an official, read-only message channel. Replies are not monitored.</div>
+        </div>
+       </> : mainView === 'system' ? <>
         <header className="chat-header"><div className="channel-heading"><ShieldAlert size={20}/><strong>Nexora System</strong><span className="header-separator"/><span className="channel-description">Official account and moderation messages</span></div></header>
         <div className="nexora-system-page">
           <div className="nexora-system-intro"><span className="nexora-system-mark"><ShieldAlert size={23}/></span><div><span className="nexora-system-eyebrow">OFFICIAL NEXORA MESSAGES</span><h1>Nexora System</h1><p>Important account notices appear here.</p></div></div>
@@ -4878,6 +4988,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </div>
             {dmTab === 'messages' ? <>
               <h3>YOUR CONVERSATIONS</h3>
+<button type="button" className={`nexora-home-dm-item nexora-bot-dm-entry ${mainView === 'nexora-bot' ? 'active' : ''}`} onClick={() => { setHomeMode(true); setMainView('nexora-bot'); setActiveDm(null) }}><Avatar name="Nexora Bot"/><span><strong>Nexora Bot <i className="nexora-bot-badge">BOT</i></strong><small>Official Nexora account</small></span></button>
               {dmConversations.filter(c => c.status === 'accepted' || c.requested_by === session.user.id).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); return <button key={conversation.id} className={activeDm?.id === conversation.id ? 'active' : ''} onClick={() => setActiveDm(conversation)}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{member?.display_name || 'Nexora member'}</strong><small>{conversation.status === 'pending' ? 'Request sent · Waiting' : `${userTagLabel(member?.user_tag)} · Private conversation`}</small></span></button>})}
               {!dmConversations.some(c => c.status === 'accepted' || c.requested_by === session.user.id) && <p>No conversations yet. Open a profile and choose Message to start.</p>}
             </> : <>
