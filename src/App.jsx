@@ -959,7 +959,8 @@ export default function App() {
   }, [session?.user?.id, activeDm?.id, mainView, dmConversations])
 
   useEffect(() => {
-    window.nexoraDesktop?.setUnreadCount?.(totalDmUnreadCount).catch?.(() => {})
+    const updateTaskbarUnreadCount = window.nexoraDesktop?.setUnreadCount
+    if (typeof updateTaskbarUnreadCount === 'function') updateTaskbarUnreadCount(totalDmUnreadCount).catch(() => {})
   }, [totalDmUnreadCount])
 
   useEffect(() => {
