@@ -5538,8 +5538,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           if (!member) return null;
           return (
             <button type="button" className="nexora-active-friend" key={id} onClick={() => openDirectMessage(id)}>
-              <span className="nexora-active-avatar"><Avatar name={member.display_name || 'Nexora user'} url={member.avatar_url}/><i/></span>
-              <span className="nexora-active-copy"><strong>{member.display_name || 'Nexora user'}</strong><small>Online</small></span>
+              <span className="nexora-active-avatar"><Avatar name={getFriendDisplayName(member, 'Nexora user')} url={member.avatar_url}/><i/></span>
+              <span className="nexora-active-copy"><strong>{getFriendDisplayName(member, 'Nexora user')}</strong><small>Online</small></span>
               <MessageSquare size={16}/>
             </button>
           );
@@ -5559,8 +5559,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           if (!member) return null;
           return (
             <div className="nexora-activity-card" key={id}>
-              <Avatar name={member.display_name || 'Nexora user'} url={member.avatar_url}/>
-              <div><strong>{member.display_name || 'Nexora user'}</strong><small>{member.custom_status?.trim() || 'Exploring Nexora'}</small></div>
+              <Avatar name={getFriendDisplayName(member, 'Nexora user')} url={member.avatar_url}/>
+              <div><strong>{getFriendDisplayName(member, 'Nexora user')}</strong><small>{member.custom_status?.trim() || 'Exploring Nexora'}</small></div>
               <span className="nexora-activity-live">LIVE</span>
             </div>
           );
