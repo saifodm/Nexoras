@@ -6329,3 +6329,20 @@ body { font-size: 13px; }
 .nexora-bot-user-footer{display:flex;align-items:center;gap:8px;padding:12px 14px;border:1px solid rgba(255,255,255,.06);border-radius:9px;color:#89869b;font-size:10px}
 .nexora-admin-bot-page{max-width:980px}
 @media(max-width:700px){.nexora-bot-target-picker{grid-template-columns:1fr}.nexora-bot-compose-card,.nexora-bot-history-card{padding:14px}.nexora-bot-compose-footer{align-items:flex-start;flex-direction:column}.nexora-bot-compose-footer button{width:100%}.nexora-bot-user-page{padding:16px 12px}.nexora-bot-user-intro{padding:13px}.nexora-bot-user-intro h1{font-size:17px}}
+
+
+/* Discord-style account presence picker */
+.nexora-presence-picker{padding:9px 5px 10px;margin:0 3px 6px;border-bottom:1px solid rgba(255,255,255,.08)}
+.nexora-presence-picker-label{display:block;padding:2px 6px 7px;color:#8f8b9f;font-size:9px;font-weight:850;letter-spacing:.09em}
+.nexora-presence-option{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:6px 8px;border:0;border-radius:7px;background:transparent;color:#d7d4e2;text-align:left;font:inherit;font-size:11px;cursor:pointer}
+.nexora-presence-option>span{flex:1}
+.nexora-presence-option>svg{color:#b9a5ff}
+.nexora-presence-option:hover,.nexora-presence-option.active{background:rgba(151,119,235,.14);color:#fff}
+.nexora-presence-dot{display:inline-block;width:10px;height:10px;flex:0 0 10px;border:2px solid #24232f;border-radius:50%;box-sizing:content-box}
+.nexora-presence-dot.is-online,.nexora-profile-status.is-online,.nexora-status-dot.is-online{background:#23a559}
+.nexora-presence-dot.is-idle,.nexora-profile-status.is-idle,.nexora-status-dot.is-idle,.nexora-server-roster-avatar i.is-idle{background:#f0b232}
+.nexora-presence-dot.is-dnd,.nexora-profile-status.is-dnd,.nexora-status-dot.is-dnd,.nexora-server-roster-avatar i.is-dnd{background:#f23f43}
+.nexora-presence-dot.is-invisible,.nexora-presence-dot.is-offline,.nexora-profile-status.is-offline,.nexora-status-dot.is-offline,.nexora-server-roster-avatar i.is-offline{background:#80848e}
+.nexora-presence-avatar{position:relative;display:inline-flex;flex:0 0 auto}
+.nexora-presence-avatar>.nexora-presence-dot{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-width:2px;border-color:#202128}
+.nexora-server-roster-avatar i.is-online{background:#23a559}
