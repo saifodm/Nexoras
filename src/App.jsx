@@ -869,9 +869,18 @@ export default function App() {
         .order('created_at', { ascending: false })
       if (cancelled) return
       if (error) { setNotice(`Could not load direct messages: ${error.message}`); return }
-      const rows = data || []
+      const rows = await Promise.all((data || []).map(async conversation => {
+        const { data: latestMessage } = await supabase.from('dm_messages')
+          .select('created_at')
+          .eq('conversation_id', conversation.id)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        return { ...conversation, last_message_at: latestMessage?.created_at || conversation.created_at }
+      }))
+      rows.sort((a, b) => new Date(b.last_message_at || b.created_at).getTime() - new Date(a.last_message_at || a.created_at).getTime())
       setDmConversations(rows)
-      setActiveDm(current => current ? (rows.find(row => row.id === current.id) || null) : current)
+      setActiveDm(current => current ? (rows.find(row => row.id === current.id) || current) : current)
     }
     loadConversations()
     const sub = supabase.channel(`dm-conversations-${session.user.id}`)
@@ -927,7 +936,13 @@ export default function App() {
     const channel = supabase.channel(`dm-unread-${userId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dm_messages' }, payload => {
         const message = payload.new
-        if (!message?.conversation_id || message.sender_id === userId) return
+        if (!message?.conversation_id) return
+        setDmConversations(current => current
+          .map(conversation => conversation.id === message.conversation_id
+            ? { ...conversation, last_message_at: message.created_at || new Date().toISOString() }
+            : conversation)
+          .sort((a, b) => new Date(b.last_message_at || b.created_at).getTime() - new Date(a.last_message_at || a.created_at).getTime()))
+        if (message.sender_id === userId) return
         if (!dmConversations.some(conversation => conversation.id === message.conversation_id)) return
         const isViewingConversation = activeDm?.id === message.conversation_id && mainView === 'dm' && !document.hidden && document.hasFocus()
         if (isViewingConversation) {
