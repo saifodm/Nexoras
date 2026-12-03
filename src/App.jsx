@@ -455,6 +455,8 @@ export default function App() {
   const [mutualProfileCommunities, setMutualProfileCommunities] = useState([])
   const [mutualProfileCommunitiesLoading, setMutualProfileCommunitiesLoading] = useState(false)
   const [memberContextMenu, setMemberContextMenu] = useState(null)
+  const [dmContextMenu, setDmContextMenu] = useState(null)
+  const [dmContextSettings, setDmContextSettings] = useState({ is_pinned: false, is_muted: false, is_ignored: false, note: '', nickname: '' })
   const [selectedProfileRoleIds, setSelectedProfileRoleIds] = useState([])
   const [profileRolesLoading, setProfileRolesLoading] = useState(false)
   const [profileRoleSaving, setProfileRoleSaving] = useState(false)
@@ -3360,6 +3362,50 @@ export default function App() {
     setMemberContextMenu({ member: target, x, y, serverContext })
   }
 
+  function openDmContextMenu(conversation, member, event) {
+    event?.preventDefault()
+    const menuWidth = 258
+    const menuHeight = 570
+    const x = Math.max(8, Math.min(event?.clientX || 8, window.innerWidth - menuWidth - 8))
+    const y = Math.max(8, Math.min(event?.clientY || 8, window.innerHeight - menuHeight - 8))
+    setDmContextSettings({ is_pinned: false, is_muted: false, is_ignored: false, note: '', nickname: '' })
+    setDmContextMenu({ conversation, member, x, y })
+    supabase.from('nexora_dm_user_settings')
+      .select('is_pinned, is_muted, is_ignored, note, nickname')
+      .eq('user_id', session.user.id)
+      .eq('conversation_id', conversation.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error) { setNotice(`Could not load DM settings: ${error.message}`); return }
+        if (data) setDmContextSettings(data)
+      })
+  }
+
+  async function saveDmContextSetting(patch) {
+    if (!dmContextMenu || !session?.user?.id) return
+    const next = { ...dmContextSettings, ...patch }
+    setDmContextSettings(next)
+    const { error } = await supabase.from('nexora_dm_user_settings').upsert({
+      user_id: session.user.id,
+      conversation_id: dmContextMenu.conversation.id,
+      peer_user_id: dmContextMenu.member.id,
+      ...patch,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id,conversation_id' })
+    if (error) setNotice(`Could not save DM setting: ${error.message}`)
+  }
+
+  async function closeDmFromContextMenu() {
+    if (!dmContextMenu) return
+    const conversation = dmContextMenu.conversation
+    const { error } = await supabase.from('dm_conversations').delete().eq('id', conversation.id)
+    if (error) { setNotice(`Could not close DM: ${error.message}`); return }
+    setDmConversations(current => current.filter(item => item.id !== conversation.id))
+    if (activeDm?.id === conversation.id) { setActiveDm(null); setDmMessages([]) }
+    setDmContextMenu(null)
+    setNotice('Direct message closed.')
+  }
+
   function highestRoleForMember(userId) {
     if (!userId) return null
     const assignedIds = communityRoleAssignments[userId] || (selectedProfile?.id === userId ? selectedProfileRoleIds : [])
@@ -4356,7 +4402,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         <div className="nexora-home-dm-heading"><span>DIRECT MESSAGES</span><button title="Find people" onClick={() => { setMainView('friends'); setActiveDm(null) }}><Plus size={16}/></button></div>
         <div className="nexora-home-dm-tabs"><button className={dmTab === 'messages' ? 'active' : ''} onClick={() => { setDmTab('messages'); setActiveDm(null); setMainView('dm') }}>All</button><button className={dmTab === 'requests' ? 'active' : ''} onClick={() => { setDmTab('requests'); setActiveDm(null); setMainView('dm') }}>Requests{dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).length > 0 ? ` (${dmConversations.filter(c => c.status === 'pending' && c.requested_by !== session.user.id).length})` : ''}</button></div>
 <button type="button" className={`nexora-home-dm-item nexora-bot-dm-entry ${mainView === 'nexora-bot' ? 'active' : ''}`} onClick={() => { setHomeMode(true); setMainView('nexora-bot'); setActiveDm(null) }}><Avatar name="Nexora Bot" url="/nexora-bot-avatar.svg"/><span><strong>Nexora Bot <i className="nexora-bot-badge">BOT</i></strong><small>Official Nexora assistant</small></span></button>
-        {dmConversations.filter(c => dmTab === 'messages' ? (c.status === 'accepted' || c.requested_by === session.user.id) : (c.status === 'pending' && c.requested_by !== session.user.id)).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); return <button key={conversation.id} className={`nexora-home-dm-item ${activeDm?.id === conversation.id ? 'active' : ''}`} onClick={() => { setMainView('dm'); setActiveDm(conversation) }} onContextMenu={event => openMemberContextMenu(member || { id: otherId }, event)} title={`Open ${member?.display_name || 'conversation'} · right-click for actions`}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)}{conversation.status === 'pending' ? ' · Pending' : ''}</small></span></button> })}
+        {dmConversations.filter(c => dmTab === 'messages' ? (c.status === 'accepted' || c.requested_by === session.user.id) : (c.status === 'pending' && c.requested_by !== session.user.id)).map(conversation => { const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one; const member = allMembers.find(m => m.id === otherId); return <button key={conversation.id} className={`nexora-home-dm-item ${activeDm?.id === conversation.id ? 'active' : ''}`} onClick={() => { setMainView('dm'); setActiveDm(conversation) }} onContextMenu={event => openDmContextMenu(conversation, member || { id: otherId }, event)} title={`Open ${member?.display_name || 'conversation'} · right-click for actions`}><Avatar name={member?.display_name} url={member?.avatar_url}/><span><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)}{conversation.status === 'pending' ? ' · Pending' : ''}</small></span></button> })}
         {!dmConversations.some(c => dmTab === 'messages' ? (c.status === 'accepted' || c.requested_by === session.user.id) : (c.status === 'pending' && c.requested_by !== session.user.id)) && <p className="nexora-home-dm-empty">{dmTab === 'requests' ? 'No requests yet' : 'No conversations yet'}</p>}
       </div>}
       {!homeMode && <>
@@ -5525,6 +5571,33 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </div>
           </div>
         </section>
+      </div>
+    )}
+    {dmContextMenu && (
+      <div className="nexora-member-context-dismiss" onMouseDown={event => { if (event.target === event.currentTarget) setDmContextMenu(null) }} onContextMenu={event => { event.preventDefault(); setDmContextMenu(null) }}>
+        <div className="nexora-dm-list-context-menu" style={{ left: `${dmContextMenu.x}px`, top: `${dmContextMenu.y}px` }} role="menu" aria-label="Direct message actions" onMouseDown={event => event.stopPropagation()} onContextMenu={event => event.preventDefault()}>
+          <button type="button" role="menuitem" onClick={() => { markDmConversationRead(dmContextMenu.conversation.id); setDmContextMenu(null) }}>✓　Mark As Read</button>
+          <div className="nexora-dm-list-context-divider"/>
+          <button type="button" role="menuitem" onClick={() => saveDmContextSetting({ is_pinned: !dmContextSettings.is_pinned })}>📌　{dmContextSettings.is_pinned ? 'Unpin' : 'Pin'}</button>
+          <button type="button" role="menuitem" onClick={() => { toggleFavoriteFriend(dmContextMenu.member.id); setDmContextMenu(null) }}>★　{favoriteFriendIds.includes(dmContextMenu.member.id) ? 'Remove from Favorites' : 'Add to Favorites'}</button>
+          <div className="nexora-dm-list-context-divider"/>
+          <button type="button" role="menuitem" onClick={() => { openMemberProfilePreview(dmContextMenu.member); setDmContextMenu(null) }}>Profile</button>
+          <button type="button" role="menuitem" onClick={() => setNotice('Private voice calls are not available yet. The calling system will be added separately.')}>Start a Call</button>
+          <button type="button" role="menuitem" onClick={async () => { const note = window.prompt('Private note about this person', dmContextSettings.note || ''); if (note !== null) await saveDmContextSetting({ note: note.slice(0, 1000) }) }}>Add Note<small className="nexora-dm-context-subtext">Only visible to you</small></button>
+          <button type="button" role="menuitem" onClick={async () => { const nickname = window.prompt('Friend nickname', dmContextSettings.nickname || ''); if (nickname !== null) await saveDmContextSetting({ nickname: nickname.slice(0, 48) }) }}>Add Friend Nickname</button>
+          <button type="button" role="menuitem" onClick={closeDmFromContextMenu}>Close DM</button>
+          <div className="nexora-dm-list-context-divider"/>
+          <button type="button" role="menuitem" onClick={() => setNotice('Nexora Apps integration is coming soon.')}>Apps　›</button>
+          <button type="button" role="menuitem" onClick={() => setNotice('Choose a community first to create an invite.')}>Invite to Server　›</button>
+          {friends.includes(dmContextMenu.member.id) && <button type="button" role="menuitem" onClick={() => { const id = dmContextMenu.member.id; setDmContextMenu(null); unfriendMember(id) }}>Remove Friend</button>}
+          <button type="button" role="menuitem" onClick={async () => { await saveDmContextSetting({ is_ignored: !dmContextSettings.is_ignored }); setDmContextMenu(null); setNotice(dmContextSettings.is_ignored ? 'Member is no longer ignored.' : 'Member ignored.') }}>{dmContextSettings.is_ignored ? 'Stop Ignoring' : 'Ignore'}</button>
+          <button type="button" role="menuitem" className="is-danger" onClick={() => { const id = dmContextMenu.member.id; setDmContextMenu(null); blockUser(id) }}>Block</button>
+          <div className="nexora-dm-list-context-divider"/>
+          <button type="button" role="menuitem" onClick={() => saveDmContextSetting({ is_muted: !dmContextSettings.is_muted })}>{dmContextSettings.is_muted ? 'Unmute' : 'Mute'} @{dmContextMenu.member.display_name || 'member'}　›</button>
+          <div className="nexora-dm-list-context-divider"/>
+          <button type="button" role="menuitem" onClick={async () => { try { await navigator.clipboard.writeText(dmContextMenu.member.id); setNotice('User ID copied.') } catch { setNotice('Could not copy User ID.') } }}>▣　Copy User ID</button>
+          <button type="button" role="menuitem" onClick={async () => { try { await navigator.clipboard.writeText(dmContextMenu.conversation.id); setNotice('Channel ID copied.') } catch { setNotice('Could not copy Channel ID.') } }}>▣　Copy Channel ID</button>
+        </div>
       </div>
     )}
     {memberContextMenu && (
