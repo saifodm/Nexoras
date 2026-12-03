@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('nexoraDesktop', Object.freeze({
   getGameActivity: () => ipcRenderer.invoke('nexora:get-game-activity'),
   getScreenSources: () => ipcRenderer.invoke('nexora:get-screen-sources'),
   showNotification: payload => ipcRenderer.invoke('nexora:show-notification', payload),
+  setUnreadCount: count => ipcRenderer.invoke('nexora:set-unread-count', count),
   onNotificationClick: callback => {
     if (typeof callback !== 'function') return () => {}
     const listener = (_event, payload) => callback(payload)

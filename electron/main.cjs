@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer, Notification } = require('electron')
+const { app, BrowserWindow, ipcMain, desktopCapturer, Notification, nativeImage } = require('electron')
 const path = require('path')
 const { execFile } = require('child_process')
 
@@ -87,6 +87,24 @@ function pollRunningGames() {
 }
 
 ipcMain.handle('nexora:get-game-activity', () => currentGameActivity)
+ipcMain.handle('nexora:set-unread-count', (_event, value) => {
+  const count = Math.max(0, Math.min(9999, Math.floor(Number(value) || 0)))
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (window.isDestroyed()) continue
+    if (count > 0) {
+      const label = count > 9 ? '9+' : String(count)
+      const fontSize = label.length > 1 ? 6 : 9
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="#f0a33a"/><text x="8" y="11.1" text-anchor="middle" font-family="Arial,sans-serif" font-size="${fontSize}" font-weight="700" fill="#17131a">${label}</text></svg>`
+      const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
+      window.setOverlayIcon(nativeImage.createFromDataURL(dataUrl), `${count} unread direct message${count === 1 ? '' : 's'}`)
+      if (!window.isFocused()) window.flashFrame(true)
+    } else {
+      window.setOverlayIcon(null, '')
+      window.flashFrame(false)
+    }
+  }
+  return count
+})
 ipcMain.handle('nexora:show-notification', async (_event, payload = {}) => {
   if (!Notification.isSupported()) {
     return { ok: false, error: 'Electron reports that native desktop notifications are not supported.' }
@@ -153,6 +171,7 @@ function createWindow() {
       sandbox: true
     }
   })
+  win.on('focus', () => win.flashFrame(false))
   if (!app.isPackaged) win.loadURL('http://127.0.0.1:5173')
   else win.loadFile(path.join(__dirname, '../dist/index.html'))
 }
