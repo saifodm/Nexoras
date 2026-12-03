@@ -5868,7 +5868,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               const outgoingRequest = friendRequests.find(request => request.user_id === session.user.id && request.friend_id === id)
               const incomingRequest = friendRequests.find(request => request.user_id === id && request.friend_id === session.user.id)
               const alreadyFriends = friends.includes(id)
-              if (alreadyFriends) return <button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); unfriendMember(id) }}><UserMinus size={16}/> Remove Friend</button>
+              if (alreadyFriends) return <><button type="button" role="menuitem" onClick={() => { const member = memberContextMenu.member; setFriendNicknameDraft(friendNicknames[id] || ''); setFriendNicknameDialog({ member }); setMemberContextMenu(null) }}><Pencil size={16}/> {friendNicknames[id] ? 'Edit Friend Nickname' : 'Add Friend Nickname'}</button><button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); unfriendMember(id) }}><UserMinus size={16}/> Remove Friend</button></>
               if (incomingRequest) return <button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); respondFriendRequest(incomingRequest.id, 'accepted') }}><UserPlus size={16}/> Accept Friend Request</button>
               if (outgoingRequest) return <button type="button" role="menuitem" disabled><Check size={16}/> Request Sent</button>
               return <button type="button" role="menuitem" onClick={() => { setMemberContextMenu(null); sendFriendRequest(id) }}><UserPlus size={16}/> Add Friend</button>
