@@ -966,21 +966,12 @@ export default function App() {
 
   useEffect(() => {
     const handleWindowFocus = () => {
-      const unreadConversation = dmConversations.find(conversation => (Number(dmUnreadCounts[conversation.id]) || 0) > 0)
-      if (unreadConversation && !(mainView === 'dm' && activeDm?.id === unreadConversation.id)) {
-        setHomeMode(true)
-        setMainView('dm')
-        setActiveDm(null)
-        setDmTab(unreadConversation.status === 'pending' && unreadConversation.requested_by !== session?.user?.id ? 'requests' : 'messages')
-        refreshDmUnreadCounts()
-        return
-      }
       if (activeDm?.id && mainView === 'dm') markDmConversationRead(activeDm.id)
       else refreshDmUnreadCounts()
     }
     window.addEventListener('focus', handleWindowFocus)
     return () => window.removeEventListener('focus', handleWindowFocus)
-  }, [session?.user?.id, activeDm?.id, mainView, dmConversations, dmUnreadCounts])
+  }, [session?.user?.id, activeDm?.id, mainView, dmConversations])
 
   useEffect(() => {
     const updateTaskbarUnreadCount = window.nexoraDesktop?.setUnreadCount
@@ -4266,7 +4257,31 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       onChange={uploadAvatar}
     />
     <input ref={bannerInputRef} type="file" accept="image/*" hidden onChange={uploadBanner} />
-    <aside className="server-rail"><button className={`brand-mark ${homeMode ? 'active' : ''}`} title="Nexora Home · Friends" onClick={() => { setHomeMode(true); setMainView('friends'); setFriendsTab('all'); setActiveDm(null) }}>N<span>.</span></button><div className="rail-divider"/>
+    <aside className="server-rail"><button className={`brand-mark ${homeMode ? 'active' : ''}`} title="Nexora Home · Friends" onClick={() => { setHomeMode(true); setMainView('friends'); setFriendsTab('all'); setActiveDm(null) }}>N<span>.</span></button>
+      {dmConversations.length > 0 && <div className="dm-rail-list" aria-label="Direct messages">
+        {dmConversations.map(conversation => {
+          const otherId = conversation.user_one === session.user.id ? conversation.user_two : conversation.user_one
+          const member = allMembers.find(item => item.id === otherId)
+          const unreadCount = Number(dmUnreadCounts[conversation.id]) || 0
+          return <button
+            key={conversation.id}
+            type="button"
+            className={`dm-rail-item ${mainView === 'dm' && activeDm?.id === conversation.id ? 'active' : ''} ${unreadCount > 0 ? 'has-unread' : ''}`}
+            title={`${member?.display_name || 'Nexora member'}${unreadCount > 0 ? ` · ${unreadCount} unread` : ''}`}
+            aria-label={`Open DM with ${member?.display_name || 'Nexora member'}${unreadCount > 0 ? `, ${unreadCount} unread messages` : ''}`}
+            onClick={() => {
+              setHomeMode(true)
+              setMainView('dm')
+              setDmTab(conversation.status === 'pending' && conversation.requested_by !== session.user.id ? 'requests' : 'messages')
+              setActiveDm(conversation)
+            }}
+          >
+            <Avatar name={member?.display_name || 'Nexora member'} url={member?.avatar_url} className="dm-rail-avatar"/>
+            {unreadCount > 0 && <i className="dm-rail-unread">{unreadCount > 99 ? '99+' : unreadCount}</i>}
+          </button>
+        })}
+      </div>}
+      <div className="rail-divider"/>
       {communities.map((community, index) => <button key={community.id} className={`server-icon ${!homeMode && activeCommunityId === community.id ? 'selected' : ''}`} title={community.name} onClick={() => { setHomeMode(false); setActiveCommunityId(community.id); setMainView('channels') }}>{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'N').slice(0, 1).toUpperCase()}</button>)}<button className="add-server" title="Add a community" onClick={() => { setCommunityMode('create'); setCommunityModal(true) }}><Plus size={20}/></button><button className="explore" title="Explore communities" onClick={() => setNotice('Community discovery is coming soon')}><MessageCircle size={19}/></button>
       <div className="rail-bottom"><button onClick={() => setNotice('Nexora support is coming soon')}><CircleHelp size={18}/></button></div>
     </aside>
