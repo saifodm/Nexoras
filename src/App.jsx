@@ -2587,12 +2587,11 @@ export default function App() {
     if (!senderId || senderId === session?.user?.id) return
     const messageText = String(row.content || '')
     const ownDisplayName = String(profile?.display_name || '').trim()
-    const isMention = !isDm && Boolean(ownDisplayName) && new RegExp(`(^|\\s)@${ownDisplayName.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\    const isDm = kind === 'dm'
+    const isMention = !isDm && Boolean(ownDisplayName) && messageText.toLowerCase().includes(`@${ownDisplayName.toLowerCase()}`)
     const senderId = isDm ? row.sender_id : row.user_id
     if (!senderId || senderId === session?.user?.id) return
     if (isDm ? !notificationSettings.directMessages : !notificationSettings.serverMessages) return')}(?=$|\\s|[,.!?])`, 'i').test(messageText)
     if (isDm ? !notificationSettings.directMessages : (!notificationSettings.serverMessages && !(isMention && notificationSettings.mentions))) return
-    if (isMention && !notificationSettings.mentions && !notificationSettings.serverMessages) return
     const isCurrentConversation = isDm
       ? activeDm?.id === row.conversation_id && mainView !== 'voice-settings'
       : activeChannel === row.channel_id && mainView !== 'voice-settings'
