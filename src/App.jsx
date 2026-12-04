@@ -5920,7 +5920,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </div> : joinedVoiceChannelId && voicePresenceStatus === 'connected'
               ? <ScreenSharePanel roomId={joinedVoiceChannelId} members={voiceMembers} userId={session?.user?.id} signalChannel={voicePresenceChannelRef.current} openPickerRef={screenShareOpenPickerRef} openPickerPendingRef={screenSharePickerPendingRef} onLiveSharesChange={handleVoiceLiveSharesChange} onLiveUsersChange={handleVoiceLiveUsersChange}/>
               : <div className="nexora-voice-stage-empty"><span><Headphones size={30}/></span><strong>{activeVoiceChannel?.name || 'Choose a voice room'}</strong><p>{activeVoiceChannel ? 'Connecting to voice…' : 'Choose a voice room from the sidebar to connect.'}</p></div>}
-            {voiceMembers.length > 0 && <div className="nexora-voice-participant-grid">
+            {!isActiveStageChannel && voiceMembers.length > 0 && <div className="nexora-voice-participant-grid">
               {voiceMembers.map(member => <div className={`nexora-voice-participant-card ${member.is_speaking ? 'is-speaking' : ''}`} key={member.user_id}>
                 <span className="nexora-voice-participant-avatar"><Avatar name={member.display_name} url={member.avatar_url}/></span>
                 <strong>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</strong>
