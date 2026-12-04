@@ -357,6 +357,8 @@ export default function App() {
   const [voiceChatMessages, setVoiceChatMessages] = useState([])
   const [voiceChatDraft, setVoiceChatDraft] = useState('')
   const [voiceChatBusy, setVoiceChatBusy] = useState(false)
+  const [stageParticipants, setStageParticipants] = useState([])
+  const [stageActionBusy, setStageActionBusy] = useState(false)
   const voiceChatMessagesEndRef = useRef(null)
   const [joinedVoiceChannelId, setJoinedVoiceChannelId] = useState(null)
   const screenShareOpenPickerRef = useRef(null)
@@ -868,8 +870,8 @@ export default function App() {
       setCommunityMemberIds((membershipData || []).map(member => member.user_id))
       const channelRows = data || []
       setChannels(channelRows)
-      const textRows = channelRows.filter(channel => channel.type !== 'voice')
-      const voiceRows = channelRows.filter(channel => channel.type === 'voice')
+      const textRows = channelRows.filter(channel => !['voice', 'stage'].includes(channel.type))
+      const voiceRows = channelRows.filter(channel => ['voice', 'stage'].includes(channel.type))
       setActiveChannel(current => current && textRows.some(channel => channel.id === current) ? current : textRows[0]?.id || null)
       setActiveVoiceChannelId(current => current && voiceRows.some(channel => channel.id === current) ? current : voiceRows[0]?.id || null)
     }
@@ -2281,13 +2283,13 @@ export default function App() {
     e.preventDefault()
     const name = newChannel.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-')
     if (!name || !activeCommunityId) return
-    const channelType = newChannelType === 'voice' ? 'voice' : 'text'
+    const channelType = ['voice', 'stage'].includes(newChannelType) ? newChannelType : 'text'
     const { data, error } = await supabase.from('channels').insert({ name, type: channelType, created_by: session.user.id, community_id: activeCommunityId }).select().single()
     if (error) setNotice(`Could not create channel: ${error.message}`)
     else {
       setChannels(prev => [...prev, { ...data, type: data.type || channelType }])
       if (serverSettingsTab !== 'channels') {
-        if (channelType === 'voice') {
+        if (channelType === 'voice' || channelType === 'stage') {
           setActiveVoiceChannelId(data.id)
           setMainView('voice-room')
         } else {
@@ -2298,7 +2300,7 @@ export default function App() {
       setNewChannel('')
       setNewChannelType('text')
       setModal(false)
-      setNotice(`${channelType === 'voice' ? 'Voice room' : 'Text channel'} #${name} created`)
+      setNotice(`${channelType === 'stage' ? 'Stage channel' : channelType === 'voice' ? 'Voice room' : 'Text channel'} #${name} created`)
     }
   }
 
@@ -3696,7 +3698,7 @@ export default function App() {
   }
 
   async function joinVoiceRoom(channel = activeVoiceChannel) {
-    if (!channel || channel.type !== 'voice' || !session?.user?.id) return
+    if (!channel || !['voice', 'stage'].includes(channel.type) || !session?.user?.id) return
     if (joinedVoiceChannelId === channel.id || voiceJoinInProgressRef.current) return
 
     playVoiceMembershipSound('join')
@@ -3704,9 +3706,10 @@ export default function App() {
     // Prevent rapid room clicks from starting overlapping microphone requests.
     voiceJoinInProgressRef.current = true
     const joinAttempt = ++voiceJoinAttemptRef.current
-    voiceMicMutedRef.current = false
+    const stageStartsMuted = channel.type === 'stage'
+    voiceMicMutedRef.current = stageStartsMuted
     voiceDeafenedRef.current = false
-    setVoiceMicMuted(false)
+    setVoiceMicMuted(stageStartsMuted)
     setVoiceDeafened(false)
     voiceJoinedAtRef.current = new Date().toISOString()
 
@@ -3733,6 +3736,7 @@ export default function App() {
       voiceRawStreamRef.current = capture.rawStream
       voiceInputAudioContextRef.current = capture.context
       voiceInputGainRef.current = capture.gain
+      capture.stream?.getAudioTracks().forEach(track => { track.enabled = !stageStartsMuted })
       setVoiceLocalStream(current => {
         current?.getTracks().forEach(track => track.stop())
         return capture.stream
@@ -3752,7 +3756,7 @@ export default function App() {
   }
 
   function openVoiceChannel(channel) {
-    if (!channel || channel.type !== 'voice') return
+    if (!channel || !['voice', 'stage'].includes(channel.type)) return
     setActiveVoiceChannelId(channel.id)
     setMainView('voice-room')
     if (joinedVoiceChannelId !== channel.id) joinVoiceRoom(channel)
@@ -3787,6 +3791,10 @@ export default function App() {
   }
 
   function toggleVoiceMic() {
+    if (activeVoiceChannel?.type === 'stage' && stageParticipants.find(item => item.user_id === session?.user?.id)?.role !== 'speaker') {
+      setNotice('You are in the audience. Raise your hand and wait for a moderator to invite you to speak.')
+      return
+    }
     // Refs provide an immediate source of truth for rapid consecutive clicks.
     if (voiceDeafenedRef.current) return
     const nextMuted = !voiceMicMutedRef.current
@@ -3929,9 +3937,11 @@ export default function App() {
     (m.profiles?.display_name || '').toLowerCase().includes(search.toLowerCase())
   ), [messages, search])
   const activeChannelName = channels.find(c => c.id === activeChannel)?.name || 'general'
-  const activeVoiceChannel = channels.find(channel => channel.id === activeVoiceChannelId && channel.type === 'voice') || null
-  const textChannels = channels.filter(channel => channel.type !== 'voice')
-  const voiceChannels = channels.filter(channel => channel.type === 'voice')
+  const activeVoiceChannel = channels.find(channel => channel.id === activeVoiceChannelId && ['voice', 'stage'].includes(channel.type)) || null
+  const textChannels = channels.filter(channel => !['voice', 'stage'].includes(channel.type))
+  const voiceChannels = channels.filter(channel => ['voice', 'stage'].includes(channel.type))
+  const isActiveStageChannel = activeVoiceChannel?.type === 'stage'
+  const myStageParticipant = stageParticipants.find(item => item.user_id === session?.user?.id) || null
   const activeCommunity = communities.find(c => c.id === activeCommunityId)
   const isCommunityOwnerOrGlobalOwner = Boolean(activeCommunity && (activeCommunity.owner_id === session?.user?.id || userRole === 'owner'))
   const premiumMembershipActive = premiumMembership?.status === 'active' && (!premiumMembership.expires_at || new Date(premiumMembership.expires_at).getTime() > Date.now())
@@ -3948,6 +3958,69 @@ export default function App() {
     .filter(role => myCommunityRoleIds.includes(role.id))
     .sort((a, b) => (Number(b.position) || 0) - (Number(a.position) || 0))[0] || null
   const canManageCommunityRoles = Boolean(isCommunityOwnerOrGlobalOwner || (myHighestCommunityRole?.permissions?.manage_roles === true))
+
+  const canModerateStage = Boolean(isCommunityOwnerOrGlobalOwner || ['owner', 'admin', 'moderator'].includes(userRole) || myHighestCommunityRole?.permissions?.manage_channels === true)
+
+  useEffect(() => {
+    const channelId = isActiveStageChannel ? activeVoiceChannel?.id : null
+    if (!channelId || joinedVoiceChannelId !== channelId || !session?.user?.id) {
+      setStageParticipants([])
+      return
+    }
+    let cancelled = false
+    let realtimeChannel = null
+    async function connectStageRoster() {
+      const { error: joinError } = await supabase.rpc('nexora_stage_join', { _channel_id: channelId })
+      if (cancelled) return
+      if (joinError) { setNotice(`Could not join the stage: ${joinError.message}`); return }
+      const { data, error } = await supabase.from('stage_participants').select('channel_id, user_id, role, hand_raised, updated_at').eq('channel_id', channelId)
+      if (cancelled) return
+      if (error) { setNotice(`Could not load stage participants: ${error.message}`); return }
+      setStageParticipants(data || [])
+      realtimeChannel = supabase.channel(`stage-roster:${channelId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'stage_participants', filter: `channel_id=eq.${channelId}` }, payload => {
+          setStageParticipants(current => {
+            if (payload.eventType === 'DELETE') return current.filter(item => item.user_id !== payload.old.user_id)
+            const next = payload.new
+            return [...current.filter(item => item.user_id !== next.user_id), next]
+          })
+        }).subscribe()
+    }
+    connectStageRoster()
+    return () => {
+      cancelled = true
+      if (realtimeChannel) supabase.removeChannel(realtimeChannel)
+      supabase.rpc('nexora_stage_leave', { _channel_id: channelId })
+    }
+  }, [isActiveStageChannel, activeVoiceChannel?.id, joinedVoiceChannelId, session?.user?.id])
+
+  useEffect(() => {
+    if (!isActiveStageChannel || joinedVoiceChannelId !== activeVoiceChannel?.id) return
+    const participant = stageParticipants.find(item => item.user_id === session?.user?.id)
+    if (!participant || participant.role !== 'speaker') {
+      voiceMicMutedRef.current = true
+      setVoiceMicMuted(true)
+      voiceLocalStream?.getAudioTracks().forEach(track => { track.enabled = false })
+      applyVoiceMemberStatus({ user_id: session?.user?.id, mic_muted: true, deafened: voiceDeafenedRef.current, is_speaking: false }, joinedVoiceChannelId)
+    }
+  }, [isActiveStageChannel, activeVoiceChannel?.id, joinedVoiceChannelId, stageParticipants, session?.user?.id, voiceLocalStream])
+
+  async function toggleStageHand() {
+    if (!activeVoiceChannel?.id || !myStageParticipant || stageActionBusy) return
+    setStageActionBusy(true)
+    const { error } = await supabase.rpc('nexora_stage_raise_hand', { _channel_id: activeVoiceChannel.id, _raised: !myStageParticipant.hand_raised })
+    setStageActionBusy(false)
+    if (error) setNotice(`Could not update your hand: ${error.message}`)
+  }
+
+  async function setStageSpeaker(userId, role) {
+    if (!activeVoiceChannel?.id || !canModerateStage || !userId || stageActionBusy) return
+    setStageActionBusy(true)
+    const { error } = await supabase.rpc('nexora_stage_set_role', { _channel_id: activeVoiceChannel.id, _target_user_id: userId, _role: role })
+    setStageActionBusy(false)
+    if (error) setNotice(`Could not update stage role: ${error.message}`)
+  }
+
   const canViewAuditLog = Boolean(isCommunityOwnerOrGlobalOwner || communityRoles.some(role => myCommunityRoleIds.includes(role.id) && role.permissions?.view_audit_log === true))
   const canManageAutomod = Boolean(isCommunityOwnerOrGlobalOwner || userRole === 'admin')
 
@@ -5168,8 +5241,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         {textChannels.map(c => <button key={c.id} className={`channel-link ${activeChannel === c.id && mainView === 'channels' ? 'active' : ''}`} onClick={() => { setMainView('channels'); setActiveChannel(c.id) }} onContextMenu={event => { event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ channel: c, x, y }) }}><Hash size={17}/>{c.name}</button>)}
         {!textChannels.length && <div className="empty-sidebar">No text channels yet.</div>}
         <div className="sidebar-section voice-title"><span>VOICE ROOMS</span><button title="Create voice room" onClick={() => { setNewChannelType('voice'); setModal(true) }}><Plus size={16}/></button></div>
-        {voiceChannels.map(c => <div className="nexora-sidebar-voice-group" key={c.id}>
-          <button className={`channel-link voice-channel-link ${activeVoiceChannelId === c.id && mainView === 'voice-room' ? 'active' : ''}`} onClick={() => openVoiceChannel(c)} onContextMenu={event => { event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ channel: c, x, y }) }}><Headphones size={17}/><span className="nexora-sidebar-voice-name">{c.name}</span>{(joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length) > 0 && <span className="nexora-sidebar-voice-count">{joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length}</span>}</button>
+        {voiceChannels.map(c => <div className={`nexora-sidebar-voice-group ${c.type === 'stage' ? 'is-stage-channel' : ''}`} key={c.id}>
+          <button className={`channel-link voice-channel-link ${activeVoiceChannelId === c.id && mainView === 'voice-room' ? 'active' : ''}`} onClick={() => openVoiceChannel(c)} onContextMenu={event => { event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ channel: c, x, y }) }}>{c.type === 'stage' ? <AudioLines size={17}/> : <Headphones size={17}/>}<span className="nexora-sidebar-voice-name">{c.name}</span>{(joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length) > 0 && <span className="nexora-sidebar-voice-count">{joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length}</span>}</button>
           {(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).length > 0 && <div className="nexora-sidebar-voice-members">{(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).map(member => {
             const liveStream = joinedVoiceChannelId === c.id ? voiceLiveShares[member.user_id] : null
             const isLive = joinedVoiceChannelId === c.id && voiceLiveUsers[member.user_id]
@@ -5650,17 +5723,17 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Channels</h1><p>Create, organize, and edit this community's text channels and voice rooms.</p></div>
             <form className="nexora-channel-settings-create" onSubmit={createChannel}>
               <input value={newChannel} onChange={event => setNewChannel(event.target.value)} placeholder="New channel name" maxLength={40} required />
-              <NexoraSelect value={newChannelType} onChange={setNewChannelType} options={[{ value: 'text', label: 'Text channel' }, { value: 'voice', label: 'Voice room' }]} ariaLabel="New channel type" />
+              <NexoraSelect value={newChannelType} onChange={setNewChannelType} options={[{ value: 'text', label: 'Text channel' }, { value: 'voice', label: 'Voice room' }, { value: 'stage', label: 'Stage channel' }]} ariaLabel="New channel type" />
               <button type="submit" disabled={!newChannel.trim()}>Create channel</button>
             </form>
             <div className="nexora-channel-settings-list">
               {[...channels].sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0) || new Date(a.created_at || 0) - new Date(b.created_at || 0)).map(channel => <article className="nexora-channel-settings-card" key={channel.id}>
-                <div className="nexora-channel-settings-title"><span>{channel.type === 'voice' ? <Volume2 size={16}/> : <Hash size={16}/>}</span><strong>{channel.name}</strong><small>{channel.type === 'voice' ? 'VOICE' : 'TEXT'}</small></div>
+                <div className="nexora-channel-settings-title"><span>{channel.type === 'stage' ? <AudioLines size={16}/> : channel.type === 'voice' ? <Volume2 size={16}/> : <Hash size={16}/>}</span><strong>{channel.name}</strong><small>{channel.type === 'stage' ? 'STAGE' : channel.type === 'voice' ? 'VOICE' : 'TEXT'}</small></div>
                 <label>CHANNEL NAME<input value={channel.name} maxLength={40} onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, name: event.target.value } : item))}/></label>
                 <label>DESCRIPTION<textarea value={channel.description || ''} maxLength={500} rows={2} placeholder="What is this channel for?" onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, description: event.target.value } : item))}/></label>
                 <div className="nexora-channel-settings-controls">
-                  <label>TYPE<NexoraSelect value={channel.type} disabled={channel.id === activeChannel || channel.id === activeVoiceChannelId || channel.id === joinedVoiceChannelId} onChange={value => setChannels(current => current.map(item => item.id === channel.id ? { ...item, type: value } : item))} options={[{ value: 'text', label: 'Text' }, { value: 'voice', label: 'Voice' }]} ariaLabel={`Type for ${channel.name}`}/></label>
-                  {channel.type === 'voice' && <label>USER LIMIT<input type="number" min="0" max="99" value={channel.user_limit ?? 0} onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, user_limit: event.target.value } : item))}/></label>}
+                  <label>TYPE<NexoraSelect value={channel.type} disabled={channel.id === activeChannel || channel.id === activeVoiceChannelId || channel.id === joinedVoiceChannelId} onChange={value => setChannels(current => current.map(item => item.id === channel.id ? { ...item, type: value } : item))} options={[{ value: 'text', label: 'Text' }, { value: 'voice', label: 'Voice' }, { value: 'stage', label: 'Stage' }]} ariaLabel={`Type for ${channel.name}`}/></label>
+                  {['voice', 'stage'].includes(channel.type) && <label>USER LIMIT<input type="number" min="0" max="99" value={channel.user_limit ?? 0} onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, user_limit: event.target.value } : item))}/></label>}
                   <label>ORDER<input type="number" min="0" value={channel.position ?? 0} onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, position: event.target.value } : item))}/></label>
                 </div>
                 <div className="nexora-channel-settings-actions"><button type="button" onClick={() => saveManagedChannel(channel)} disabled={channelSettingsSavingId === channel.id}>{channelSettingsSavingId === channel.id ? 'Saving…' : 'Save channel'}</button><button type="button" className="danger" onClick={() => deleteManagedChannel(channel)}>Delete</button></div>
@@ -5838,7 +5911,13 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         <header className="chat-header"><div className="channel-heading"><Headphones size={20}/><strong>{activeVoiceChannel?.name || 'Voice room'}</strong><span className="header-separator"/><span className="channel-description">Voice channel · {activeCommunity?.name || 'Community'}</span></div><div className="header-actions"><button title="Members" onClick={() => setNotice(`${onlineCount} member${onlineCount === 1 ? '' : 's'} online`)}><Users size={19}/></button></div></header>
         <div className="nexora-voice-room-layout">
           <div className="nexora-voice-room-page nexora-discord-voice-room">
-            {joinedVoiceChannelId && voicePresenceStatus === 'connected'
+            {activeVoiceChannel?.type === 'stage' ? <div className="nexora-stage-room">
+              <div className="nexora-stage-hero"><div className="nexora-stage-live-mark"><AudioLines size={20}/></div><div><span>LIVE STAGE</span><h2>{activeVoiceChannel.name}</h2><p>{activeVoiceChannel.description || 'A place for the community to listen, discuss and share ideas.'}</p></div><div className="nexora-stage-count"><strong>{stageParticipants.length}</strong><span>IN STAGE</span></div></div>
+              <section className="nexora-stage-section"><div className="nexora-stage-section-heading"><div><span>ON THE STAGE</span><h3>Speakers</h3></div><small>{stageParticipants.filter(item => item.role === 'speaker').length} speakers</small></div><div className="nexora-stage-speakers">{stageParticipants.filter(item => item.role === 'speaker').map(item => { const member = allMembers.find(person => person.id === item.user_id) || {}; return <article className="nexora-stage-speaker" key={item.user_id}><Avatar name={member.display_name || 'Nexora member'} url={member.avatar_url}/><strong>{member.display_name || 'Nexora member'}{item.user_id === session?.user?.id ? ' (You)' : ''}</strong><span>{item.user_id === session?.user?.id && voiceIsSpeaking ? 'Speaking' : 'Speaker'}</span>{canModerateStage && item.user_id !== session?.user?.id && <button type="button" disabled={stageActionBusy} onClick={() => setStageSpeaker(item.user_id, 'audience')}>Move to audience</button>}</article> })}{!stageParticipants.some(item => item.role === 'speaker') && <div className="nexora-stage-empty">No speakers yet. A moderator can invite someone onto the stage.</div>}</div></section>
+              <section className="nexora-stage-section"><div className="nexora-stage-section-heading"><div><span>LISTENING IN</span><h3>Audience</h3></div><small>{stageParticipants.filter(item => item.role !== 'speaker').length} listeners</small></div><div className="nexora-stage-audience">{stageParticipants.filter(item => item.role !== 'speaker').map(item => { const member = allMembers.find(person => person.id === item.user_id) || {}; return <article key={item.user_id}><Avatar name={member.display_name || 'Nexora member'} url={member.avatar_url}/><span><strong>{member.display_name || 'Nexora member'}{item.user_id === session?.user?.id ? ' (You)' : ''}</strong>{item.hand_raised && <small>Hand raised</small>}</span>{canModerateStage && <button type="button" disabled={stageActionBusy} onClick={() => setStageSpeaker(item.user_id, 'speaker')}>Invite to speak</button>}</article> })}{!stageParticipants.some(item => item.role !== 'speaker') && <div className="nexora-stage-empty">The audience is empty. Join the stage to listen.</div>}</div></section>
+              {joinedVoiceChannelId === activeVoiceChannel.id && voicePresenceStatus === 'connected' && <div className="nexora-stage-actions">{myStageParticipant?.role === 'speaker' ? <span>You are a speaker. Your microphone is available when you unmute.</span> : <><span>{myStageParticipant?.hand_raised ? 'Your hand is raised. Please wait for a moderator.' : 'Want to speak? Raise your hand and wait for an invitation.'}</span><button type="button" disabled={stageActionBusy || !myStageParticipant} onClick={toggleStageHand}>{stageActionBusy ? 'Updating…' : myStageParticipant?.hand_raised ? 'Lower hand' : 'Raise hand'}</button></>}</div>}
+              {joinedVoiceChannelId !== activeVoiceChannel.id && <div className="nexora-stage-actions"><span>Connect to listen to this stage.</span><button type="button" onClick={() => openVoiceChannel(activeVoiceChannel)}>Join stage</button></div>}
+            </div> : joinedVoiceChannelId && voicePresenceStatus === 'connected'
               ? <ScreenSharePanel roomId={joinedVoiceChannelId} members={voiceMembers} userId={session?.user?.id} signalChannel={voicePresenceChannelRef.current} openPickerRef={screenShareOpenPickerRef} openPickerPendingRef={screenSharePickerPendingRef} onLiveSharesChange={handleVoiceLiveSharesChange} onLiveUsersChange={handleVoiceLiveUsersChange}/>
               : <div className="nexora-voice-stage-empty"><span><Headphones size={30}/></span><strong>{activeVoiceChannel?.name || 'Choose a voice room'}</strong><p>{activeVoiceChannel ? 'Connecting to voice…' : 'Choose a voice room from the sidebar to connect.'}</p></div>}
             {voiceMembers.length > 0 && <div className="nexora-voice-participant-grid">
@@ -6736,6 +6815,6 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
     </div>}
 
     {communityModal && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setCommunityModal(false) }}><form className="modal nexora-community-modal" onSubmit={communityMode === 'create' ? createCommunity : joinCommunity}><button type="button" className="modal-close" onClick={() => setCommunityModal(false)}><X size={18}/></button><div className="modal-icon"><MessageCircle size={21}/></div><h2>{communityMode === 'create' ? 'Create a community' : 'Join a community'}</h2><p>{communityMode === 'create' ? 'Give your new community a name. You can invite people after creating it.' : 'Paste a Nexora invite link or invitation code to join.'}</p><div className="nexora-community-tabs"><button type="button" className={communityMode === 'create' ? 'active' : ''} onClick={() => setCommunityMode('create')}>Create</button><button type="button" className={communityMode === 'join' ? 'active' : ''} onClick={() => setCommunityMode('join')}>Join</button></div>{communityMode === 'create' ? <><label>COMMUNITY NAME</label><input autoFocus value={communityName} onChange={e => setCommunityName(e.target.value)} placeholder="e.g. Gaming Lounge" maxLength={50}/></> : <><label>INVITE LINK OR CODE</label><input autoFocus value={inviteInput} onChange={e => setInviteInput(e.target.value)} placeholder="nexora://invite/… or paste code"/></>}<div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setCommunityModal(false)}>Cancel</button><button type="submit" className="create-button" disabled={communityBusy || !(communityMode === 'create' ? communityName.trim().length >= 2 : inviteInput.trim())}>{communityBusy ? 'Please wait…' : communityMode === 'create' ? 'Create community' : 'Join community'}</button></div></form></div>}
-    {modal && <div className="modal-backdrop" onMouseDown={e => {if(e.target === e.currentTarget)setModal(false)}}><form className="modal nexora-channel-create-modal" onSubmit={createChannel}><button type="button" className="modal-close" onClick={() => setModal(false)}><X size={18}/></button><div className="modal-icon">{newChannelType === 'voice' ? <Headphones size={21}/> : <Hash size={21}/>}</div><h2>Create a {newChannelType === 'voice' ? 'voice room' : 'text channel'}</h2><p>{newChannelType === 'voice' ? 'Create a room where community members will be able to talk together.' : 'Add a text channel that community members can use to chat.'}</p><label>CHANNEL TYPE</label><NexoraSelect ariaLabel="Channel type" value={newChannelType} onChange={setNewChannelType} options={[{ value: "text", label: "Text channel" }, { value: "voice", label: "Voice room" }]}/><label>CHANNEL NAME</label><input autoFocus value={newChannel} onChange={e => setNewChannel(e.target.value)} placeholder={newChannelType === 'voice' ? 'e.g. Lounge' : 'e.g. announcements'} maxLength={40}/><div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setModal(false)}>Cancel</button><button type="submit" className="create-button" disabled={!newChannel.trim()}><Plus size={16}/> Create</button></div></form></div>}
+    {modal && <div className="modal-backdrop" onMouseDown={e => {if(e.target === e.currentTarget)setModal(false)}}><form className="modal nexora-channel-create-modal" onSubmit={createChannel}><button type="button" className="modal-close" onClick={() => setModal(false)}><X size={18}/></button><div className="modal-icon">{newChannelType === 'stage' ? <AudioLines size={21}/> : newChannelType === 'voice' ? <Headphones size={21}/> : <Hash size={21}/>}</div><h2>Create a {newChannelType === 'voice' ? 'voice room' : 'text channel'}</h2><p>{newChannelType === 'voice' ? 'Create a room where community members will be able to talk together.' : 'Add a text channel that community members can use to chat.'}</p><label>CHANNEL TYPE</label><NexoraSelect ariaLabel="Channel type" value={newChannelType} onChange={setNewChannelType} options={[{ value: "text", label: "Text channel" }, { value: "voice", label: "Voice room" }]}/><label>CHANNEL NAME</label><input autoFocus value={newChannel} onChange={e => setNewChannel(e.target.value)} placeholder={newChannelType === 'voice' ? 'e.g. Lounge' : 'e.g. announcements'} maxLength={40}/><div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setModal(false)}>Cancel</button><button type="submit" className="create-button" disabled={!newChannel.trim()}><Plus size={16}/> Create</button></div></form></div>}
   </main>
 }
