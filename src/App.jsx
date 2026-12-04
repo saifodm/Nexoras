@@ -5073,13 +5073,22 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                     </div>
                     <div className="nexora-profile-identity">
                       <h2>{editDisplayName || profile?.display_name || 'Your profile'}</h2>
-                      <p className="nexora-profile-user-tag">{userTagLabel(profile?.user_tag)} · Nexora member</p>
+                      <p className="nexora-profile-user-tag">{renderMemberBadge(session.user.id)}{userTagLabel(profile?.user_tag)} · Nexora member</p>
                       {editCustomStatus.trim() && <p className="nexora-profile-editor-custom-status">{editCustomStatus}</p>}
                     </div>
                     <div className="nexora-profile-divider"/>
-                    <div className="nexora-profile-section"><h3>ABOUT ME</h3><p className="nexora-profile-about">{editAboutMe.trim() || 'Part of the Nexora community.'}</p></div>
-                    {editFavoriteGames.split(',').map(game => game.trim()).filter(Boolean).slice(0, 5).length > 0 && <div className="nexora-profile-section"><h3>FAVORITE GAMES</h3><div className="nexora-profile-showcase-tags">{editFavoriteGames.split(',').map(game => game.trim()).filter(Boolean).slice(0, 5).map(game => <span key={game}>{game}</span>)}</div></div>}
-                    {editFavoriteActivities.split(',').map(activity => activity.trim()).filter(Boolean).slice(0, 5).length > 0 && <div className="nexora-profile-section"><h3>FAVORITE ACTIVITIES</h3><div className="nexora-profile-showcase-tags">{editFavoriteActivities.split(',').map(activity => activity.trim()).filter(Boolean).slice(0, 5).map(activity => <span key={activity}>{activity}</span>)}</div></div>}
+                    {editShowcaseOrder.map(section => {
+                      if (section === 'about') return <div className="nexora-profile-section" key="about"><h3>ABOUT ME</h3><p className="nexora-profile-about">{editAboutMe.trim() || 'Part of the Nexora community.'}</p></div>
+                      if (section === 'games') {
+                        const games = editFavoriteGames.split(',').map(game => game.trim()).filter(Boolean).slice(0, 5)
+                        return games.length > 0 ? <div className="nexora-profile-section" key="games"><h3>FAVORITE GAMES</h3><div className="nexora-profile-showcase-tags">{games.map(game => <span key={game}>{game}</span>)}</div></div> : null
+                      }
+                      if (section === 'activities') {
+                        const activities = editFavoriteActivities.split(',').map(activity => activity.trim()).filter(Boolean).slice(0, 5)
+                        return activities.length > 0 ? <div className="nexora-profile-section" key="activities"><h3>FAVORITE ACTIVITIES</h3><div className="nexora-profile-showcase-tags">{activities.map(activity => <span key={activity}>{activity}</span>)}</div></div> : null
+                      }
+                      return null
+                    })}
                   </div>
                 </div>
               </section>
