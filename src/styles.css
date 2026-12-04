@@ -7130,3 +7130,178 @@ body { font-size: 13px; }
 @media(max-width:520px){.nexora-server-invite-content{padding:22px 16px 10px}.nexora-server-invite-link-area{padding:16px}.nexora-server-invite-content h2{font-size:17px}}
 
 .nexora-message-invite-link{display:inline-flex;align-items:center;margin:0 3px;padding:3px 9px;border:0;border-radius:6px;background:#5865f2;color:#fff;font-size:12px;font-weight:700;cursor:pointer}.nexora-message-invite-link:hover{background:#4752c4}
+
+
+/* Nexora voice room visual refresh — presentation only; voice behavior stays in App.jsx. */
+.nexora-discord-voice-room {
+  position: relative;
+  gap: 22px;
+  padding: clamp(18px, 3vw, 34px);
+  background:
+    radial-gradient(ellipse at 50% -12%, rgba(116, 86, 230, .2), transparent 48%),
+    radial-gradient(ellipse at 100% 100%, rgba(49, 91, 158, .1), transparent 42%),
+    #111218;
+}
+.nexora-discord-voice-room .nexora-screen-share-panel {
+  overflow: hidden;
+  border: 1px solid rgba(164, 145, 226, .18);
+  border-radius: 20px;
+  background: rgba(18, 19, 29, .92);
+  box-shadow: 0 18px 55px rgba(0, 0, 0, .22);
+}
+.nexora-discord-voice-room .nexora-screen-share-heading {
+  min-height: 48px;
+  padding: 8px 14px;
+}
+.nexora-discord-voice-room .nexora-live-stream-card {
+  border-color: rgba(174, 158, 232, .2);
+  border-radius: 17px;
+}
+.nexora-discord-voice-room .nexora-voice-stage-empty {
+  min-height: clamp(260px, 42vh, 430px);
+  gap: 15px;
+  padding: 36px 22px;
+  border: 1px solid rgba(164, 145, 226, .2);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(113, 81, 211, .2), transparent 54%),
+    linear-gradient(145deg, #191827, #12131c 72%);
+}
+.nexora-discord-voice-room .nexora-voice-stage-empty > span {
+  width: 78px;
+  height: 78px;
+  border: 1px solid rgba(190, 171, 255, .24);
+  border-radius: 24px;
+  background: linear-gradient(145deg, rgba(132, 99, 231, .24), rgba(75, 58, 133, .18));
+  box-shadow: 0 12px 38px rgba(95, 65, 190, .16), inset 0 1px rgba(255,255,255,.08);
+}
+.nexora-discord-voice-room .nexora-voice-stage-empty strong {
+  font-size: clamp(18px, 2vw, 23px);
+  letter-spacing: -.035em;
+}
+.nexora-discord-voice-room .nexora-voice-stage-empty p {
+  max-width: 360px;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.nexora-discord-voice-room .nexora-voice-participant-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 14px;
+  width: 100%;
+}
+.nexora-discord-voice-room .nexora-voice-participant-card {
+  min-height: 166px;
+  gap: 11px;
+  padding: 20px 14px 18px;
+  overflow: hidden;
+  border: 1px solid rgba(160, 145, 210, .16);
+  border-radius: 19px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(130, 103, 210, .12), transparent 65%),
+    linear-gradient(155deg, rgba(31, 29, 45, .98), rgba(20, 20, 31, .98));
+  box-shadow: 0 9px 26px rgba(0, 0, 0, .14);
+  transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.nexora-discord-voice-room .nexora-voice-participant-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(176, 154, 244, .34);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .22);
+}
+.nexora-discord-voice-room .nexora-voice-participant-card.is-speaking {
+  border-color: rgba(75, 220, 148, .72);
+  background:
+    radial-gradient(circle at 50% 34%, rgba(61, 190, 126, .12), transparent 55%),
+    linear-gradient(155deg, rgba(29, 39, 43, .98), rgba(19, 25, 30, .98));
+  box-shadow: 0 0 0 1px rgba(75, 220, 148, .16), 0 0 28px rgba(75, 220, 148, .09);
+}
+.nexora-discord-voice-room .nexora-voice-participant-avatar {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border: 2px solid rgba(175, 153, 241, .24);
+  border-radius: 50%;
+  background: rgba(116, 87, 190, .12);
+  box-shadow: 0 0 0 6px rgba(137, 111, 211, .06);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.nexora-discord-voice-room .nexora-voice-participant-card.is-speaking .nexora-voice-participant-avatar {
+  border-color: #54df9a;
+  box-shadow: 0 0 0 5px rgba(84, 223, 154, .1), 0 0 24px rgba(84, 223, 154, .18);
+}
+.nexora-discord-voice-room .nexora-voice-participant-avatar .avatar {
+  width: 62px;
+  height: 62px;
+  font-size: 21px;
+}
+.nexora-discord-voice-room .nexora-voice-participant-card > strong {
+  max-width: calc(100% - 12px);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.nexora-discord-voice-room .nexora-voice-participant-flags {
+  right: 13px;
+  bottom: 13px;
+  gap: 8px;
+  color: #b8aecf;
+}
+.nexora-discord-voice-room .nexora-voice-participant-card > .nexora-live-badge {
+  top: 12px;
+  right: 12px;
+}
+.nexora-discord-voice-room .nexora-voice-bottom-dock {
+  position: sticky;
+  bottom: 8px;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(177, 158, 235, .2);
+  border-radius: 20px;
+  background: rgba(25, 24, 37, .88);
+  box-shadow: 0 18px 45px rgba(0, 0, 0, .4), inset 0 1px rgba(255,255,255,.045);
+  backdrop-filter: blur(22px) saturate(140%);
+}
+.nexora-discord-voice-room .nexora-voice-bottom-dock button {
+  width: 50px;
+  height: 50px;
+  border: 1px solid rgba(189, 175, 228, .08);
+  background: rgba(76, 67, 103, .34);
+  color: #e8e1fa;
+  transition: transform .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.nexora-discord-voice-room .nexora-voice-bottom-dock button:hover {
+  transform: translateY(-2px);
+  background: rgba(103, 85, 151, .62);
+  box-shadow: 0 7px 18px rgba(0, 0, 0, .22);
+}
+.nexora-discord-voice-room .nexora-voice-bottom-dock button.is-active {
+  border-color: rgba(255, 131, 151, .18);
+  background: rgba(166, 61, 82, .28);
+  color: #ffb6c3;
+}
+.nexora-discord-voice-room .nexora-voice-bottom-dock button.share-control {
+  border-color: rgba(176, 154, 255, .18);
+  background: linear-gradient(145deg, #7655df, #5b42b9);
+  color: #fff;
+}
+.nexora-discord-voice-room .nexora-voice-bottom-dock button.disconnect-control {
+  border-color: rgba(255, 132, 145, .2);
+  background: linear-gradient(145deg, #d94d61, #b9344d);
+  color: #fff;
+}
+.nexora-discord-voice-room .nexora-voice-bottom-dock button:focus-visible {
+  outline: 2px solid #b9a5ff;
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .nexora-discord-voice-room { gap: 16px; padding: 14px; }
+  .nexora-discord-voice-room .nexora-voice-participant-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .nexora-discord-voice-room .nexora-voice-participant-card { min-height: 148px; padding: 16px 9px; }
+  .nexora-discord-voice-room .nexora-voice-bottom-dock { gap: 8px; padding: 9px; }
+  .nexora-discord-voice-room .nexora-voice-bottom-dock button { width: 46px; height: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nexora-discord-voice-room .nexora-voice-participant-card,
+  .nexora-discord-voice-room .nexora-voice-participant-avatar,
+  .nexora-discord-voice-room .nexora-voice-bottom-dock button { transition: none; }
+}
