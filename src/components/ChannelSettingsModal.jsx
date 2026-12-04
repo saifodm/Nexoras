@@ -1,0 +1,207 @@
+import { useEffect, useMemo, useState } from 'react'
+import { X, Info, ShieldCheck, UserPlus, Puzzle, Trash2, Hash, Volume2, AudioLines, Settings } from 'lucide-react'
+
+const PERMISSIONS = [
+  { key: 'view_channel', label: 'View Channel', description: 'Allow members to see this channel.' },
+  { key: 'send_messages', label: 'Send Messages', description: 'Allow members to send messages in this channel.' },
+  { key: 'connect', label: 'Connect', description: 'Allow members to join this voice channel.' },
+  { key: 'speak', label: 'Speak', description: 'Allow members to speak in this voice channel.' },
+  { key: 'manage_messages', label: 'Manage Messages', description: 'Allow members to moderate messages.' },
+  { key: 'bypass_slowmode', label: 'Bypass Slowmode', description: 'Allow members to send messages without waiting for the slowmode timer.' },
+  { key: 'manage_channels', label: 'Manage Channel', description: 'Allow members to edit channel settings.' }
+]
+
+export default function ChannelSettingsModal({ supabase, communityId, channel, category, categories = [], roles = [], members = [], onClose, onSaved, onDeleted, onNotice }) {
+  const isCategory = Boolean(category)
+  const [tab, setTab] = useState('overview')
+  const [draft, setDraft] = useState(() => ({
+    name: category?.name || channel?.name || '',
+    position: Number(category?.position) || 0,
+    description: channel?.description || '',
+    slowmode_seconds: Number(channel?.slowmode_seconds) || 0,
+    content_visibility: channel?.content_visibility || 'default',
+    bitrate: Number(channel?.bitrate) || 64000,
+    video_quality: channel?.video_quality || 'auto',
+    user_limit: Number(channel?.user_limit) || 0,
+    category_id: channel?.category_id || ''
+  }))
+  const [targetType, setTargetType] = useState('role')
+  const [targetId, setTargetId] = useState('')
+  const [overwrites, setOverwrites] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [busyPermission, setBusyPermission] = useState(false)
+
+  const targetOptions = targetType === 'role'
+    ? roles.map(role => ({ id: role.id, label: role.name }))
+    : members.map(member => ({ id: member.id, label: member.display_name || member.username || 'Member' }))
+  const selectedTarget = targetOptions.find(item => item.id === targetId)
+  const permissionRows = useMemo(() => PERMISSIONS.filter(item => {
+    if (['voice', 'stage'].includes(channel?.type)) return ['view_channel', 'connect', 'speak', 'manage_channels'].includes(item.key)
+    return ['view_channel', 'send_messages', 'manage_messages', 'manage_channels', 'bypass_slowmode'].includes(item.key)
+  }), [channel?.type])
+
+  useEffect(() => {
+    if (!targetId && targetOptions.length) setTargetId(targetOptions[0].id)
+  }, [targetId, targetType, roles, members])
+
+  useEffect(() => {
+    const onKeyDown = event => { if (event.key === 'Escape') onClose?.() }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  useEffect(() => {
+    let cancelled = false
+    async function loadOverwrites() {
+      setLoading(true)
+      let query = supabase.from('community_channel_permission_overwrites')
+        .select('id, role_id, member_id, permission, effect')
+        .eq('community_id', communityId)
+      query = isCategory ? query.eq('category_id', category.id) : query.eq('channel_id', channel.id)
+      const { data, error } = await query
+      if (cancelled) return
+      setLoading(false)
+      if (error) { onNotice?.('Could not load permissions: ' + error.message); return }
+      setOverwrites(data || [])
+    }
+    loadOverwrites()
+    return () => { cancelled = true }
+  }, [supabase, communityId, channel?.id, category?.id, isCategory])
+
+  function permissionEffect(key) {
+    const row = overwrites.find(item => item.permission === key && (targetType === 'role' ? item.role_id === targetId : item.member_id === targetId))
+    return row?.effect || 'inherit'
+  }
+
+  async function saveOverview(event) {
+    event.preventDefault()
+    if (saving) return
+    setSaving(true)
+    const result = isCategory
+      ? await supabase.rpc('nexora_manage_channel_category', {
+          _community_id: communityId, _category_id: category.id, _name: draft.name.trim(), _position: Number(draft.position) || 0
+        })
+      : await supabase.rpc('nexora_update_channel_settings', {
+          _community_id: communityId,
+          _channel_id: channel.id,
+          _name: draft.name.trim(),
+          _description: draft.description.trim(),
+          _slowmode_seconds: Number(draft.slowmode_seconds) || 0,
+          _content_visibility: draft.content_visibility,
+          _bitrate: Number(draft.bitrate) || 64000,
+          _video_quality: draft.video_quality,
+          _user_limit: Number(draft.user_limit) || 0
+        })
+    if (!isCategory && !result.error && (draft.category_id || null) !== (channel.category_id || null)) {
+      const moveResult = await supabase.rpc('nexora_move_channel_category', {
+        _community_id: communityId, _channel_id: channel.id, _category_id: draft.category_id || null
+      })
+      if (moveResult.error) {
+        setSaving(false)
+        onNotice?.('Channel settings saved, but category could not be changed: ' + moveResult.error.message)
+        return
+      }
+    }
+    setSaving(false)
+    if (result.error) { onNotice?.('Could not save settings: ' + result.error.message); return }
+    onSaved?.(isCategory ? { ...category, name: draft.name.trim(), position: Number(draft.position) || 0 } : { ...channel, ...draft })
+    onNotice?.('Settings saved.')
+  }
+
+  async function savePermissions() {
+    if (!targetId || busyPermission) return
+    setBusyPermission(true)
+    for (const permission of permissionRows) {
+      const effect = permissionEffect(permission.key)
+      const args = {
+        _community_id: communityId,
+        _category_id: isCategory ? category.id : null,
+        _channel_id: isCategory ? null : channel.id,
+        _role_id: targetType === 'role' ? targetId : null,
+        _member_id: targetType === 'member' ? targetId : null,
+        _permission: permission.key,
+        _effect: effect === 'inherit' ? null : effect
+      }
+      const { error } = await supabase.rpc('nexora_set_channel_overwrite', args)
+      if (error) {
+        setBusyPermission(false)
+        onNotice?.('Could not save permissions: ' + error.message)
+        return
+      }
+    }
+    setBusyPermission(false)
+    onNotice?.('Permissions saved.')
+  }
+
+  async function deleteTarget() {
+    const confirmed = window.confirm(isCategory
+      ? 'Delete this category? Its channels will remain in the server, uncategorized.'
+      : 'Delete this channel? Its messages will also be deleted. This cannot be undone.')
+    if (!confirmed) return
+    const { error } = isCategory
+      ? await supabase.rpc('nexora_delete_channel_category', { _community_id: communityId, _category_id: category.id })
+      : await supabase.rpc('nexora_delete_community_channel', { _community_id: communityId, _channel_id: channel.id })
+    if (error) { onNotice?.('Could not delete: ' + error.message); return }
+    onDeleted?.()
+    onClose?.()
+  }
+
+  function updatePermission(key, effect) {
+    setOverwrites(current => {
+      const match = item => item.permission === key && (targetType === 'role' ? item.role_id === targetId : item.member_id === targetId)
+      const rest = current.filter(item => !match(item))
+      if (effect === 'inherit') return rest
+      return [...rest, {
+        permission: key,
+        effect,
+        role_id: targetType === 'role' ? targetId : null,
+        member_id: targetType === 'member' ? targetId : null
+      }]
+    })
+  }
+
+  return <div className="nexora-channel-settings-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose?.() }}>
+    <section className="nexora-channel-settings-modal" role="dialog" aria-modal="true" aria-label={isCategory ? 'Category settings' : 'Channel settings'}>
+      <aside className="nexora-channel-settings-nav">
+        <strong>{isCategory ? category.name : channel.name}</strong>
+        <button className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')}><Info size={16}/> Overview</button>
+        <button className={tab === 'permissions' ? 'active' : ''} onClick={() => setTab('permissions')}><ShieldCheck size={16}/> Permissions</button>
+        {!isCategory && <><button className={tab === 'invites' ? 'active' : ''} onClick={() => setTab('invites')}><UserPlus size={16}/> Invites</button><button className={tab === 'integrations' ? 'active' : ''} onClick={() => setTab('integrations')}><Puzzle size={16}/> Integrations</button></>}
+        <div className="nexora-channel-settings-nav-divider"/>
+        <button className="danger" onClick={deleteTarget}><Trash2 size={16}/> Delete {isCategory ? 'Category' : 'Channel'}</button>
+      </aside>
+      <main className="nexora-channel-settings-main">
+        <button className="nexora-channel-settings-close" onClick={onClose} aria-label="Close settings"><X size={20}/><small>ESC</small></button>
+        {tab === 'overview' ? <form onSubmit={saveOverview}>
+          <h2>Overview</h2>
+          <label>{isCategory ? 'Category Name' : 'Channel Name'}<input value={draft.name} maxLength={isCategory ? 80 : 40} onChange={event => setDraft(current => ({ ...current, name: event.target.value }))}/></label>
+          {isCategory && <label>Category Position<input type="number" min="0" value={draft.position} onChange={event => setDraft(current => ({ ...current, position: Number(event.target.value) }))}/><small>Lower numbers appear closer to the top.</small></label>}
+          {!isCategory && <>
+            <label>Description<textarea value={draft.description} rows={2} maxLength={500} onChange={event => setDraft(current => ({ ...current, description: event.target.value }))}/></label>
+            {!['voice','stage'].includes(channel.type) ? <>
+              <label>Slowmode<select value={draft.slowmode_seconds} onChange={event => setDraft(current => ({ ...current, slowmode_seconds: Number(event.target.value) }))}>
+                <option value="0">Off</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="900">15 minutes</option><option value="3600">1 hour</option>
+              </select><small>Members can send one message per interval.</small></label>
+              <fieldset><legend>Content Visibility</legend>
+                <label className="nexora-channel-radio"><input type="radio" name="visibility" checked={draft.content_visibility === 'default'} onChange={() => setDraft(current => ({ ...current, content_visibility: 'default' }))}/> <span>Default<small>Channel content is always visible.</small></span></label>
+                <label className="nexora-channel-radio"><input type="radio" name="visibility" checked={draft.content_visibility === 'spoiler'} onChange={() => setDraft(current => ({ ...current, content_visibility: 'spoiler' }))}/> <span>Spoiler Channel<small>Mark this channel as containing spoilers; members can choose to reveal them.</small></span></label>
+              </fieldset>
+            </> : <>
+              <label>Bitrate <small>{Math.round(Number(draft.bitrate)/1000)} kbps</small><input type="range" min="8000" max="128000" step="8000" value={draft.bitrate} onChange={event => setDraft(current => ({ ...current, bitrate: Number(event.target.value) }))}/></label>
+              <fieldset><legend>Video Quality</legend><label className="nexora-channel-radio"><input type="radio" checked={draft.video_quality === 'auto'} onChange={() => setDraft(current => ({ ...current, video_quality: 'auto' }))}/> Auto</label><label className="nexora-channel-radio"><input type="radio" checked={draft.video_quality === '720p'} onChange={() => setDraft(current => ({ ...current, video_quality: '720p' }))}/> 720p</label></fieldset>
+              <label>User Limit<input type="number" min="0" max="99" value={draft.user_limit} onChange={event => setDraft(current => ({ ...current, user_limit: Number(event.target.value) }))}/><small>0 means unlimited.</small></label>
+            </>}
+            <label>Category<select value={draft.category_id} onChange={event => setDraft(current => ({ ...current, category_id: event.target.value }))}><option value="">No category</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          </>}
+          <button className="nexora-channel-settings-save" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save Changes'}</button>
+        </form> : tab === 'permissions' ? <div className="nexora-channel-permissions">
+          <h2>Permissions</h2><p>Choose who can access this {isCategory ? 'category' : 'channel'}. Channel overrides take priority over category settings.</p>
+          <div className="nexora-channel-permission-target"><select value={targetType} onChange={event => { setTargetType(event.target.value); setTargetId('') }}><option value="role">Role</option><option value="member">Member</option></select><select value={targetId} onChange={event => setTargetId(event.target.value)}><option value="">Choose {targetType}</option>{targetOptions.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></div>
+          {loading ? <p>Loading permissions…</p> : targetId ? permissionRows.map(permission => <div className="nexora-channel-permission-row" key={permission.key}><div><strong>{permission.label}</strong><small>{permission.description}</small></div><select value={permissionEffect(permission.key)} onChange={event => updatePermission(permission.key,event.target.value)}><option value="inherit">Inherit</option><option value="allow">Allow</option><option value="deny">Deny</option></select></div>) : <p>Select a {targetType} to configure its permissions.</p>}
+          <button className="nexora-channel-settings-save" onClick={savePermissions} disabled={busyPermission || !targetId}>{busyPermission ? 'Saving…' : 'Save Permissions'}</button>
+        </div> : <div><h2>{tab === 'invites' ? 'Invites' : 'Integrations'}</h2><p>{tab === 'invites' ? 'Channel-specific invites will use the community invite manager.' : 'No channel integrations are connected yet.'}</p></div>}
+      </main>
+    </section>
+  </div>
+}

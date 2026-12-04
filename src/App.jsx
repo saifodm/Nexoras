@@ -11,6 +11,7 @@ import FormattedMessage from './components/FormattedMessage'
 import ScreenSharePanel from './components/ScreenSharePanel'
 import FormattedComposerInput from './components/FormattedComposerInput'
 import { extractCommunityAssetArchive } from './utils/communityAssetArchive'
+import ChannelSettingsModal from './components/ChannelSettingsModal'
 
 const PRESENCE_STATUS_OPTIONS = [
   { value: 'online', label: 'Online', description: 'You are available.' },
@@ -36,6 +37,7 @@ const COMMUNITY_ROLE_PERMISSIONS = [
   { key: 'ban_members', label: 'Ban Members', description: 'Ban members and prevent them from rejoining.' },
   { key: 'timeout_members', label: 'Timeout Members', description: 'Temporarily restrict a member from participating.' },
   { key: 'manage_messages', label: 'Manage Messages', description: 'Moderate or remove messages.' },
+  { key: 'bypass_slowmode', label: 'Bypass Slowmode', description: 'Send messages without waiting for channel slowmode.' },
   { key: 'manage_channels', label: 'Manage Channels', description: 'Create, edit, and remove channels.' },
   { key: 'manage_invites', label: 'Manage Invites', description: 'Create and manage community invitations.' },
   { key: 'manage_roles', label: 'Manage Roles', description: 'Create and edit community roles.' },
@@ -297,6 +299,8 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured)
   const [channels, setChannels] = useState([])
+  const [channelCategories, setChannelCategories] = useState([])
+  const [channelSettingsTarget, setChannelSettingsTarget] = useState(null)
   const [communities, setCommunities] = useState([])
   const [activeCommunityId, setActiveCommunityId] = useState(null)
   const [communityMemberIds, setCommunityMemberIds] = useState([])
@@ -887,17 +891,20 @@ export default function App() {
   }, [selectedProfile?.id, session?.user?.id, communities])
 
   useEffect(() => {
-    if (!session || !activeCommunityId || homeMode) { setChannels([]); setActiveChannel(null); setCommunityMemberIds([]); return }
+    if (!session || !activeCommunityId || homeMode) { setChannels([]); setChannelCategories([]); setActiveChannel(null); setCommunityMemberIds([]); return }
     let cancelled = false
     async function loadCommunityChannels() {
-      const [{ data, error }, { data: membershipData, error: membershipError }] = await Promise.all([
-        supabase.from('channels').select('id, public_id, name, type, user_limit, bitrate, description, position, created_at, community_id').eq('community_id', activeCommunityId).order('created_at', { ascending: true }),
-        supabase.from('community_members').select('user_id').eq('community_id', activeCommunityId)
+      const [{ data, error }, { data: membershipData, error: membershipError }, { data: categoryData, error: categoryError }] = await Promise.all([
+        supabase.from('channels').select('id, public_id, name, type, user_limit, bitrate, description, position, created_at, community_id, category_id, slowmode_seconds, content_visibility, video_quality').eq('community_id', activeCommunityId).order('created_at', { ascending: true }),
+        supabase.from('community_members').select('user_id').eq('community_id', activeCommunityId),
+        supabase.from('community_channel_categories').select('id, community_id, name, position, created_at').eq('community_id', activeCommunityId).order('position', { ascending: true })
       ])
       if (cancelled) return
       if (error) { setNotice(`Could not load channels: ${error.message}`); setChannels([]); return }
       if (membershipError) setNotice(`Could not load community members: ${membershipError.message}`)
       setCommunityMemberIds((membershipData || []).map(member => member.user_id))
+      if (categoryError) setNotice(`Could not load channel categories: ${categoryError.message}`)
+      setChannelCategories(categoryData || [])
       const channelRows = data || []
       setChannels(channelRows)
       const textRows = channelRows.filter(channel => !['voice', 'stage'].includes(channel.type))
@@ -2432,6 +2439,19 @@ export default function App() {
       setModal(false)
       setNotice(`${channelType === 'stage' ? 'Stage channel' : channelType === 'voice' ? 'Voice room' : 'Text channel'} #${name} created`)
     }
+  }
+
+  async function createChannelCategory() {
+    if (!activeCommunityId) return
+    const name = window.prompt('New category name')
+    if (!name?.trim()) return
+    const { data, error } = await supabase.rpc('nexora_manage_channel_category', {
+      _community_id: activeCommunityId, _category_id: null, _name: name.trim(), _position: channelCategories.length
+    })
+    if (error) { setNotice(`Could not create category: ${error.message}`); return }
+    const created = { id: data, community_id: activeCommunityId, name: name.trim(), position: channelCategories.length }
+    setChannelCategories(current => [...current, created])
+    setNotice(`Category ${created.name} created.`)
   }
 
   async function loadCommunityBans() {
@@ -4196,6 +4216,7 @@ export default function App() {
     .filter(role => myCommunityRoleIds.includes(role.id))
     .sort((a, b) => (Number(b.position) || 0) - (Number(a.position) || 0))[0] || null
   const canManageCommunityRoles = Boolean(isCommunityOwnerOrGlobalOwner || (myHighestCommunityRole?.permissions?.manage_roles === true))
+  const canManageChannels = Boolean(isCommunityOwnerOrGlobalOwner || userRole === 'admin' || myHighestCommunityRole?.permissions?.manage_channels === true)
   const canManageCommunityAssets = Boolean(isCommunityOwnerOrGlobalOwner || userRole === 'admin' || myHighestCommunityRole?.permissions?.manage_server === true)
 
   const canModerateStage = Boolean(isCommunityOwnerOrGlobalOwner || ['owner', 'admin', 'moderator'].includes(userRole) || myHighestCommunityRole?.permissions?.manage_channels === true)
@@ -5431,7 +5452,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" onClick={() => createCommunityInvite()}><UserPlus size={17}/> Invite to Server</button>
               <button type="button" onClick={openCommunitySettings}><Settings size={17}/> Server Settings</button>
               <button type="button" onClick={() => { setMainView('channels'); setModal(true); setCommunityMenuOpen(false) }}><PlusCircle size={17}/> Create Channel</button>
-              <button type="button" onClick={() => { setNotice('Channel categories are coming soon'); setCommunityMenuOpen(false) }}><FolderPlus size={17}/> Create Category</button>
+              <button type="button" onClick={() => { createChannelCategory(); setCommunityMenuOpen(false) }}><FolderPlus size={17}/> Create Category</button>
               <button type="button" onClick={() => { setNotice('Community events are coming soon'); setCommunityMenuOpen(false) }}><CalendarPlus size={17}/> Create Event</button>
               <button type="button" onClick={() => { setNotice('Community directory is coming soon'); setCommunityMenuOpen(false) }}><Sparkles size={17}/> App Directory</button>
               <div className="community-menu-divider"/>
@@ -5477,11 +5498,11 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </div>}
       {!homeMode && <>
         <div className="sidebar-section"><span>TEXT CHANNELS</span><button title="Create text channel" onClick={() => { setNewChannelType('text'); setModal(true) }}><Plus size={16}/></button></div>
-        {textChannels.map(c => <button key={c.id} className={`channel-link ${activeChannel === c.id && mainView === 'channels' ? 'active' : ''}`} onClick={() => { setMainView('channels'); setActiveChannel(c.id) }} onContextMenu={event => { event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ channel: c, x, y }) }}><Hash size={17}/>{c.name}</button>)}
+        {channelCategories.filter(category => textChannels.some(channel => channel.category_id === category.id)).map(category => <section className="nexora-sidebar-category" key={category.id}><div className="nexora-sidebar-category-heading"><span>{category.name.toUpperCase()}</span>{canManageChannels && <button type="button" title={`Edit ${category.name} category`} onClick={() => { loadCommunityRoles(); setChannelSettingsTarget({ category }) }}><Settings size={13}/></button>}</div>{textChannels.filter(channel => channel.category_id === category.id).map(c => <div className="nexora-sidebar-channel-row" key={c.id}><button type="button" className={`channel-link ${activeChannel === c.id && mainView === 'channels' ? 'active' : ''}`} onClick={() => { setMainView('channels'); setActiveChannel(c.id) }} onContextMenu={event => { event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ channel: c, x, y }) }}><Hash size={17}/><span>{c.name}</span></button>{canManageChannels && <button type="button" className="nexora-channel-gear" title={`Settings for #${c.name}`} aria-label={`Settings for #${c.name}`} onClick={() => { loadCommunityRoles(); setChannelSettingsTarget({ channel: c }) }}><Settings size={14}/></button>}</div>)}</section>)}{textChannels.filter(channel => !channel.category_id).map(c => <div className="nexora-sidebar-channel-row" key={c.id}><button type="button" className={`channel-link ${activeChannel === c.id && mainView === 'channels' ? 'active' : ''}`} onClick={() => { setMainView('channels'); setActiveChannel(c.id) }} onContextMenu={event => { event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ channel: c, x, y }) }}><Hash size={17}/><span>{c.name}</span></button>{canManageChannels && <button type="button" className="nexora-channel-gear" title={`Settings for #${c.name}`} aria-label={`Settings for #${c.name}`} onClick={() => { loadCommunityRoles(); setChannelSettingsTarget({ channel: c }) }}><Settings size={14}/></button>}</div>)}
         {!textChannels.length && <div className="empty-sidebar">No text channels yet.</div>}
         <div className="sidebar-section voice-title"><span>VOICE &amp; STAGE</span><button title="Create voice room" onClick={() => { setNewChannelType('voice'); setModal(true) }}><Plus size={16}/></button></div>
-        {voiceChannels.map(c => <div className={`nexora-sidebar-voice-group ${c.type === 'stage' ? 'is-stage-channel' : ''}`} key={c.id}>
-          <button className={`channel-link voice-channel-link ${activeVoiceChannelId === c.id && mainView === 'voice-room' ? 'active' : ''}`} onClick={() => openVoiceChannel(c)} onContextMenu={event => { event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ channel: c, x, y }) }}>{c.type === 'stage' ? <AudioLines size={17}/> : <Headphones size={17}/>}<span className="nexora-sidebar-voice-name">{c.name}</span>{(joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length) > 0 && <span className="nexora-sidebar-voice-count">{joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length}</span>}</button>
+        {voiceChannels.slice().sort((a, b) => (Number(channelCategories.find(item => item.id === a.category_id)?.position) || 0) - (Number(channelCategories.find(item => item.id === b.category_id)?.position) || 0) || (Number(a.position) || 0) - (Number(b.position) || 0)).map((c, index, ordered) => <Fragment key={c.id}>{c.category_id && (index === 0 || ordered[index - 1]?.category_id !== c.category_id) && <div className="nexora-sidebar-category-heading"><span>{channelCategories.find(item => item.id === c.category_id)?.name?.toUpperCase() || 'CATEGORY'}</span>{canManageChannels && <button type="button" title="Edit category" onClick={() => { const category = channelCategories.find(item => item.id === c.category_id); if (category) { loadCommunityRoles(); setChannelSettingsTarget({ category }) } }}><Settings size={13}/></button>}</div>}<div className={`nexora-sidebar-voice-group ${c.type === 'stage' ? 'is-stage-channel' : ''}`}>
+          <div className="nexora-sidebar-channel-row"><button type="button" className={`channel-link voice-channel-link ${activeVoiceChannelId === c.id && mainView === 'voice-room' ? 'active' : ''}`} onClick={() => openVoiceChannel(c)} onContextMenu={event => { event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ channel: c, x, y }) }}>{c.type === 'stage' ? <AudioLines size={17}/> : <Headphones size={17}/>}<span className="nexora-sidebar-voice-name">{c.name}</span>{(joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length) > 0 && <span className="nexora-sidebar-voice-count">{joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length}</span>}</button>{canManageChannels && <button type="button" className="nexora-channel-gear" title={`Settings for ${c.name}`} aria-label={`Settings for ${c.name}`} onClick={() => { loadCommunityRoles(); setChannelSettingsTarget({ channel: c }) }}><Settings size={14}/></button>}</div>
           {(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).length > 0 && <div className="nexora-sidebar-voice-members">{(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).map(member => {
             const liveStream = joinedVoiceChannelId === c.id ? voiceLiveShares[member.user_id] : null
             const isLive = joinedVoiceChannelId === c.id && voiceLiveUsers[member.user_id]
@@ -5502,7 +5523,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               </div>}
             </div>
           })}</div>}
-        </div>)}
+        </div></Fragment>)}
         {!voiceChannels.length && <div className="empty-sidebar voice-empty-sidebar">No voice rooms yet.</div>}
       </>}
       <div className="sidebar-spacer"/>
@@ -6889,6 +6910,31 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </div>
       </div>
     )}
+    {channelSettingsTarget && <ChannelSettingsModal
+      supabase={supabase}
+      communityId={activeCommunityId}
+      channel={channelSettingsTarget.channel || null}
+      category={channelSettingsTarget.category || null}
+      categories={channelCategories}
+      roles={communityRoles}
+      members={allMembers.filter(member => communityMemberIds.includes(member.id))}
+      onClose={() => setChannelSettingsTarget(null)}
+      onNotice={setNotice}
+      onSaved={saved => {
+        if (channelSettingsTarget.category) setChannelCategories(current => current.map(item => item.id === saved.id ? saved : item))
+        else setChannels(current => current.map(item => item.id === saved.id ? saved : item))
+      }}
+      onDeleted={() => {
+        if (channelSettingsTarget.category) {
+          const categoryId = channelSettingsTarget.category.id
+          setChannelCategories(current => current.filter(item => item.id !== categoryId))
+          setChannels(current => current.map(item => item.category_id === categoryId ? { ...item, category_id: null } : item))
+        } else {
+          const channelId = channelSettingsTarget.channel.id
+          setChannels(current => current.filter(item => item.id !== channelId))
+        }
+      }}
+    />}
     {channelContextMenu && (
       <div className="nexora-member-context-dismiss" onMouseDown={event => { if (event.target === event.currentTarget) setChannelContextMenu(null) }} onContextMenu={event => { event.preventDefault(); setChannelContextMenu(null) }}>
         <div className="nexora-dm-list-context-menu" style={{ left: `${channelContextMenu.x}px`, top: `${channelContextMenu.y}px` }} role="menu" aria-label="Channel actions" onMouseDown={event => event.stopPropagation()} onContextMenu={event => event.preventDefault()}>
