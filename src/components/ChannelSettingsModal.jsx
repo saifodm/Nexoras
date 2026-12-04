@@ -16,6 +16,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
   const [tab, setTab] = useState('overview')
   const [draft, setDraft] = useState(() => ({
     name: category?.name || channel?.name || '',
+    position: Number(category?.position) || 0,
     description: channel?.description || '',
     slowmode_seconds: Number(channel?.slowmode_seconds) || 0,
     content_visibility: channel?.content_visibility || 'default',
@@ -79,7 +80,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
     setSaving(true)
     const result = isCategory
       ? await supabase.rpc('nexora_manage_channel_category', {
-          _community_id: communityId, _category_id: category.id, _name: draft.name.trim(), _position: category.position || 0
+          _community_id: communityId, _category_id: category.id, _name: draft.name.trim(), _position: Number(draft.position) || 0
         })
       : await supabase.rpc('nexora_update_channel_settings', {
           _community_id: communityId,
@@ -104,7 +105,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
     }
     setSaving(false)
     if (result.error) { onNotice?.('Could not save settings: ' + result.error.message); return }
-    onSaved?.(isCategory ? { ...category, name: draft.name.trim() } : { ...channel, ...draft })
+    onSaved?.(isCategory ? { ...category, name: draft.name.trim(), position: Number(draft.position) || 0 } : { ...channel, ...draft })
     onNotice?.('Settings saved.')
   }
 
@@ -175,6 +176,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
         {tab === 'overview' ? <form onSubmit={saveOverview}>
           <h2>Overview</h2>
           <label>{isCategory ? 'Category Name' : 'Channel Name'}<input value={draft.name} maxLength={isCategory ? 80 : 40} onChange={event => setDraft(current => ({ ...current, name: event.target.value }))}/></label>
+          {isCategory && <label>Category Position<input type="number" min="0" value={draft.position} onChange={event => setDraft(current => ({ ...current, position: Number(event.target.value) }))}/><small>Lower numbers appear closer to the top.</small></label>}
           {!isCategory && <>
             <label>Description<textarea value={draft.description} rows={2} maxLength={500} onChange={event => setDraft(current => ({ ...current, description: event.target.value }))}/></label>
             {!['voice','stage'].includes(channel.type) ? <>
