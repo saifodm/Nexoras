@@ -663,6 +663,10 @@ export default function App() {
   const [activeDm, setActiveDm] = useState(null)
   const [pendingNotificationConversationId, setPendingNotificationConversationId] = useState('')
   const [dmMessages, setDmMessages] = useState([])
+  const messagesRef = useRef(messages)
+  messagesRef.current = messages
+  const dmMessagesRef = useRef(dmMessages)
+  dmMessagesRef.current = dmMessages
   const [dmDraft, setDmDraft] = useState('')
   const [profileDmDraft, setProfileDmDraft] = useState('')
   const [profileDmBusy, setProfileDmBusy] = useState(false)
@@ -1446,8 +1450,8 @@ export default function App() {
   function reactionKey(kind, id) { return `${kind}:${id}` }
 
   async function refreshReactions() {
-    const channelIds = messages.map(message => message.id).filter(Boolean)
-    const dmIds = dmMessages.map(message => message.id).filter(Boolean)
+    const channelIds = messagesRef.current.map(message => message.id).filter(Boolean)
+    const dmIds = dmMessagesRef.current.map(message => message.id).filter(Boolean)
     const [channelRows, dmRows] = await Promise.all([
       channelIds.length ? supabase.from('message_reactions').select('id, message_id, dm_message_id, user_id, emoji').in('message_id', channelIds) : Promise.resolve({ data: [] }),
       dmIds.length ? supabase.from('message_reactions').select('id, message_id, dm_message_id, user_id, emoji').in('dm_message_id', dmIds) : Promise.resolve({ data: [] })
@@ -1465,12 +1469,12 @@ export default function App() {
   useEffect(() => { if (session) refreshReactions() }, [session?.user?.id, messages, dmMessages])
 
   useEffect(() => {
-    if (!session) return
+    if (!session?.user?.id) return
     const sub = supabase.channel('nexora-message-reactions')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions' }, () => refreshReactions())
       .subscribe()
     return () => { supabase.removeChannel(sub) }
-  }, [session?.user?.id, messages, dmMessages])
+  }, [session?.user?.id])
 
   async function toggleReaction(messageId, emoji, kind) {
     const key = reactionKey(kind, messageId)
