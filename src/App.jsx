@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import {
   Hash, Plus, Search, Bell, Users, Inbox, Headphones, Sparkles,
   CircleHelp, LogOut, LoaderCircle, MessageCircle, Eye, EyeOff, X,
@@ -3876,6 +3876,14 @@ export default function App() {
   }
 
   function leaveVoiceRoom() {
+    // Commit the local disconnected UI before running synchronous media/peer teardown.
+    // This keeps the user's own voice panel from appearing stuck during cleanup.
+    flushSync(() => {
+      setJoinedVoiceChannelId(null)
+      setVoiceMembers([])
+      setVoicePresenceStatus('disconnected')
+    })
+
     playVoiceMembershipSound('leave')
 
     // Invalidate any microphone permission request that is still in flight.
@@ -3893,9 +3901,6 @@ export default function App() {
     voiceJoinedAtRef.current = null
     closeAllVoicePeers()
     setVoiceLocalStream(null)
-    setJoinedVoiceChannelId(null)
-    setVoiceMembers([])
-    setVoicePresenceStatus('disconnected')
     voiceMicMutedRef.current = false
     voiceDeafenedRef.current = false
     setVoiceMicMuted(false)
