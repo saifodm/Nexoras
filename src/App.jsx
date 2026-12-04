@@ -510,6 +510,8 @@ export default function App() {
   const [memberContextMenu, setMemberContextMenu] = useState(null)
   const [dmContextMenu, setDmContextMenu] = useState(null)
   const [channelContextMenu, setChannelContextMenu] = useState(null)
+  const [deleteChannelConfirm, setDeleteChannelConfirm] = useState(null)
+  const [deleteChannelBusy, setDeleteChannelBusy] = useState(false)
   const [dmContextSettings, setDmContextSettings] = useState({ is_pinned: false, is_muted: false, is_ignored: false, note: '', nickname: '' })
   const [friendNicknames, setFriendNicknames] = useState({})
   const [friendNicknameDialog, setFriendNicknameDialog] = useState(null)
@@ -2692,14 +2694,22 @@ export default function App() {
   }
 
   async function deleteManagedChannel(channel) {
-    if (!activeCommunityId || !channel?.id) return
-    if (!window.confirm(`Delete #${channel.name}? Its messages will also be deleted. This cannot be undone.`)) return
+    if (!activeCommunityId || !channel?.id || deleteChannelBusy) return
+    setDeleteChannelConfirm(channel)
+  }
+
+  async function confirmDeleteManagedChannel() {
+    const channel = deleteChannelConfirm
+    if (!activeCommunityId || !channel?.id || deleteChannelBusy) return
+    setDeleteChannelBusy(true)
     const { error } = await supabase.rpc('nexora_delete_community_channel', {
       _community_id: activeCommunityId,
       _channel_id: channel.id
     })
+    setDeleteChannelBusy(false)
     if (error) { setNotice(`Could not delete channel: ${error.message}`); return }
     setChannels(current => current.filter(item => item.id !== channel.id))
+    setDeleteChannelConfirm(null)
     setNotice(`#${channel.name} deleted.`)
   }
 
@@ -6945,6 +6955,17 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </div>
       </div>
     )}
+    {deleteChannelConfirm && <div className="nexora-delete-confirm-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !deleteChannelBusy) setDeleteChannelConfirm(null) }}>
+      <section className="nexora-delete-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="nexora-delete-confirm-title">
+        <div className="nexora-delete-confirm-icon"><AlertCircle size={24}/></div>
+        <h2 id="nexora-delete-confirm-title">Delete {deleteChannelConfirm.type === 'voice' || deleteChannelConfirm.type === 'stage' ? 'Voice Channel' : 'Channel'}?</h2>
+        <p>You are about to delete <strong>#{deleteChannelConfirm.name}</strong>. Its messages and channel data will be permanently deleted. This action cannot be undone.</p>
+        <div className="nexora-delete-confirm-actions">
+          <button type="button" disabled={deleteChannelBusy} onClick={() => setDeleteChannelConfirm(null)}>Cancel</button>
+          <button type="button" className="danger" disabled={deleteChannelBusy} onClick={confirmDeleteManagedChannel}>{deleteChannelBusy ? 'Deleting…' : 'Delete Channel'}</button>
+        </div>
+      </section>
+    </div>}
     {createCategoryOpen && <div className="nexora-category-create-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !createCategoryBusy) setCreateCategoryOpen(false) }}>
       <form className="nexora-category-create-modal" role="dialog" aria-modal="true" aria-labelledby="nexora-category-create-title" onSubmit={createChannelCategory}>
         <button type="button" className="nexora-category-create-close" aria-label="Close" disabled={createCategoryBusy} onClick={() => setCreateCategoryOpen(false)}><X size={18}/></button>
