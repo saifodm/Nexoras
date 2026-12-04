@@ -1628,14 +1628,12 @@ export default function App() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file || !activeCommunityId || communityAssetUploading) return
-    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
-      setNotice('Choose a PNG, JPG, WebP or GIF image.')
+    if (!canManageCommunityAssets) {
+      setNotice('Only the server owner, a Nexora Admin, or a member with Manage Server permission can add community emojis and stickers.')
       return
     }
-    const isAnimatedEmoji = communityAssetUploadKind === 'emoji' && file.type === 'image/gif'
-    const canAddAnimatedEmoji = isCommunityOwnerOrGlobalOwner || userRole === 'admin'
-    if (isAnimatedEmoji && !canAddAnimatedEmoji) {
-      setNotice('Only this server’s owner or a Nexora Admin can add animated GIF emojis.')
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
+      setNotice('Choose a PNG, JPG, WebP or GIF image.')
       return
     }
     if (file.size > 2 * 1024 * 1024) {
@@ -1670,7 +1668,7 @@ export default function App() {
     return <>
       <button type="button" title="Choose emoji" onClick={() => { setEmojiPicker(emojiPicker === `composer:${kind}` ? '' : `composer:${kind}`); setGifPicker('') }}><Smile size={19}/></button>
       <button type="button" title="Search GIFs" onClick={() => { setGifPicker(gifPicker === kind ? '' : kind); setEmojiPicker(''); setGifQuery(''); setGifResults([]); setGifError('') }}>GIF</button>
-      {emojiPicker === `composer:${kind}` && <div className="nexora-composer-emoji-popover nexora-community-emoji-picker"><div className="nexora-community-emoji-grid">{emojiChoices.map(emoji => <button type="button" key={emoji} onClick={() => { kind === 'channel' ? setDraft(value => value + emoji) : setDmDraft(value => value + emoji); setEmojiPicker('') }}>{emoji}</button>)}</div>{kind === 'channel' && activeCommunityId && <><div className="nexora-community-assets-heading">COMMUNITY EMOJIS</div><div className="nexora-community-emoji-grid">{communityAssets.filter(asset => asset.kind === 'emoji').map(asset => <button type="button" key={asset.id} title={`:${asset.name}:`} onClick={() => { setDraft(value => value + `<:nexora:${asset.id}:>`); setEmojiPicker('') }}><img src={asset.image_url} alt={asset.name}/></button>)}</div><div className="nexora-community-assets-heading">STICKERS</div><div className="nexora-community-sticker-grid">{communityAssets.filter(asset => asset.kind === 'sticker').map(asset => <button type="button" key={asset.id} title={asset.name} onClick={() => { setDraft(`STICKER:${asset.id}`); setEmojiPicker('') }}><img src={asset.image_url} alt={asset.name}/></button>)}</div><div className="nexora-community-asset-actions"><button type="button" onClick={() => { setCommunityAssetUploadKind('emoji'); communityAssetInputRef.current?.click() }}>＋ Add emoji</button><button type="button" onClick={() => { setCommunityAssetUploadKind('sticker'); communityAssetInputRef.current?.click() }}>＋ Add sticker</button><input ref={communityAssetInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={uploadCommunityAsset}/></div><small className="nexora-community-assets-hint">PNG, JPG, WebP or GIF · up to 2 MB</small>{communityAssetUploading && <small className="nexora-community-assets-hint">Uploading…</small>}</>}</div>}
+      {emojiPicker === `composer:${kind}` && <div className="nexora-composer-emoji-popover nexora-community-emoji-picker"><div className="nexora-community-emoji-grid">{emojiChoices.map(emoji => <button type="button" key={emoji} onClick={() => { kind === 'channel' ? setDraft(value => value + emoji) : setDmDraft(value => value + emoji); setEmojiPicker('') }}>{emoji}</button>)}</div>{kind === 'channel' && activeCommunityId && <><div className="nexora-community-assets-heading">COMMUNITY EMOJIS</div><div className="nexora-community-emoji-grid">{communityAssets.filter(asset => asset.kind === 'emoji').map(asset => <button type="button" key={asset.id} title={`:${asset.name}:`} onClick={() => { setDraft(value => value + `<:nexora:${asset.id}:>`); setEmojiPicker('') }}><img src={asset.image_url} alt={asset.name}/></button>)}</div><div className="nexora-community-assets-heading">STICKERS</div><div className="nexora-community-sticker-grid">{communityAssets.filter(asset => asset.kind === 'sticker').map(asset => <button type="button" key={asset.id} title={asset.name} onClick={() => { setDraft(`STICKER:${asset.id}`); setEmojiPicker('') }}><img src={asset.image_url} alt={asset.name}/></button>)}</div>{canManageCommunityAssets && <><div className="nexora-community-asset-actions"><button type="button" onClick={() => { setCommunityAssetUploadKind('emoji'); communityAssetInputRef.current?.click() }}>＋ Add emoji</button><button type="button" onClick={() => { setCommunityAssetUploadKind('sticker'); communityAssetInputRef.current?.click() }}>＋ Add sticker</button><input ref={communityAssetInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={uploadCommunityAsset}/></div><small className="nexora-community-assets-hint">PNG, JPG, WebP or GIF · up to 2 MB</small></>}{communityAssetUploading && <small className="nexora-community-assets-hint">Uploading…</small>}</>}</div>}
       {gifPicker === kind && <div className="nexora-gif-picker"><div className="nexora-gif-search"><input value={gifQuery} onChange={event => setGifQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); searchGifs(gifQuery) } }} placeholder="Search GIFs…"/><button type="button" onClick={() => searchGifs(gifQuery)} disabled={gifLoading}>{gifLoading ? 'Searching…' : 'Search'}</button></div>{gifLoading && <p className="nexora-gif-feedback">Searching GIPHY…</p>}{!gifLoading && gifError && <p className="nexora-gif-feedback is-error">{gifError}</p>}{!gifLoading && !gifError && !gifResults.length && <p className="nexora-gif-feedback">Search for a GIF to get started.</p>}<div className="nexora-gif-grid">{gifResults.map(gif => <button type="button" key={gif.id} onClick={() => sendGif(gif.url, kind)}><img src={gif.preview} alt="GIF result" loading="lazy"/></button>)}</div><div className="nexora-gif-attribution">Powered by <strong>GIPHY</strong></div></div>}
     </>
   }
@@ -4140,6 +4138,7 @@ export default function App() {
     .filter(role => myCommunityRoleIds.includes(role.id))
     .sort((a, b) => (Number(b.position) || 0) - (Number(a.position) || 0))[0] || null
   const canManageCommunityRoles = Boolean(isCommunityOwnerOrGlobalOwner || (myHighestCommunityRole?.permissions?.manage_roles === true))
+  const canManageCommunityAssets = Boolean(isCommunityOwnerOrGlobalOwner || userRole === 'admin' || myHighestCommunityRole?.permissions?.manage_server === true)
 
   const canModerateStage = Boolean(isCommunityOwnerOrGlobalOwner || ['owner', 'admin', 'moderator'].includes(userRole) || myHighestCommunityRole?.permissions?.manage_channels === true)
 
