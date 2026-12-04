@@ -209,8 +209,9 @@ ipcMain.handle('nexora:show-notification', async (_event, payload = {}) => {
     target.show()
     target.focus()
     target.webContents.send('nexora:notification-click', {
-      kind: payload.kind === 'dm' ? 'dm' : 'message',
-      conversationId: typeof payload.conversationId === 'string' ? payload.conversationId : null
+      kind: ['dm', 'mention', 'friend_request'].includes(payload.kind) ? payload.kind : 'message',
+      conversationId: typeof payload.conversationId === 'string' ? payload.conversationId : null,
+      channelId: typeof payload.channelId === 'string' ? payload.channelId : null
     })
   })
 
