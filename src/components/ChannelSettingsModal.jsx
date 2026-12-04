@@ -31,6 +31,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [busyPermission, setBusyPermission] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   const targetOptions = targetType === 'role'
     ? roles.map(role => ({ id: role.id, label: role.name }))
@@ -78,35 +79,48 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
     event.preventDefault()
     if (saving) return
     setSaving(true)
-    const result = isCategory
-      ? await supabase.rpc('nexora_manage_channel_category', {
-          _community_id: communityId, _category_id: category.id, _name: draft.name.trim(), _position: Number(draft.position) || 0
-        })
-      : await supabase.rpc('nexora_update_channel_settings', {
+    setSaveError('')
+    try {
+      const result = isCategory
+        ? await supabase.rpc('nexora_manage_channel_category', {
+            _community_id: communityId,
+            _category_id: category.id,
+            _name: draft.name.trim(),
+            _position: Number(draft.position) || 0
+          })
+        : await supabase.rpc('nexora_update_channel_settings', {
+            _community_id: communityId,
+            _channel_id: channel.id,
+            _name: draft.name.trim(),
+            _description: draft.description.trim(),
+            _slowmode_seconds: Number(draft.slowmode_seconds) || 0,
+            _content_visibility: draft.content_visibility,
+            _bitrate: Number(draft.bitrate) || 64000,
+            _video_quality: draft.video_quality,
+            _user_limit: Number(draft.user_limit) || 0
+          })
+      if (result.error) throw result.error
+
+      if (!isCategory && (draft.category_id || null) !== (channel.category_id || null)) {
+        const moveResult = await supabase.rpc('nexora_move_channel_category', {
           _community_id: communityId,
           _channel_id: channel.id,
-          _name: draft.name.trim(),
-          _description: draft.description.trim(),
-          _slowmode_seconds: Number(draft.slowmode_seconds) || 0,
-          _content_visibility: draft.content_visibility,
-          _bitrate: Number(draft.bitrate) || 64000,
-          _video_quality: draft.video_quality,
-          _user_limit: Number(draft.user_limit) || 0
+          _category_id: draft.category_id || null
         })
-    if (!isCategory && !result.error && (draft.category_id || null) !== (channel.category_id || null)) {
-      const moveResult = await supabase.rpc('nexora_move_channel_category', {
-        _community_id: communityId, _channel_id: channel.id, _category_id: draft.category_id || null
-      })
-      if (moveResult.error) {
-        setSaving(false)
-        onNotice?.('Channel settings saved, but category could not be changed: ' + moveResult.error.message)
-        return
+        if (moveResult.error) throw new Error('Settings saved, but the category could not be changed: ' + moveResult.error.message)
       }
+
+      onSaved?.(isCategory
+        ? { ...category, name: draft.name.trim(), position: Number(draft.position) || 0 }
+        : { ...channel, ...draft })
+      onNotice?.('Settings saved.')
+    } catch (error) {
+      const message = error?.message || 'Unknown error'
+      setSaveError(message)
+      onNotice?.('Could not save settings: ' + message)
+    } finally {
+      setSaving(false)
     }
-    setSaving(false)
-    if (result.error) { onNotice?.('Could not save settings: ' + result.error.message); return }
-    onSaved?.(isCategory ? { ...category, name: draft.name.trim(), position: Number(draft.position) || 0 } : { ...channel, ...draft })
-    onNotice?.('Settings saved.')
   }
 
   async function savePermissions() {
@@ -194,6 +208,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
             </>}
             <label>Category<select value={draft.category_id} onChange={event => setDraft(current => ({ ...current, category_id: event.target.value }))}><option value="">No category</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           </>}
+          {saveError && <div className="nexora-channel-settings-error" role="alert">{saveError}</div>}
           <button className="nexora-channel-settings-save" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save Changes'}</button>
         </form> : tab === 'permissions' ? <div className="nexora-channel-permissions">
           <h2>Permissions</h2><p>Choose who can access this {isCategory ? 'category' : 'channel'}. Channel overrides take priority over category settings.</p>
