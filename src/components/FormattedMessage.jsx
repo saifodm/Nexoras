@@ -1,9 +1,13 @@
 import React from 'react'
 
-function inline(text, prefix, members = [], onMentionClick, onMentionContextMenu) {
-  const pattern = /(<@[^>]+>|\*\*[^*]+\*\*|~~[^~]+~~|__[^_]+__|\*[^*]+\*|\x60[^\x60]+\x60|https?:\/\/[^\s<]+)/g
+function inline(text, prefix, members = [], onMentionClick, onMentionContextMenu, onInviteClick) {
+  const pattern = /(<@[^>]+>|nexora:\/\/invite\/[a-f0-9]{32}|\*\*[^*]+\*\*|~~[^~]+~~|__[^_]+__|\*[^*]+\*|\x60[^\x60]+\x60|https?:\/\/[^\s<]+)/g
   return String(text).split(pattern).map((part, index) => {
     const key = prefix + '-' + index
+    if (/^nexora:\/\/invite\/[a-f0-9]{32}$/i.test(part)) {
+      const code = part.slice('nexora://invite/'.length)
+      return <button type='button' className='nexora-message-invite-link' key={key} onClick={() => onInviteClick?.(code)}>Join server</button>
+    }
     if (part.startsWith('<@') && part.endsWith('>')) {
       const memberId = part.slice(2, -1)
       const member = members.find(item => item.id === memberId)
@@ -46,7 +50,7 @@ function highlightCodeLine(line, lineIndex) {
   })
 }
 
-export default function FormattedMessage({ content = '', members = [], onMentionClick, onMentionContextMenu }) {
+export default function FormattedMessage({ content = '', members = [], onMentionClick, onMentionContextMenu, onInviteClick }) {
   const fence = String.fromCharCode(96).repeat(3)
   const lines = String(content).split('\n')
   const blocks = []
@@ -55,7 +59,7 @@ export default function FormattedMessage({ content = '', members = [], onMention
   let inCode = false
   let flush = () => {
     if (!paragraph.length) return
-    blocks.push(<p key={'p-' + blocks.length}>{paragraph.map((line, index) => <React.Fragment key={index}>{index > 0 && <br />}{inline(line, 'p-' + blocks.length + '-' + index, members, onMentionClick, onMentionContextMenu)}</React.Fragment>)}</p>)
+    blocks.push(<p key={'p-' + blocks.length}>{paragraph.map((line, index) => <React.Fragment key={index}>{index > 0 && <br />}{inline(line, 'p-' + blocks.length + '-' + index, members, onMentionClick, onMentionContextMenu, onInviteClick)}</React.Fragment>)}</p>)
     paragraph = []
   }
   lines.forEach((line, index) => {
@@ -74,7 +78,7 @@ export default function FormattedMessage({ content = '', members = [], onMention
       flush()
     } else if (line.startsWith('> ')) {
       flush()
-      blocks.push(<blockquote key={'quote-' + index}>{inline(line.slice(2), 'quote-' + index, members, onMentionClick, onMentionContextMenu)}</blockquote>)
+      blocks.push(<blockquote key={'quote-' + index}>{inline(line.slice(2), 'quote-' + index, members, onMentionClick, onMentionContextMenu, onInviteClick)}</blockquote>)
     } else {
       paragraph.push(line)
     }
