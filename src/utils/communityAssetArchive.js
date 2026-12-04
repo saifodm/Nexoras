@@ -28,7 +28,7 @@ function getAssetKindFromArchivePath(path, fallbackKind) {
 }
 
 export async function extractCommunityAssetArchive(file, fallbackKind = 'emoji') {
-  if (!file || !/\\.rar$/i.test(file.name || '')) throw new Error('Choose a .rar archive.')
+  if (!file || !/\.rar$/i.test(file.name || '')) throw new Error('Choose a .rar archive.')
   if (file.size > MAX_ARCHIVE_BYTES) throw new Error('RAR archives must be 10 MB or smaller.')
   if (file.size === 0) throw new Error('The selected RAR archive is empty.')
 
@@ -44,17 +44,17 @@ export async function extractCommunityAssetArchive(file, fallbackKind = 'emoji')
   if (headers.length > MAX_ARCHIVE_ENTRIES) throw new Error(`The archive has too many entries. Maximum: ${MAX_ARCHIVE_ENTRIES}.`)
 
   const candidates = headers.filter(header => {
-    if (header.flags?.directory || header.flags?.encrypted) return false
+    if (header.flags?.directory) return false
     const extension = String(header.name || '').split('.').pop()?.toLowerCase()
     return IMAGE_EXTENSIONS.has(extension)
   })
   if (!candidates.length) throw new Error('No supported image files were found in the archive.')
+  if (candidates.some(header => header.flags?.encrypted)) throw new Error('Password-protected images are not supported.')
   if (candidates.length > MAX_IMAGE_COUNT) throw new Error(`The archive contains too many images. Maximum: ${MAX_IMAGE_COUNT}.`)
 
   const declaredTotal = candidates.reduce((total, header) => total + (Number(header.unpSize) || 0), 0)
   if (candidates.some(header => Number(header.unpSize) > MAX_IMAGE_BYTES)) throw new Error('Each image must be 2 MB or smaller after extraction.')
   if (declaredTotal > MAX_TOTAL_IMAGE_BYTES) throw new Error('The extracted images exceed the 20 MB total limit.')
-  if (candidates.some(header => header.flags?.encrypted)) throw new Error('Password-protected images are not supported.')
 
   const extracted = extractor.extract({ files: candidates.map(header => header.name) })
   const results = [...extracted.files]
@@ -69,7 +69,7 @@ export async function extractCommunityAssetArchive(file, fallbackKind = 'emoji')
     const mimeType = getImageMimeType(bytes)
     if (!mimeType) continue
     const archivePath = result.fileHeader?.name || 'community-asset'
-    const baseName = archivePath.split(/[\\/]/).pop().replace(/\\.[^.]+$/, '')
+    const baseName = archivePath.split(/[\\/]/).pop().replace(/\.[^.]+$/, '')
     const extension = mimeType === 'image/jpeg' ? 'jpg' : mimeType.slice(6)
     const safeName = baseName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '').slice(0, 32)
     const imageFile = new File([bytes], `${safeName || 'community-asset'}.${extension}`, { type: mimeType })
