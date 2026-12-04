@@ -1827,7 +1827,7 @@ export default function App() {
   }, [activeChannel])
 
   useEffect(() => {
-    if (!session?.user?.id || !activeVoiceChannelId || channels.find(channel => channel.id === activeVoiceChannelId)?.type !== 'voice') {
+    if (!session?.user?.id || !activeVoiceChannelId || !['voice', 'stage'].includes(channels.find(channel => channel.id === activeVoiceChannelId)?.type)) {
       setVoiceChatMessages([])
       return undefined
     }
@@ -1870,7 +1870,7 @@ export default function App() {
   }, [voiceChatMessages])
 
   useEffect(() => {
-    if (!session || !activeChannel || channels.find(channel => channel.id === activeChannel)?.type === 'voice') { setMessages([]); return }
+    if (!session || !activeChannel || ['voice', 'stage'].includes(channels.find(channel => channel.id === activeChannel)?.type)) { setMessages([]); return }
     let cancelled = false
     async function loadMessages() {
       const { data, error } = await supabase.from('messages')
@@ -3414,7 +3414,7 @@ export default function App() {
       return undefined
     }
 
-    const roomChannels = channels.filter(item => item.type === 'voice' && item.community_id === activeCommunityId && item.id !== joinedVoiceChannelId)
+    const roomChannels = channels.filter(item => ['voice', 'stage'].includes(item.type) && item.community_id === activeCommunityId && item.id !== joinedVoiceChannelId)
     if (!roomChannels.length) {
       setVoiceMembersByChannel(current => {
         const next = {}
@@ -3491,7 +3491,7 @@ export default function App() {
       return undefined
     }
 
-    const channelInfo = channels.find(item => item.id === joinedVoiceChannelId && item.type === 'voice')
+    const channelInfo = channels.find(item => item.id === joinedVoiceChannelId && ['voice', 'stage'].includes(item.type))
     if (!channelInfo) {
       setJoinedVoiceChannelId(null)
       return undefined
@@ -6059,7 +6059,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                           <div className="nexora-admin-community-stats"><article><strong>{adminCommunityData.members.length}</strong><span>Members</span></article><article><strong>{adminCommunityData.channels.length}</strong><span>Channels</span></article><article><strong>{adminCommunityData.roles.length}</strong><span>Roles</span></article><article><strong>{adminCommunityData.messages.length}</strong><span>Recent messages</span></article></div>
                           <div className="nexora-admin-community-info-grid"><article><span>OWNER</span><strong>{person(community?.owner_id)?.display_name || 'Unknown owner'}</strong><small>{community?.owner_id || ''}</small></article><article><span>CREATED</span><strong>{community?.created_at ? new Date(community.created_at).toLocaleString() : 'Unknown'}</strong></article><article><span>UPDATED</span><strong>{community?.updated_at ? new Date(community.updated_at).toLocaleString() : 'Not available'}</strong></article></div>
                           <div className="nexora-admin-community-note"><ShieldCheck size={17}/> Read-only inspection. Private direct messages are excluded.</div>
-                        </> : adminCommunityTab==='channels' ? <div className="nexora-admin-community-record-list">{adminCommunityData.channels.map(x=><article key={x.id}><span className="nexora-admin-community-record-icon">{x.type==='voice'?<Headphones size={16}/>:<Hash size={16}/>}</span><div><strong>{x.name}</strong><small>{x.type || 'text'} · {new Date(x.created_at).toLocaleString()}</small></div></article>)}{!adminCommunityData.channels.length&&<p className="nexora-admin-community-empty">No channels.</p>}</div>
+                        </> : adminCommunityTab==='channels' ? <div className="nexora-admin-community-record-list">{adminCommunityData.channels.map(x=><article key={x.id}><span className="nexora-admin-community-record-icon">{x.type==='stage'?<AudioLines size={16}/>:x.type==='voice'?<Headphones size={16}/>:<Hash size={16}/>}</span><div><strong>{x.name}</strong><small>{x.type || 'text'} · {new Date(x.created_at).toLocaleString()}</small></div></article>)}{!adminCommunityData.channels.length&&<p className="nexora-admin-community-empty">No channels.</p>}</div>
                         : adminCommunityTab==='members' ? <div className="nexora-admin-community-record-list">{adminCommunityData.members.map(x=><article key={x.user_id}><Avatar name={x.profile?.display_name || 'Nexora user'} url={x.profile?.avatar_url}/><div><strong>{x.profile?.display_name || 'Nexora user'}</strong><small>{x.profile?.user_tag ? '#'+x.profile.user_tag : x.user_id} · Joined {new Date(x.joined_at).toLocaleDateString()}</small></div><span>{adminCommunityData.assignments.filter(a=>a.user_id===x.user_id).length} roles</span></article>)}</div>
                         : adminCommunityTab==='roles' ? <div className="nexora-admin-community-record-list">{adminCommunityData.roles.map(x=><article key={x.id}><i className="nexora-admin-community-role-dot" style={{background:x.color || '#888'}}/><div><strong>{x.name}</strong><small>Position {x.position} · {adminCommunityData.assignments.filter(a=>a.role_id===x.id).length} assigned</small><small>Permissions: {Object.keys(x.permissions || {}).filter(k=>x.permissions[k]).join(', ') || 'None listed'}</small></div></article>)}</div>
                         : adminCommunityTab==='messages' ? <div className="nexora-admin-community-messages"><div className="nexora-admin-community-message-note">Latest {adminCommunityData.messages.length} messages (maximum 200).</div>{adminCommunityData.messages.map(x=><article key={x.id}><div><strong>{x.profiles?.display_name || person(x.user_id)?.display_name || 'Nexora user'}</strong><small>#{channelName(x.channel_id)} · {new Date(x.created_at).toLocaleString()}</small></div><p>{x.content}</p></article>)}</div>
@@ -6769,7 +6769,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         <button type="button" className="nexora-server-invite-close" aria-label="Close invite window" onClick={() => setServerInviteModalOpen(false)}><X size={20}/></button>
         <div className="nexora-server-invite-content">
           <h2 id="nexora-server-invite-title">Invite friends to {activeCommunity.name}</h2>
-          <p>Recipients will land in # {channels.find(channel => channel.type !== 'voice')?.name || 'general'}</p>
+          <p>Recipients will land in # {channels.find(channel => !['voice', 'stage'].includes(channel.type))?.name || 'general'}</p>
           <label className="nexora-server-invite-search"><Search size={17}/><input value={serverInviteSearch} onChange={event => setServerInviteSearch(event.target.value)} placeholder="Search for friends" autoFocus /></label>
           <div className="nexora-server-invite-friends">
             {friends.filter(id => {
