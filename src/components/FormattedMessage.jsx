@@ -1,13 +1,22 @@
 import React from 'react'
 
-function inline(text, prefix, members = []) {
+function inline(text, prefix, members = [], onMentionClick, onMentionContextMenu) {
   const pattern = /(<@[^>]+>|\*\*[^*]+\*\*|~~[^~]+~~|__[^_]+__|\*[^*]+\*|\x60[^\x60]+\x60|https?:\/\/[^\s<]+)/g
   return String(text).split(pattern).map((part, index) => {
     const key = prefix + '-' + index
     if (part.startsWith('<@') && part.endsWith('>')) {
       const memberId = part.slice(2, -1)
       const member = members.find(item => item.id === memberId)
-      return <span className="nexora-message-mention" key={key}>@{member?.display_name || 'Unknown member'}</span>
+      if (!member) return <span className="nexora-message-mention" key={key}>@Unknown member</span>
+      return <button
+        type="button"
+        className="nexora-message-mention nexora-message-mention-interactive"
+        key={key}
+        title={`View ${member.display_name || 'member'}'s profile`}
+        aria-label={`View ${member.display_name || 'member'}'s profile`}
+        onClick={event => { event.stopPropagation(); onMentionClick?.(member, event) }}
+        onContextMenu={event => { event.stopPropagation(); onMentionContextMenu?.(member, event) }}
+      >@{member.display_name || 'Unknown member'}</button>
     }
     if (part.startsWith('**') && part.endsWith('**')) return <strong key={key}>{part.slice(2, -2)}</strong>
     if (part.startsWith('~~') && part.endsWith('~~')) return <del key={key}>{part.slice(2, -2)}</del>
@@ -37,7 +46,7 @@ function highlightCodeLine(line, lineIndex) {
   })
 }
 
-export default function FormattedMessage({ content = '', members = [] }) {
+export default function FormattedMessage({ content = '', members = [], onMentionClick, onMentionContextMenu }) {
   const fence = String.fromCharCode(96).repeat(3)
   const lines = String(content).split('\n')
   const blocks = []
@@ -46,7 +55,7 @@ export default function FormattedMessage({ content = '', members = [] }) {
   let inCode = false
   let flush = () => {
     if (!paragraph.length) return
-    blocks.push(<p key={'p-' + blocks.length}>{paragraph.map((line, index) => <React.Fragment key={index}>{index > 0 && <br />}{inline(line, 'p-' + blocks.length + '-' + index, members)}</React.Fragment>)}</p>)
+    blocks.push(<p key={'p-' + blocks.length}>{paragraph.map((line, index) => <React.Fragment key={index}>{index > 0 && <br />}{inline(line, 'p-' + blocks.length + '-' + index, members, onMentionClick, onMentionContextMenu)}</React.Fragment>)}</p>)
     paragraph = []
   }
   lines.forEach((line, index) => {
@@ -65,7 +74,7 @@ export default function FormattedMessage({ content = '', members = [] }) {
       flush()
     } else if (line.startsWith('> ')) {
       flush()
-      blocks.push(<blockquote key={'quote-' + index}>{inline(line.slice(2), 'quote-' + index, members)}</blockquote>)
+      blocks.push(<blockquote key={'quote-' + index}>{inline(line.slice(2), 'quote-' + index, members, onMentionClick, onMentionContextMenu)}</blockquote>)
     } else {
       paragraph.push(line)
     }
