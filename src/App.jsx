@@ -389,6 +389,7 @@ export default function App() {
   const [editAvatarDecoration, setEditAvatarDecoration] = useState('none')
   const [editProfileEffect, setEditProfileEffect] = useState('none')
   const [editProfileTheme, setEditProfileTheme] = useState('default')
+  const [editProfileBackground, setEditProfileBackground] = useState('none')
   const [editProfileAccent, setEditProfileAccent] = useState('#8b7cff')
   const [profileSaving, setProfileSaving] = useState(false)
   const [editDisplayName, setEditDisplayName] = useState('')
@@ -4035,6 +4036,7 @@ export default function App() {
     setEditAvatarDecoration(profile?.avatar_decoration || 'none')
     setEditProfileEffect(profile?.profile_effect || 'none')
     setEditProfileTheme(profile?.profile_theme || 'default')
+    setEditProfileBackground(profile?.profile_showcase?.animated_background || 'none')
     setEditProfileAccent(profile?.profile_showcase?.accent_color || '#8b7cff')
     setBannerAdjust({
       x: Number(profile?.banner_position_x ?? 50),
@@ -4100,6 +4102,7 @@ export default function App() {
   async function saveProfile(e) {
     e.preventDefault()
     const display_name = editDisplayName.trim()
+    if (editProfileBackground !== 'none' && !isNexoraPlusMax) { setNotice('Animated profile backgrounds require Nexora Plus Max.'); return }
     if (!display_name) { setNotice('Display name cannot be empty.'); return }
     setProfileSaving(true)
     try {
@@ -4124,7 +4127,8 @@ export default function App() {
           games: editFavoriteGames.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
           activities: editFavoriteActivities.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
           section_order: editShowcaseOrder,
-          accent_color: editProfileAccent
+          accent_color: editProfileAccent,
+          animated_background: editProfileBackground
         },
         avatar_decoration: editAvatarDecoration,
         profile_theme: editProfileTheme,
@@ -5023,7 +5027,16 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   <button type="button" className={editProfileEffect === 'ember' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileEffect('ember')}><span className="nexora-effect-swatch effect-ember"/><strong>Ember</strong><small>Plus Max</small></button>
                 </div>
               </section>
-              <section className="nexora-profile-theme-picker">
+              <section className="nexora-profile-background-picker">
+                 <div className="nexora-decoration-picker-heading"><div><strong>Animated profile backgrounds</strong><small>Exclusive animated backdrops for Nexora Plus Max members.</small></div><span>{isNexoraPlusMax ? 'PLUS MAX' : 'LOCKED'}</span></div>
+                 <div className="nexora-profile-background-options">
+                   <button type="button" className={editProfileBackground === 'none' ? 'selected' : ''} onClick={() => setEditProfileBackground('none')}><span className="nexora-background-swatch background-none"/><strong>None</strong><small>Free</small></button>
+                   <button type="button" className={editProfileBackground === 'aurora' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileBackground('aurora')}><span className="nexora-background-swatch background-aurora"/><strong>Aurora Flow</strong><small>{isNexoraPlusMax ? 'Plus Max' : 'Requires Plus Max'}</small></button>
+                   <button type="button" className={editProfileBackground === 'nebula' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileBackground('nebula')}><span className="nexora-background-swatch background-nebula"/><strong>Nebula Drift</strong><small>{isNexoraPlusMax ? 'Plus Max' : 'Requires Plus Max'}</small></button>
+                   <button type="button" className={editProfileBackground === 'tide' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileBackground('tide')}><span className="nexora-background-swatch background-tide"/><strong>Liquid Tide</strong><small>{isNexoraPlusMax ? 'Plus Max' : 'Requires Plus Max'}</small></button>
+                 </div>
+               </section>
+               <section className="nexora-profile-theme-picker">
                 <div className="nexora-decoration-picker-heading"><div><strong>Profile themes</strong><small>Choose the look shown on your Nexora profile.</small></div><span>{isNexoraPlusMax ? 'PLUS MAX' : isNexoraPlus ? 'PLUS' : 'FREE'}</span></div>
                 <div className="nexora-profile-theme-options">
                   <button type="button" className={editProfileTheme === 'default' ? 'selected' : ''} onClick={() => setEditProfileTheme('default')}><span className="nexora-theme-swatch theme-default"/><strong>Classic</strong><small>Free</small></button>
@@ -5061,7 +5074,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <label>CUSTOM STATUS<input value={editCustomStatus} onChange={event => setEditCustomStatus(event.target.value)} maxLength={60} placeholder="What are you up to?"/></label>
               <section className="nexora-profile-editor-preview-section">
                 <div className="nexora-decoration-picker-heading"><div><strong>Full profile preview</strong><small>Everything updates here as you customize your profile.</small></div><span>LIVE</span></div>
-                <div className={`nexora-profile-card nexora-profile-editor-preview profile-theme-${editProfileTheme} profile-effect-${editProfileEffect}`} style={{ '--nexora-profile-accent': editProfileAccent }}>
+                <div className={`nexora-profile-card nexora-profile-editor-preview profile-theme-${editProfileTheme} profile-effect-${editProfileEffect} profile-background-${editProfileBackground}`} style={{ '--nexora-profile-accent': editProfileAccent }}>
                   <div className={`nexora-profile-banner ${bannerPreviewImage ? 'has-custom-banner' : ''}`} style={bannerPreviewStyle}>
                     <div className="nexora-profile-banner-glow"/>
                     {!bannerPreviewImage && <span className="nexora-profile-brand">NEXORA</span>}
@@ -5830,7 +5843,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
     </aside>}
     {dmPopupProfile && mainView === 'dm' && activeDm && (
       <div className="nexora-dm-member-preview-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setDmPopupProfile(null); setDmPopupAnchor(null); } }}>
-        <section className={`nexora-dm-member-preview profile-theme-${dmPopupProfile.profile_theme || 'default'} profile-effect-${dmPopupProfile.profile_effect || 'none'}`} style={dmPopupAnchor ? { top: `${dmPopupAnchor.top}px`, left: `${dmPopupAnchor.left}px` } : undefined} role="dialog" aria-label="Member profile preview">
+        <section className={`nexora-dm-member-preview profile-theme-${dmPopupProfile.profile_theme || 'default'} profile-effect-${dmPopupProfile.profile_effect || 'none'} profile-background-${dmPopupProfile.profile_showcase?.animated_background || 'none'}`} style={dmPopupAnchor ? { top: `${dmPopupAnchor.top}px`, left: `${dmPopupAnchor.left}px` } : undefined} role="dialog" aria-label="Member profile preview">
           <button type="button" className="nexora-profile-close" aria-label="Close profile" onClick={() => { setDmPopupProfile(null); setDmPopupAnchor(null); }}><X size={18}/></button>
           <div className={`nexora-profile-banner ${dmPopupProfile.banner_url ? 'has-custom-banner' : ''}`} style={dmPopupProfile.banner_url ? { backgroundImage: `url("${dmPopupProfile.banner_url}")`, backgroundPosition: `${dmPopupProfile.banner_position_x ?? 50}% ${dmPopupProfile.banner_position_y ?? 50}%`, backgroundSize: `${Number(dmPopupProfile.banner_zoom ?? 1) * 100}% auto` } : undefined}>{!dmPopupProfile.banner_url && <span className="nexora-profile-brand">NEXORA</span>}</div>
           <div className="nexora-dm-member-preview-main">
@@ -5848,7 +5861,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         if (event.target === event.currentTarget) closeSelectedProfilePreview()
       }}>
         <section
-          className={`nexora-profile-card profile-theme-${selectedProfile.profile_theme || 'default'} profile-effect-${selectedProfile.profile_effect || 'none'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''} ${isDmDockedProfile ? 'nexora-dm-docked-profile-card' : ''}`}
+          className={`nexora-profile-card profile-theme-${selectedProfile.profile_theme || 'default'} profile-effect-${selectedProfile.profile_effect || 'none'} profile-background-${selectedProfile.profile_showcase?.animated_background || 'none'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''} ${isDmDockedProfile ? 'nexora-dm-docked-profile-card' : ''}`}
           style={{ '--nexora-profile-accent': selectedProfile.profile_showcase?.accent_color || '#8b7cff', ...(selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : {}) }}
           role="dialog" aria-modal="true" aria-label="Member profile"
           onContextMenu={event => { if (selectedProfile.id !== session.user.id) openMemberContextMenu(selectedProfile, event) }}>
