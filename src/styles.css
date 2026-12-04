@@ -6995,3 +6995,29 @@ body { font-size: 13px; }
 .nexora-theme-live-preview { border-color:var(--nexora-profile-accent,rgba(255,255,255,.1)); }
 @keyframes nexora-custom-pulse { 0%,100% { filter:brightness(1); } 50% { filter:brightness(1.22); } }
 @media(prefers-reduced-motion:reduce){.nexora-effect-swatch.effect-pulse,.nexora-profile-card.profile-effect-pulse,.nexora-effect-live-preview.profile-effect-pulse{animation:none!important}}
+
+
+/* Full live profile preview inside the profile editor — visual-only. */
+.nexora-profile-editor-preview-section { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.nexora-profile-editor-preview {
+  width:100%;
+  max-width:100%;
+  max-height:none;
+  margin:0;
+  overflow:hidden;
+  border-color:var(--nexora-profile-accent,rgba(255,255,255,.12));
+  animation:none;
+}
+.nexora-profile-editor-preview .nexora-profile-banner { height:126px; }
+.nexora-profile-editor-preview .nexora-profile-main { padding:0 18px 20px; }
+.nexora-profile-editor-preview .nexora-profile-avatar-wrap { margin-top:-43px; }
+.nexora-profile-editor-preview .nexora-profile-identity { margin-top:12px; }
+.nexora-profile-editor-preview .nexora-profile-identity h2 { overflow-wrap:anywhere; }
+.nexora-profile-editor-preview .nexora-profile-editor-custom-status { margin-top:7px; color:#c8baff; font-size:12px; }
+.nexora-profile-editor-preview .nexora-profile-divider { background:var(--nexora-profile-accent,rgba(255,255,255,.14)); }
+.nexora-profile-editor-preview .nexora-profile-section { margin-top:12px; }
+.nexora-profile-editor-preview .nexora-profile-showcase-tags { display:flex; flex-wrap:wrap; gap:6px; }
+.nexora-profile-editor-preview .nexora-profile-showcase-tags span { padding:5px 9px; border:1px solid color-mix(in srgb,var(--nexora-profile-accent) 35%,transparent); border-radius:999px; background:color-mix(in srgb,var(--nexora-profile-accent) 13%,transparent); color:#e7e2ff; font-size:11px; }
+@media (prefers-reduced-motion:reduce) {
+  .nexora-profile-editor-preview { animation:none!important; }
+}
