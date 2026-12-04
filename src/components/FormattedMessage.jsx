@@ -4,7 +4,11 @@ function inline(text, prefix, members = [], onMentionClick, onMentionContextMenu
   const pattern = /(<@[^>]+>|nexora:\/\/invite\/[a-f0-9]{32}|\*\*[^*]+\*\*|~~[^~]+~~|__[^_]+__|\*[^*]+\*|\x60[^\x60]+\x60|https?:\/\/[^\s<]+)/g
   return String(text).split(pattern).map((part, index) => {
     const key = prefix + '-' + index
-    if (/^nexora:\/\/invite\/[a-f0-9]{32}$/i.test(part)) {\n      const code = part.slice('nexora://invite/'.length)\n      return <button type='button' className='nexora-message-invite-link' key={key} onClick={() => onInviteClick?.(code)}>Join server</button>\n    }\n    if (part.startsWith('<@') && part.endsWith('>')) {
+    if (/^nexora:\/\/invite\/[a-f0-9]{32}$/i.test(part)) {
+      const code = part.slice('nexora://invite/'.length)
+      return <button type='button' className='nexora-message-invite-link' key={key} onClick={() => onInviteClick?.(code)}>Join server</button>
+    }
+    if (part.startsWith('<@') && part.endsWith('>')) {
       const memberId = part.slice(2, -1)
       const member = members.find(item => item.id === memberId)
       if (!member) return <span className="nexora-message-mention" key={key}>@Unknown member</span>
