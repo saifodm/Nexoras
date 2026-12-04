@@ -7408,3 +7408,97 @@ body { font-size: 13px; }
 .nexora-inline-custom-emoji{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.28em;object-fit:contain}
 .nexora-message-sticker{display:block;max-width:min(220px,70%);max-height:220px;object-fit:contain;margin:4px 0}
 .nexora-sticker-unavailable{color:#999;font-size:11px;font-style:italic}
+
+
+/* Community emoji and sticker picker layout fix */
+.nexora-composer-emoji-popover.nexora-community-emoji-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 32px));
+  min-width: min(280px, calc(100vw - 32px));
+  max-height: min(430px, calc(100vh - 90px));
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.nexora-community-emoji-picker .nexora-community-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.nexora-community-emoji-picker .nexora-community-emoji-grid button,
+.nexora-community-emoji-picker .nexora-community-sticker-grid button {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 5px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+.nexora-community-emoji-picker .nexora-community-emoji-grid button {
+  font-size: 21px;
+}
+.nexora-community-emoji-picker .nexora-community-emoji-grid img {
+  display: block;
+  width: 28px;
+  height: 28px;
+  max-width: 100%;
+  object-fit: contain;
+}
+.nexora-community-emoji-picker .nexora-community-assets-heading {
+  display: block;
+  flex: 0 0 auto;
+  margin: 8px 0 0;
+  line-height: 1.4;
+  white-space: normal;
+}
+.nexora-community-emoji-picker .nexora-community-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.nexora-community-emoji-picker .nexora-community-sticker-grid button {
+  aspect-ratio: 1.2;
+  padding: 7px;
+  background: rgba(255,255,255,.045);
+}
+.nexora-community-emoji-picker .nexora-community-sticker-grid img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.nexora-community-emoji-picker .nexora-community-asset-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  margin-top: 4px;
+}
+.nexora-community-emoji-picker .nexora-community-asset-actions button {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 38px;
+  flex: 1 1 0;
+  padding: 9px 8px;
+  border: 1px solid rgba(164,135,238,.25);
+  border-radius: 9px;
+  background: rgba(115,84,184,.16);
+  color: #e2d9f7;
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.nexora-community-emoji-picker .nexora-community-assets-hint {
+  display: block;
+  flex: 0 0 auto;
+  margin-top: 0;
+  line-height: 1.4;
+}
