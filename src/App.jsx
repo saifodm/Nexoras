@@ -384,6 +384,8 @@ export default function App() {
   const [voiceSoundboardVolume, setVoiceSoundboardVolume] = useState(70)
   const voiceSoundboardVolumeRef = useRef(70)
   voiceSoundboardVolumeRef.current = voiceSoundboardVolume
+  const voiceSoundboardEnabledRef = useRef(true)
+  voiceSoundboardEnabledRef.current = voiceSoundboardEnabled
   const voiceSoundboardLastPlayedRef = useRef(0)
   const voiceSoundboardRemoteCooldownRef = useRef(new Map())
   const voiceJoinedAtRef = useRef(null)
@@ -3474,6 +3476,11 @@ export default function App() {
     }
   }, [activeCommunityId, channels, joinedVoiceChannelId, session?.user?.id])
 
+  useEffect(() => {
+    setVoiceSoundboardEnabled(true)
+    setVoiceSoundboardOpen(false)
+  }, [joinedVoiceChannelId])
+
   // Live voice-room presence and WebRTC audio transport.
   useEffect(() => {
     if (!session?.user?.id || !joinedVoiceChannelId) {
@@ -3510,6 +3517,7 @@ export default function App() {
       })
       .on('broadcast', { event: 'soundboard-play' }, ({ payload }) => {
         if (cancelled || !payload || payload.user_id === session.user.id) return
+        if (!voiceSoundboardEnabledRef.current) return
         if (!VOICE_SOUNDBOARD_SOUNDS.some(sound => sound.id === payload.sound_id)) return
         const now = Date.now()
         const previousPlay = voiceSoundboardRemoteCooldownRef.current.get(payload.user_id) || 0
@@ -5206,8 +5214,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             {VOICE_SOUNDBOARD_SOUNDS.map(sound => <button type="button" key={sound.id} disabled={!voiceSoundboardEnabled || voicePresenceStatus !== 'connected'} onClick={() => playVoiceSoundboard(sound.id)}><span>{sound.symbol}</span>{sound.label}</button>)}
           </div>
           <label className="nexora-voice-soundboard-volume"><span>Playback volume</span><strong>{voiceSoundboardVolume}%</strong><input type="range" min="0" max="100" step="5" value={voiceSoundboardVolume} onChange={event => setVoiceSoundboardVolume(Number(event.target.value))}/></label>
-          {(isCommunityOwnerOrGlobalOwner || ['owner', 'admin', 'moderator'].includes(userRole) || myHighestCommunityRole?.permissions?.manage_channels === true) && <button type="button" className="nexora-voice-soundboard-moderate" onClick={toggleVoiceSoundboardEnabled}>{voiceSoundboardEnabled ? 'Pause soundboard for room' : 'Enable soundboard for room'}</button>}
-          <p>One sound every 2.5 seconds. Volume affects your device only.</p>
+          {(isCommunityOwnerOrGlobalOwner || ['owner', 'admin', 'moderator'].includes(userRole) || myHighestCommunityRole?.permissions?.manage_channels === true) && <button type="button" className="nexora-voice-soundboard-moderate" onClick={toggleVoiceSoundboardEnabled}>{voiceSoundboardEnabled ? 'Pause soundboard for connected members' : 'Enable soundboard for connected members'}</button>}
+          <p>2.5-second cooldown. Volume is local; moderator pause applies to connected members.</p>
         </div>}
       </div>}
       <div className="nexora-account-menu-wrap nexora-discord-account-wrap">
