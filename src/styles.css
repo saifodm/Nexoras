@@ -6968,3 +6968,30 @@ body { font-size: 13px; }
   height: 100% !important;
   object-fit: cover !important;
 }
+
+
+/* Profile Customization 2.0 */
+.nexora-theme-swatch.theme-midnight { background:linear-gradient(120deg,#090d1c,#35466f,#111827); }
+.nexora-theme-swatch.theme-crimson { background:linear-gradient(120deg,#3b0a18,#d12f55,#54152a); }
+.nexora-theme-swatch.theme-emerald { background:linear-gradient(120deg,#073b32,#28a879,#132b28); }
+.nexora-profile-card.profile-theme-midnight { background:#111827; border-color:rgba(125,155,220,.45); }
+.nexora-profile-card.profile-theme-midnight .nexora-profile-banner:not(.has-custom-banner),.nexora-theme-live-preview.profile-theme-midnight .nexora-theme-preview-banner { background:linear-gradient(115deg,#090d1c,#35466f 55%,#111827); }
+.nexora-profile-card.profile-theme-crimson { background:#2b1720; border-color:rgba(231,65,101,.48); }
+.nexora-profile-card.profile-theme-crimson .nexora-profile-banner:not(.has-custom-banner),.nexora-theme-live-preview.profile-theme-crimson .nexora-theme-preview-banner { background:linear-gradient(115deg,#3b0a18,#d12f55 55%,#54152a); }
+.nexora-profile-card.profile-theme-emerald { background:#122720; border-color:rgba(52,211,153,.48); }
+.nexora-profile-card.profile-theme-emerald .nexora-profile-banner:not(.has-custom-banner),.nexora-theme-live-preview.profile-theme-emerald .nexora-theme-preview-banner { background:linear-gradient(115deg,#073b32,#28a879 55%,#132b28); }
+.nexora-effect-swatch.effect-pulse { background:radial-gradient(circle,#fff 0 2%,#8b7cff 12%,#34245f 60%); animation:nexora-custom-pulse 2s ease-in-out infinite; }
+.nexora-effect-swatch.effect-frost { background:linear-gradient(120deg,#d9f7ff,#6bbbd8,#243d69); }
+.nexora-effect-swatch.effect-ember { background:radial-gradient(circle at 50% 100%,#ffdf8a,#f97316 30%,#7f1d1d 68%,#21111b); }
+.nexora-profile-card.profile-effect-pulse,.nexora-effect-live-preview.profile-effect-pulse { border-color:rgba(167,139,250,.8); box-shadow:0 0 26px rgba(139,124,255,.3); animation:nexora-custom-pulse 2.8s ease-in-out infinite; }
+.nexora-profile-card.profile-effect-frost,.nexora-effect-live-preview.profile-effect-frost { border-color:rgba(125,211,252,.8); box-shadow:0 0 28px rgba(125,211,252,.24); }
+.nexora-profile-card.profile-effect-frost::before,.nexora-effect-live-preview.profile-effect-frost::before { opacity:.28; background:radial-gradient(ellipse at 15% 15%,rgba(186,230,253,.8),transparent 42%),linear-gradient(130deg,transparent,rgba(56,189,248,.25),transparent); }
+.nexora-profile-card.profile-effect-ember,.nexora-effect-live-preview.profile-effect-ember { border-color:rgba(251,146,60,.8); box-shadow:0 0 28px rgba(249,115,22,.24); }
+.nexora-profile-card.profile-effect-ember::before,.nexora-effect-live-preview.profile-effect-ember::before { opacity:.28; background:radial-gradient(ellipse at 50% 100%,rgba(249,115,22,.8),transparent 52%),linear-gradient(120deg,transparent,rgba(239,68,68,.22),transparent); animation:nexora-effect-nova 6s ease-in-out infinite alternate; }
+.nexora-accent-picker { display:flex!important; flex-direction:row!important; align-items:center; gap:10px; margin-top:12px; padding:10px 12px; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:rgba(255,255,255,.025); font-size:10px; font-weight:800; letter-spacing:.06em; }
+.nexora-accent-picker input[type="color"] { width:38px; height:30px; padding:2px; border:1px solid rgba(255,255,255,.16); border-radius:7px; background:transparent; cursor:pointer; }
+.nexora-accent-picker small { margin-left:auto; color:#a0a2b1; font-size:10px; font-weight:500; letter-spacing:0; }
+.nexora-profile-card .nexora-profile-divider { background:var(--nexora-profile-accent,rgba(255,255,255,.14)); }
+.nexora-theme-live-preview { border-color:var(--nexora-profile-accent,rgba(255,255,255,.1)); }
+@keyframes nexora-custom-pulse { 0%,100% { filter:brightness(1); } 50% { filter:brightness(1.22); } }
+@media(prefers-reduced-motion:reduce){.nexora-effect-swatch.effect-pulse,.nexora-profile-card.profile-effect-pulse,.nexora-effect-live-preview.profile-effect-pulse{animation:none!important}}
