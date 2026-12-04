@@ -7128,3 +7128,5 @@ body { font-size: 13px; }
 .nexora-server-invite-edit select{height:36px;padding:0 10px;border:1px solid rgba(255,255,255,.1);border-radius:7px;background:#292b31;color:#f2f3f5}
 .nexora-server-invite-edit>button{height:36px;padding:0 12px;border:0;border-radius:7px;background:#5865f2;color:#fff;font-weight:700;cursor:pointer}
 @media(max-width:520px){.nexora-server-invite-content{padding:22px 16px 10px}.nexora-server-invite-link-area{padding:16px}.nexora-server-invite-content h2{font-size:17px}}
+
+.nexora-message-invite-link{display:inline-flex;align-items:center;margin:0 3px;padding:3px 9px;border:0;border-radius:6px;background:#5865f2;color:#fff;font-size:12px;font-weight:700;cursor:pointer}.nexora-message-invite-link:hover{background:#4752c4}
