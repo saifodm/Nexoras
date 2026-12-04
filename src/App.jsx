@@ -1552,7 +1552,7 @@ export default function App() {
 
   function renderMessageContent(content) {
     if (content?.startsWith('GIF:')) return <img className="nexora-message-gif" src={content.slice(4)} alt="GIF" loading="lazy" />
-    return <FormattedMessage content={content || ''} members={allMembers} />
+    return <FormattedMessage content={content || ''} members={allMembers} onMentionClick={(member, event) => openMemberProfilePreview(member, event, true)} onMentionContextMenu={(member, event) => openMemberContextMenu(member, event, true)} />
   }
 
   function renderEmojiGifTools(kind) {
