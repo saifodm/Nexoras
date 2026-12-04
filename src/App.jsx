@@ -346,6 +346,10 @@ export default function App() {
   const [communityRoleDraft, setCommunityRoleDraft] = useState({ name: '', color: '#99AAB5', permissions: {} })
   const [activeChannel, setActiveChannel] = useState(null)
   const [activeVoiceChannelId, setActiveVoiceChannelId] = useState(null)
+  const [voiceChatMessages, setVoiceChatMessages] = useState([])
+  const [voiceChatDraft, setVoiceChatDraft] = useState('')
+  const [voiceChatBusy, setVoiceChatBusy] = useState(false)
+  const voiceChatMessagesEndRef = useRef(null)
   const [joinedVoiceChannelId, setJoinedVoiceChannelId] = useState(null)
   const screenShareOpenPickerRef = useRef(null)
   const screenSharePickerPendingRef = useRef(false)
@@ -1804,6 +1808,49 @@ export default function App() {
   }, [activeChannel])
 
   useEffect(() => {
+    if (!session?.user?.id || !activeVoiceChannelId || channels.find(channel => channel.id === activeVoiceChannelId)?.type !== 'voice') {
+      setVoiceChatMessages([])
+      return undefined
+    }
+    let cancelled = false
+    async function loadVoiceChatMessages() {
+      const { data, error } = await supabase.from('messages')
+        .select('id, content, created_at, user_id, profiles(display_name, avatar_url)')
+        .eq('channel_id', activeVoiceChannelId)
+        .order('created_at', { ascending: true })
+        .limit(100)
+      if (cancelled) return
+      if (error) {
+        setNotice(`Could not load voice chat: ${error.message}`)
+        return
+      }
+      setVoiceChatMessages(data || [])
+    }
+    loadVoiceChatMessages()
+    const subscription = supabase.channel(`voice-chat-messages-${activeVoiceChannelId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `channel_id=eq.${activeVoiceChannelId}` }, async payload => {
+        const { data: sender } = await supabase.from('profiles')
+          .select('display_name, avatar_url')
+          .eq('id', payload.new.user_id)
+          .maybeSingle()
+        if (!cancelled) {
+          setVoiceChatMessages(previous => previous.some(message => message.id === payload.new.id)
+            ? previous
+            : [...previous, { ...payload.new, profiles: sender }])
+        }
+      })
+      .subscribe()
+    return () => {
+      cancelled = true
+      supabase.removeChannel(subscription)
+    }
+  }, [session?.user?.id, activeVoiceChannelId, channels])
+
+  useEffect(() => {
+    voiceChatMessagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [voiceChatMessages])
+
+  useEffect(() => {
     if (!session || !activeChannel || channels.find(channel => channel.id === activeChannel)?.type === 'voice') { setMessages([]); return }
     let cancelled = false
     async function loadMessages() {
@@ -1880,6 +1927,27 @@ export default function App() {
     else if (!insertedMessage?.id) setNotice('AutoMod blocked that message. Check the server rules before trying again.')
     else { setChannelReplyTo(null); handleChannelDraftChange(''); refreshMemberProgress() }
     setBusy(false)
+  }
+
+  async function sendVoiceChatMessage(event) {
+    event.preventDefault()
+    const content = voiceChatDraft.trim()
+    const channelId = activeVoiceChannelId
+    if (!content || !channelId || joinedVoiceChannelId !== channelId || voicePresenceStatus !== 'connected' || voiceChatBusy) return
+    setVoiceChatBusy(true)
+    const { data, error } = await supabase.from('messages')
+      .insert({ channel_id: channelId, user_id: session.user.id, content })
+      .select('id')
+      .maybeSingle()
+    if (error) {
+      setNotice(`Message not sent: ${error.message}`)
+    } else if (!data?.id) {
+      setNotice('AutoMod blocked that message. Check the server rules before trying again.')
+    } else {
+      setVoiceChatDraft('')
+      refreshMemberProgress()
+    }
+    setVoiceChatBusy(false)
   }
 
   async function createCommunity(e) {
@@ -5630,24 +5698,52 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </div>
       </> : mainView === 'voice-room' ? <>
         <header className="chat-header"><div className="channel-heading"><Headphones size={20}/><strong>{activeVoiceChannel?.name || 'Voice room'}</strong><span className="header-separator"/><span className="channel-description">Voice channel · {activeCommunity?.name || 'Community'}</span></div><div className="header-actions"><button title="Members" onClick={() => setNotice(`${onlineCount} member${onlineCount === 1 ? '' : 's'} online`)}><Users size={19}/></button></div></header>
-        <div className="nexora-voice-room-page nexora-discord-voice-room">
-          {joinedVoiceChannelId && voicePresenceStatus === 'connected'
-            ? <ScreenSharePanel roomId={joinedVoiceChannelId} members={voiceMembers} userId={session?.user?.id} signalChannel={voicePresenceChannelRef.current} openPickerRef={screenShareOpenPickerRef} openPickerPendingRef={screenSharePickerPendingRef} onLiveSharesChange={handleVoiceLiveSharesChange} onLiveUsersChange={handleVoiceLiveUsersChange}/>
-            : <div className="nexora-voice-stage-empty"><span><Headphones size={30}/></span><strong>{activeVoiceChannel?.name || 'Choose a voice room'}</strong><p>{activeVoiceChannel ? 'Connecting to voice…' : 'Choose a voice room from the sidebar to connect.'}</p></div>}
-          {voiceMembers.length > 0 && <div className="nexora-voice-participant-grid">
-            {voiceMembers.map(member => <div className={`nexora-voice-participant-card ${member.is_speaking ? 'is-speaking' : ''}`} key={member.user_id}>
-              <span className="nexora-voice-participant-avatar"><Avatar name={member.display_name} url={member.avatar_url}/></span>
-              <strong>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</strong>
-              {voiceLiveUsers[member.user_id] && <span className="nexora-live-badge"><i/> LIVE</span>}
-              <span className="nexora-voice-participant-flags">{member.mic_muted && <MicOff size={15}/>}{member.deafened && <VolumeX size={15}/>}</span>
-            </div>)}
-          </div>}
-          {joinedVoiceChannelId && <div className="nexora-voice-bottom-dock">
-            <button type="button" className={voiceMicMuted ? 'is-active' : ''} title={voiceMicMuted ? 'Unmute microphone' : 'Mute microphone'} onClick={toggleVoiceMic} disabled={voiceDeafened}>{voiceMicMuted ? <MicOff size={19}/> : <Mic size={19}/>}</button>
-            <button type="button" className={voiceDeafened ? 'is-active' : ''} title={voiceDeafened ? 'Undeafen' : 'Deafen'} onClick={toggleVoiceDeafen}>{voiceDeafened ? <VolumeX size={19}/> : <Headphones size={19}/>}</button>
-            <button type="button" className="share-control" title="Share your screen" onClick={() => { screenSharePickerPendingRef.current = true; screenShareOpenPickerRef.current?.() }}><MonitorUp size={19}/></button>
-            <button type="button" className="disconnect-control" title="Disconnect" onClick={leaveVoiceRoom}><PhoneOff size={19}/></button>
-          </div>}
+        <div className="nexora-voice-room-layout">
+          <div className="nexora-voice-room-page nexora-discord-voice-room">
+            {joinedVoiceChannelId && voicePresenceStatus === 'connected'
+              ? <ScreenSharePanel roomId={joinedVoiceChannelId} members={voiceMembers} userId={session?.user?.id} signalChannel={voicePresenceChannelRef.current} openPickerRef={screenShareOpenPickerRef} openPickerPendingRef={screenSharePickerPendingRef} onLiveSharesChange={handleVoiceLiveSharesChange} onLiveUsersChange={handleVoiceLiveUsersChange}/>
+              : <div className="nexora-voice-stage-empty"><span><Headphones size={30}/></span><strong>{activeVoiceChannel?.name || 'Choose a voice room'}</strong><p>{activeVoiceChannel ? 'Connecting to voice…' : 'Choose a voice room from the sidebar to connect.'}</p></div>}
+            {voiceMembers.length > 0 && <div className="nexora-voice-participant-grid">
+              {voiceMembers.map(member => <div className={`nexora-voice-participant-card ${member.is_speaking ? 'is-speaking' : ''}`} key={member.user_id}>
+                <span className="nexora-voice-participant-avatar"><Avatar name={member.display_name} url={member.avatar_url}/></span>
+                <strong>{member.display_name}{member.user_id === session?.user?.id ? ' (You)' : ''}</strong>
+                {voiceLiveUsers[member.user_id] && <span className="nexora-live-badge"><i/> LIVE</span>}
+                <span className="nexora-voice-participant-flags">{member.mic_muted && <MicOff size={15}/>}{member.deafened && <VolumeX size={15}/>}</span>
+              </div>)}
+            </div>}
+            {joinedVoiceChannelId && <div className="nexora-voice-bottom-dock">
+              <button type="button" className={voiceMicMuted ? 'is-active' : ''} title={voiceMicMuted ? 'Unmute microphone' : 'Mute microphone'} onClick={toggleVoiceMic} disabled={voiceDeafened}>{voiceMicMuted ? <MicOff size={19}/> : <Mic size={19}/>}</button>
+              <button type="button" className={voiceDeafened ? 'is-active' : ''} title={voiceDeafened ? 'Undeafen' : 'Deafen'} onClick={toggleVoiceDeafen}>{voiceDeafened ? <VolumeX size={19}/> : <Headphones size={19}/>}</button>
+              <button type="button" className="share-control" title="Share your screen" onClick={() => { screenSharePickerPendingRef.current = true; screenShareOpenPickerRef.current?.() }}><MonitorUp size={19}/></button>
+              <button type="button" className="disconnect-control" title="Disconnect" onClick={leaveVoiceRoom}><PhoneOff size={19}/></button>
+            </div>}
+          </div>
+          <aside className="nexora-voice-chat-panel">
+            <div className="nexora-voice-chat-heading">
+              <div><MessageSquare size={17}/><strong>Room Chat</strong></div>
+              <span>{voiceChatMessages.length}</span>
+            </div>
+            <div className="nexora-voice-chat-messages">
+              {voiceChatMessages.map(message => {
+                const sender = message.user_id === session?.user?.id ? profile : (allMembers.find(member => member.id === message.user_id) || message.profiles)
+                const senderName = message.user_id === session?.user?.id ? 'You' : (sender?.display_name || 'Nexora member')
+                return <article className={`nexora-voice-chat-message ${message.user_id === session?.user?.id ? 'mine' : ''}`} key={message.id}>
+                  <Avatar name={senderName} url={sender?.avatar_url}/>
+                  <div className="nexora-voice-chat-message-body">
+                    <div className="nexora-voice-chat-message-meta"><strong>{senderName}</strong><time>{new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></div>
+                    <div className="nexora-rendered-message">{renderMessageContent(message.content)}</div>
+                  </div>
+                </article>
+              })}
+              {!voiceChatMessages.length && <div className="nexora-voice-chat-empty"><MessageSquare size={25}/><strong>No messages yet</strong><span>Say hello to everyone in this voice room.</span></div>}
+              <div ref={voiceChatMessagesEndRef}/>
+            </div>
+            <form className="nexora-voice-chat-composer" onSubmit={sendVoiceChatMessage}>
+              <FormattedComposerInput value={voiceChatDraft} onValueChange={setVoiceChatDraft} placeholder={joinedVoiceChannelId === activeVoiceChannelId && voicePresenceStatus === 'connected' ? 'Message the voice room…' : 'Connect to chat'} maxLength={4000} disabled={joinedVoiceChannelId !== activeVoiceChannelId || voicePresenceStatus !== 'connected'} mentionMembers={communityRoster}/>
+              <button type="submit" aria-label="Send voice chat message" disabled={!voiceChatDraft.trim() || voiceChatBusy || joinedVoiceChannelId !== activeVoiceChannelId || voicePresenceStatus !== 'connected'}><Send size={16}/></button>
+            </form>
+            <div className="nexora-voice-chat-footer">{joinedVoiceChannelId === activeVoiceChannelId && voicePresenceStatus === 'connected' ? 'Messages are shared with this voice room.' : 'Join this voice room to send messages.'}</div>
+          </aside>
         </div>      </> : mainView === 'admin' && ['owner', 'admin', 'moderator'].includes(userRole) ? <>
         <div className="nexora-admin-shell">
           <div className="nexora-admin-hero">

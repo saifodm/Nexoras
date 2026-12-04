@@ -7305,3 +7305,33 @@ body { font-size: 13px; }
   .nexora-discord-voice-room .nexora-voice-participant-avatar,
   .nexora-discord-voice-room .nexora-voice-bottom-dock button { transition: none; }
 }
+
+
+/* Nexora voice channel chat — isolated panel; does not alter voice transport. */
+.nexora-voice-room-layout{display:flex;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:#111218}
+.nexora-voice-room-layout>.nexora-voice-room-page{flex:1 1 0;width:0;min-width:0;height:100%;min-height:0;justify-content:flex-start;overflow-y:auto}
+.nexora-voice-chat-panel{display:flex;flex:0 0 340px;flex-direction:column;min-width:280px;min-height:0;border-left:1px solid rgba(174,157,225,.13);background:linear-gradient(180deg,#171722,#13141d);color:#f3f0fb}
+.nexora-voice-chat-heading{display:flex;align-items:center;justify-content:space-between;min-height:58px;padding:0 17px;border-bottom:1px solid rgba(255,255,255,.07)}
+.nexora-voice-chat-heading>div{display:flex;align-items:center;gap:9px;color:#c4b1ff}
+.nexora-voice-chat-heading strong{color:#f4f0ff;font-size:13px}
+.nexora-voice-chat-heading>span{display:grid;place-items:center;min-width:24px;height:23px;padding:0 6px;border-radius:7px;background:rgba(153,123,232,.13);color:#c9b8ff;font-size:10px;font-weight:800}
+.nexora-voice-chat-messages{display:flex;flex:1 1 0;flex-direction:column;gap:15px;min-height:0;padding:16px 13px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#45405d transparent}
+.nexora-voice-chat-message{display:flex;align-items:flex-start;gap:9px;min-width:0}
+.nexora-voice-chat-message>.avatar{width:30px;height:30px;flex:0 0 30px;font-size:11px}
+.nexora-voice-chat-message-body{flex:1;min-width:0}
+.nexora-voice-chat-message-meta{display:flex;align-items:baseline;gap:8px;margin:0 0 4px}
+.nexora-voice-chat-message-meta strong{overflow:hidden;color:#e8e3f4;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.nexora-voice-chat-message-meta time{flex:0 0 auto;color:#77768b;font-size:9px}
+.nexora-voice-chat-message .nexora-rendered-message{color:#c9c6d5;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.nexora-voice-chat-empty{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:180px;color:#817d95;text-align:center}
+.nexora-voice-chat-empty svg{color:#9e86e7}
+.nexora-voice-chat-empty strong{color:#e6e0f3;font-size:12px}
+.nexora-voice-chat-empty span{max-width:210px;font-size:10px;line-height:1.5}
+.nexora-voice-chat-composer{display:flex;align-items:flex-end;gap:8px;margin:0 12px;padding:9px 10px;border:1px solid rgba(173,154,229,.16);border-radius:12px;background:#20202d}
+.nexora-voice-chat-composer>div{flex:1;min-width:0}
+.nexora-voice-chat-composer textarea,.nexora-voice-chat-composer input{width:100%;min-width:0;max-height:110px;border:0!important;outline:0!important;background:transparent!important;color:#f2effa!important;font-size:12px!important;box-shadow:none!important}
+.nexora-voice-chat-composer>button{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border:0;border-radius:9px;background:#7556d4;color:#fff;cursor:pointer}
+.nexora-voice-chat-composer>button:disabled{opacity:.4;cursor:not-allowed}
+.nexora-voice-chat-footer{padding:9px 13px 13px;color:#77758a;font-size:9px;text-align:center}
+@media(max-width:900px){.nexora-voice-room-layout{flex-direction:column;overflow-y:auto}.nexora-voice-room-layout>.nexora-voice-room-page{flex:1 0 auto;width:100%;height:auto;min-height:330px}.nexora-voice-chat-panel{flex:0 0 290px;width:100%;min-width:0;border-top:1px solid rgba(174,157,225,.13);border-left:0}.nexora-voice-chat-messages{min-height:150px}}
+@media(max-width:560px){.nexora-voice-room-layout>.nexora-voice-room-page{min-height:290px;padding:14px}.nexora-voice-chat-panel{flex-basis:260px}}
