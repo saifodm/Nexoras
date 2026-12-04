@@ -1,9 +1,14 @@
 import React from 'react'
 
-function inline(text, prefix) {
-  const pattern = /(\*\*[^*]+\*\*|~~[^~]+~~|__[^_]+__|\*[^*]+\*|\x60[^\x60]+\x60|https?:\/\/[^\s<]+)/g
+function inline(text, prefix, members = []) {
+  const pattern = /(<@[^>]+>|\*\*[^*]+\*\*|~~[^~]+~~|__[^_]+__|\*[^*]+\*|\x60[^\x60]+\x60|https?:\/\/[^\s<]+)/g
   return String(text).split(pattern).map((part, index) => {
     const key = prefix + '-' + index
+    if (part.startsWith('<@') && part.endsWith('>')) {
+      const memberId = part.slice(2, -1)
+      const member = members.find(item => item.id === memberId)
+      return <span className="nexora-message-mention" key={key}>@{member?.display_name || 'Unknown member'}</span>
+    }
     if (part.startsWith('**') && part.endsWith('**')) return <strong key={key}>{part.slice(2, -2)}</strong>
     if (part.startsWith('~~') && part.endsWith('~~')) return <del key={key}>{part.slice(2, -2)}</del>
     if (part.startsWith('__') && part.endsWith('__')) return <u key={key}>{part.slice(2, -2)}</u>
@@ -32,7 +37,7 @@ function highlightCodeLine(line, lineIndex) {
   })
 }
 
-export default function FormattedMessage({ content = '' }) {
+export default function FormattedMessage({ content = '', members = [] }) {
   const fence = String.fromCharCode(96).repeat(3)
   const lines = String(content).split('\n')
   const blocks = []
@@ -41,7 +46,7 @@ export default function FormattedMessage({ content = '' }) {
   let inCode = false
   let flush = () => {
     if (!paragraph.length) return
-    blocks.push(<p key={'p-' + blocks.length}>{paragraph.map((line, index) => <React.Fragment key={index}>{index > 0 && <br />}{inline(line, 'p-' + blocks.length + '-' + index)}</React.Fragment>)}</p>)
+    blocks.push(<p key={'p-' + blocks.length}>{paragraph.map((line, index) => <React.Fragment key={index}>{index > 0 && <br />}{inline(line, 'p-' + blocks.length + '-' + index, members)}</React.Fragment>)}</p>)
     paragraph = []
   }
   lines.forEach((line, index) => {
@@ -60,7 +65,7 @@ export default function FormattedMessage({ content = '' }) {
       flush()
     } else if (line.startsWith('> ')) {
       flush()
-      blocks.push(<blockquote key={'quote-' + index}>{inline(line.slice(2), 'quote-' + index)}</blockquote>)
+      blocks.push(<blockquote key={'quote-' + index}>{inline(line.slice(2), 'quote-' + index, members)}</blockquote>)
     } else {
       paragraph.push(line)
     }
