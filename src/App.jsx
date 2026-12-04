@@ -301,6 +301,10 @@ export default function App() {
   const [channels, setChannels] = useState([])
   const [channelCategories, setChannelCategories] = useState([])
   const [channelSettingsTarget, setChannelSettingsTarget] = useState(null)
+  const [createCategoryOpen, setCreateCategoryOpen] = useState(false)
+  const [createCategoryName, setCreateCategoryName] = useState('')
+  const [createCategoryBusy, setCreateCategoryBusy] = useState(false)
+  const [createCategoryError, setCreateCategoryError] = useState('')
   const [communities, setCommunities] = useState([])
   const [activeCommunityId, setActiveCommunityId] = useState(null)
   const [communityMemberIds, setCommunityMemberIds] = useState([])
@@ -2441,17 +2445,33 @@ export default function App() {
     }
   }
 
-  async function createChannelCategory() {
-    if (!activeCommunityId) return
-    const name = window.prompt('New category name')
-    if (!name?.trim()) return
-    const { data, error } = await supabase.rpc('nexora_manage_channel_category', {
-      _community_id: activeCommunityId, _category_id: null, _name: name.trim(), _position: channelCategories.length
-    })
-    if (error) { setNotice(`Could not create category: ${error.message}`); return }
-    const created = { id: data, community_id: activeCommunityId, name: name.trim(), position: channelCategories.length }
-    setChannelCategories(current => [...current, created])
-    setNotice(`Category ${created.name} created.`)
+  async function createChannelCategory(event) {
+    event?.preventDefault?.()
+    const name = createCategoryName.trim()
+    if (!activeCommunityId || !name || createCategoryBusy) return
+    setCreateCategoryBusy(true)
+    setCreateCategoryError('')
+    try {
+      const { data, error } = await supabase.rpc('nexora_manage_channel_category', {
+        _community_id: activeCommunityId,
+        _category_id: null,
+        _name: name,
+        _position: channelCategories.length
+      })
+      if (error) throw error
+      if (!data) throw new Error('The database did not return the new category ID.')
+      const created = { id: data, community_id: activeCommunityId, name, position: channelCategories.length }
+      setChannelCategories(current => [...current, created])
+      setCreateCategoryOpen(false)
+      setCreateCategoryName('')
+      setNotice(`Category ${created.name} created.`)
+    } catch (error) {
+      const message = error?.message || 'Unknown error'
+      setCreateCategoryError(message)
+      setNotice(`Could not create category: ${message}`)
+    } finally {
+      setCreateCategoryBusy(false)
+    }
   }
 
   async function loadCommunityBans() {
@@ -5452,7 +5472,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" onClick={() => createCommunityInvite()}><UserPlus size={17}/> Invite to Server</button>
               <button type="button" onClick={openCommunitySettings}><Settings size={17}/> Server Settings</button>
               <button type="button" onClick={() => { setMainView('channels'); setModal(true); setCommunityMenuOpen(false) }}><PlusCircle size={17}/> Create Channel</button>
-              <button type="button" onClick={() => { createChannelCategory(); setCommunityMenuOpen(false) }}><FolderPlus size={17}/> Create Category</button>
+              <button type="button" onClick={() => { setCreateCategoryName(''); setCreateCategoryError(''); setCreateCategoryOpen(true); setCommunityMenuOpen(false) }}><FolderPlus size={17}/> Create Category</button>
               <button type="button" onClick={() => { setNotice('Community events are coming soon'); setCommunityMenuOpen(false) }}><CalendarPlus size={17}/> Create Event</button>
               <button type="button" onClick={() => { setNotice('Community directory is coming soon'); setCommunityMenuOpen(false) }}><Sparkles size={17}/> App Directory</button>
               <div className="community-menu-divider"/>
@@ -6910,6 +6930,21 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </div>
       </div>
     )}
+    {createCategoryOpen && <div className="nexora-category-create-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !createCategoryBusy) setCreateCategoryOpen(false) }}>
+      <form className="nexora-category-create-modal" role="dialog" aria-modal="true" aria-labelledby="nexora-category-create-title" onSubmit={createChannelCategory}>
+        <button type="button" className="nexora-category-create-close" aria-label="Close" disabled={createCategoryBusy} onClick={() => setCreateCategoryOpen(false)}><X size={18}/></button>
+        <div className="nexora-category-create-icon"><FolderPlus size={21}/></div>
+        <h2 id="nexora-category-create-title">Create Category</h2>
+        <p>Organize your server channels into a category.</p>
+        <label htmlFor="nexora-category-create-name">Category name</label>
+        <input id="nexora-category-create-name" autoFocus maxLength={80} value={createCategoryName} onChange={event => { setCreateCategoryName(event.target.value); setCreateCategoryError('') }} placeholder="e.g. General" />
+        {createCategoryError && <div className="nexora-category-create-error" role="alert">{createCategoryError}</div>}
+        <div className="nexora-category-create-actions">
+          <button type="button" disabled={createCategoryBusy} onClick={() => setCreateCategoryOpen(false)}>Cancel</button>
+          <button type="submit" disabled={createCategoryBusy || !createCategoryName.trim()}>{createCategoryBusy ? 'Creating…' : 'Create Category'}</button>
+        </div>
+      </form>
+    </div>}
     {channelSettingsTarget && <ChannelSettingsModal
       supabase={supabase}
       communityId={activeCommunityId}
