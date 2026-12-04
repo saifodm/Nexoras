@@ -475,7 +475,7 @@ export default function App() {
   const [mainView, setMainView] = useState('channels')
   const [userSettingsTab, setUserSettingsTab] = useState('account')
   const [notificationSettings, setNotificationSettings] = useState(() => {
-    const defaults = { desktopNotifications: false, messageSounds: true, directMessages: true, serverMessages: true }
+    const defaults = { desktopNotifications: false, messageSounds: true, directMessages: true, serverMessages: true, friendRequests: true, mentions: true }
     try { return { ...defaults, ...(JSON.parse(localStorage.getItem('nexora-notification-settings') || '{}')) } } catch { return defaults }
   })
   const [notificationPermission, setNotificationPermission] = useState(() => {
@@ -2585,7 +2585,10 @@ export default function App() {
     const isDm = kind === 'dm'
     const senderId = isDm ? row.sender_id : row.user_id
     if (!senderId || senderId === session?.user?.id) return
-    if (isDm ? !notificationSettings.directMessages : !notificationSettings.serverMessages) return
+    const messageText = String(row.content || '')
+    const ownDisplayName = String(profile?.display_name || '').trim()
+    const isMention = !isDm && Boolean(ownDisplayName) && messageText.toLowerCase().includes(`@${ownDisplayName.toLowerCase()}`)
+    if (isDm ? !notificationSettings.directMessages : (!notificationSettings.serverMessages && !(isMention && notificationSettings.mentions))) return
     const isCurrentConversation = isDm
       ? activeDm?.id === row.conversation_id && mainView !== 'voice-settings'
       : activeChannel === row.channel_id && mainView !== 'voice-settings'
@@ -2605,7 +2608,7 @@ export default function App() {
       } else {
         const channel = channels.find(item => item.id === row.channel_id)
         const sender = allMembers.find(member => member.id === senderId)
-        title = `${sender?.display_name || 'Someone'} in #${channel?.name || 'server'}`
+        title = isMention ? `You were mentioned in #${channel?.name || 'server'}` : `${sender?.display_name || 'Someone'} in #${channel?.name || 'server'}`
       }
       const body = String(row.content || 'Sent a message').slice(0, 140)
       try {
@@ -2613,8 +2616,9 @@ export default function App() {
           window.nexoraDesktop.showNotification({
             title,
             body,
-            kind: isDm ? 'dm' : 'message',
+            kind: isDm ? 'dm' : isMention ? 'mention' : 'message',
             conversationId: isDm ? row.conversation_id : null,
+            channelId: !isDm ? row.channel_id : null,
             silent: !notificationSettings.messageSounds
           }).then(result => {
             if (!result?.ok) setNotice(`Windows notification failed: ${result?.error || 'The notification was not confirmed.'}`)
@@ -2628,6 +2632,28 @@ export default function App() {
       } catch {}
     }
   }
+
+  useEffect(() => {
+    if (!session?.user?.id) return undefined
+    const channel = supabase.channel(`nexora-friend-request-notifications-${session.user.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friend_requests', filter: `friend_id=eq.${session.user.id}` }, payload => {
+        const request = payload.new
+        if (!request || request.status !== 'pending' || profile?.status === 'dnd' || !notificationSettings.friendRequests) return
+        if (!document.hidden && document.hasFocus()) return
+        const sender = allMembers.find(member => member.id === request.user_id)
+        const title = 'New friend request'
+        const body = `${sender?.display_name || 'Someone'} sent you a friend request.`
+        if (typeof window.nexoraDesktop?.showNotification === 'function' && notificationSettings.desktopNotifications) {
+          window.nexoraDesktop.showNotification({ title, body, kind: 'friend_request', silent: !notificationSettings.messageSounds })
+            .catch(error => setNotice(`Friend request notification failed: ${error?.message || 'Unknown error'}`))
+        } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && notificationSettings.desktopNotifications) {
+          const notification = new Notification(title, { body })
+          notification.onclick = () => { window.focus(); setHomeMode(true); setMainView('friends') }
+        }
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [session?.user?.id, notificationSettings, allMembers, profile?.status])
 
   useEffect(() => {
     if (!session?.user?.id) return undefined
@@ -2650,6 +2676,18 @@ export default function App() {
     const desktop = window.nexoraDesktop
     if (!desktop?.onNotificationClick) return undefined
     return desktop.onNotificationClick(payload => {
+      if (payload?.kind === 'friend_request') {
+        setHomeMode(true)
+        setMainView('friends')
+        setActiveDm(null)
+        return
+      }
+      if (payload?.kind === 'mention' && payload.channelId) {
+        setHomeMode(false)
+        setMainView('channels')
+        setActiveChannel(payload.channelId)
+        return
+      }
       if (payload?.kind !== 'dm' || !payload.conversationId) return
       const conversation = dmConversations.find(item => item.id === payload.conversationId)
       setHomeMode(true)
@@ -4956,8 +4994,10 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><MessageSquare size={19}/></span><div><h2>Notify Me About</h2><p>Choose which kinds of messages can trigger alerts.</p></div></div>
               <label className="nexora-notification-toggle"><span><strong>Direct messages</strong><small>Alerts for messages from your friends and conversations.</small></span><input type="checkbox" checked={notificationSettings.directMessages} onChange={event => updateNotificationSetting('directMessages', event.target.checked)}/><i/></label>
               <label className="nexora-notification-toggle"><span><strong>Server messages</strong><small>Alerts for messages in community text channels.</small></span><input type="checkbox" checked={notificationSettings.serverMessages} onChange={event => updateNotificationSetting('serverMessages', event.target.checked)}/><i/></label>
+              <label className="nexora-notification-toggle"><span><strong>@Mentions</strong><small>Get a separate alert when someone writes @ followed by your display name.</small></span><input type="checkbox" checked={notificationSettings.mentions} onChange={event => updateNotificationSetting('mentions', event.target.checked)}/><i/></label>
+              <label className="nexora-notification-toggle"><span><strong>Friend requests</strong><small>Get an alert when someone sends you a friend request.</small></span><input type="checkbox" checked={notificationSettings.friendRequests} onChange={event => updateNotificationSetting('friendRequests', event.target.checked)}/><i/></label>
             </section>
-            <div className="nexora-notification-settings-footer">Notification preferences are saved on this device. Windows alerts appear when Nexora is minimized or not focused. Click a direct-message alert to open that conversation. Do Not Disturb suppresses message alerts and sounds.</div>
+            <div className="nexora-notification-settings-footer">Notification preferences are saved on this device. Windows alerts appear when Nexora is minimized or not focused. Click a direct-message alert to open that conversation, a mention alert to open its channel, or a friend-request alert to open Friends. Do Not Disturb suppresses alerts and sounds.</div>
           </section> : userSettingsTab === 'privacy' ? <section className="nexora-voice-settings-content nexora-privacy-settings-content">
             <div className="nexora-voice-settings-heading"><span>MY ACCOUNT</span><h1>Privacy &amp; Safety</h1><p>Manage who you have blocked on Nexora. Blocked members cannot send you friend requests or direct messages.</p></div>
             <section className="nexora-audio-card nexora-privacy-card">
