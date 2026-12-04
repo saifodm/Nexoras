@@ -1890,7 +1890,7 @@ export default function App() {
   }, [session, activeChannel, channels])
 
   useEffect(() => {
-    if (!session || !activeChannel || channels.find(channel => channel.id === activeChannel)?.type === 'voice') {
+    if (!session || !activeChannel || ['voice', 'stage'].includes(channels.find(channel => channel.id === activeChannel)?.type)) {
       setChannelTypingUsers([])
       return
     }
