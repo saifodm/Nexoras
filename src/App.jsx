@@ -3304,7 +3304,19 @@ export default function App() {
     }))
   }
 
+  function logVoiceTiming(phase, peerId, details = {}) {
+    const timing = voiceJoinTimingRef.current
+    if (!timing) return
+    console.info(`[Nexora Voice Timing] ${phase}`, {
+      channelId: timing.channelId,
+      ...(peerId ? { peerId } : {}),
+      elapsedMs: Math.round(performance.now() - timing.startedAt),
+      ...details
+    })
+  }
+
   async function sendVoiceSignal(targetUserId, signal) {
+    logVoiceTiming('Signal send started', targetUserId, { signalType: signal?.signalType })
     const channel = voicePresenceChannelRef.current
     const from = session?.user?.id
     if (!channel || !from || !targetUserId) return
@@ -3314,6 +3326,7 @@ export default function App() {
       payload: { from, to: targetUserId, ...signal }
     })
     if (error) setNotice(`Voice signaling failed: ${error.message}`)
+    else logVoiceTiming('Signal send completed', targetUserId, { signalType: signal?.signalType })
   }
 
   function createVoicePeerConnection(peerUserId) {
@@ -3335,7 +3348,23 @@ export default function App() {
     connection.pendingIceCandidates = []
 
     connection.onicecandidate = event => {
-      if (event.candidate) sendVoiceSignal(peerUserId, { signalType: 'ice', candidate: event.candidate.toJSON() })
+      if (event.candidate) {
+        if (!connection.firstIceCandidateLogged) {
+          connection.firstIceCandidateLogged = true
+          logVoiceTiming('First local ICE candidate', peerUserId, { candidateType: event.candidate.type, protocol: event.candidate.protocol })
+        }
+        sendVoiceSignal(peerUserId, { signalType: 'ice', candidate: event.candidate.toJSON() })
+      } else {
+        logVoiceTiming('ICE candidate gathering completed', peerUserId)
+      }
+    }
+
+    connection.onicegatheringstatechange = () => {
+      logVoiceTiming('ICE gathering state changed', peerUserId, { state: connection.iceGatheringState })
+    }
+
+    connection.oniceconnectionstatechange = () => {
+      logVoiceTiming('ICE connection state changed', peerUserId, { state: connection.iceConnectionState })
     }
 
     connection.ontrack = event => {
@@ -3369,10 +3398,13 @@ export default function App() {
     if (voiceOfferStartedRef.current.has(peerUserId)) return
     voiceOfferStartedRef.current.add(peerUserId)
     try {
+      logVoiceTiming('Offer creation started', peerUserId)
       const connection = createVoicePeerConnection(peerUserId)
       if (connection.signalingState !== 'stable') return
       const offer = await connection.createOffer()
+      logVoiceTiming('Offer created', peerUserId)
       await connection.setLocalDescription(offer)
+      logVoiceTiming('Local offer description set', peerUserId, { iceGatheringState: connection.iceGatheringState })
       await sendVoiceSignal(peerUserId, { signalType: 'offer', description: connection.localDescription.toJSON() })
     } catch (error) {
       voiceOfferStartedRef.current.delete(peerUserId)
@@ -3390,17 +3422,22 @@ export default function App() {
 
   async function handleVoiceSignal(payload) {
     if (!payload || payload.to !== session?.user?.id || !payload.from || payload.from === session?.user?.id) return
+    logVoiceTiming('Signal received', payload.from, { signalType: payload.signalType })
     try {
       const connection = createVoicePeerConnection(payload.from)
       if (payload.signalType === 'offer' && payload.description) {
         await connection.setRemoteDescription(new RTCSessionDescription(payload.description))
+        logVoiceTiming('Remote offer applied', payload.from)
         await flushVoiceIceCandidates(connection)
         const answer = await connection.createAnswer()
+        logVoiceTiming('Answer created', payload.from)
         await connection.setLocalDescription(answer)
+        logVoiceTiming('Local answer description set', payload.from, { iceGatheringState: connection.iceGatheringState })
         await sendVoiceSignal(payload.from, { signalType: 'answer', description: connection.localDescription.toJSON() })
       } else if (payload.signalType === 'answer' && payload.description) {
         if (connection.signalingState === 'have-local-offer') {
           await connection.setRemoteDescription(new RTCSessionDescription(payload.description))
+          logVoiceTiming('Remote answer applied', payload.from)
           await flushVoiceIceCandidates(connection)
         }
       } else if (payload.signalType === 'ice' && payload.candidate) {
@@ -3603,7 +3640,10 @@ export default function App() {
           }
         })
         uniqueMembers.forEach(member => {
-          if (member.user_id !== session.user.id) startVoiceOffer(member.user_id)
+          if (member.user_id !== session.user.id) {
+            logVoiceTiming('Peer detected in Presence', member.user_id)
+            startVoiceOffer(member.user_id)
+          }
         })
       })
       .on('broadcast', { event: 'webrtc-signal' }, ({ payload }) => {
