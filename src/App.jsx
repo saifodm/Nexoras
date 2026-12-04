@@ -2588,9 +2588,6 @@ export default function App() {
     const messageText = String(row.content || '')
     const ownDisplayName = String(profile?.display_name || '').trim()
     const isMention = !isDm && Boolean(ownDisplayName) && messageText.toLowerCase().includes(`@${ownDisplayName.toLowerCase()}`)
-    const senderId = isDm ? row.sender_id : row.user_id
-    if (!senderId || senderId === session?.user?.id) return
-    if (isDm ? !notificationSettings.directMessages : !notificationSettings.serverMessages) return')}(?=$|\\s|[,.!?])`, 'i').test(messageText)
     if (isDm ? !notificationSettings.directMessages : (!notificationSettings.serverMessages && !(isMention && notificationSettings.mentions))) return
     const isCurrentConversation = isDm
       ? activeDm?.id === row.conversation_id && mainView !== 'voice-settings'
