@@ -32,6 +32,8 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
   const [saving, setSaving] = useState(false)
   const [busyPermission, setBusyPermission] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [deleteBusy, setDeleteBusy] = useState(false)
 
   const targetOptions = targetType === 'role'
     ? roles.map(role => ({ id: role.id, label: role.name }))
@@ -149,13 +151,12 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
   }
 
   async function deleteTarget() {
-    const confirmed = window.confirm(isCategory
-      ? 'Delete this category? Its channels will remain in the server, uncategorized.'
-      : 'Delete this channel? Its messages will also be deleted. This cannot be undone.')
-    if (!confirmed) return
+    if (deleteBusy) return
+    setDeleteBusy(true)
     const { error } = isCategory
       ? await supabase.rpc('nexora_delete_channel_category', { _community_id: communityId, _category_id: category.id })
       : await supabase.rpc('nexora_delete_community_channel', { _community_id: communityId, _channel_id: channel.id })
+    setDeleteBusy(false)
     if (error) { onNotice?.('Could not delete: ' + error.message); return }
     onDeleted?.()
     onClose?.()
@@ -175,7 +176,19 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
     })
   }
 
-  return <div className="nexora-channel-settings-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose?.() }}>
+  return <>
+    {deleteConfirmOpen && <div className="nexora-delete-confirm-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !deleteBusy) setDeleteConfirmOpen(false) }}>
+      <section className="nexora-delete-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="nexora-settings-delete-title">
+        <div className="nexora-delete-confirm-icon"><Trash2 size={24}/></div>
+        <h2 id="nexora-settings-delete-title">Delete {isCategory ? 'Category' : channel?.type === 'voice' || channel?.type === 'stage' ? 'Voice Channel' : 'Channel'}?</h2>
+        <p>You are about to delete <strong>{isCategory ? category.name : '#' + channel.name}</strong>. {isCategory ? 'Its channels will remain in the server, uncategorized.' : 'Its messages and channel data will be permanently deleted.'} This action cannot be undone.</p>
+        <div className="nexora-delete-confirm-actions">
+          <button type="button" disabled={deleteBusy} onClick={() => setDeleteConfirmOpen(false)}>Cancel</button>
+          <button type="button" className="danger" disabled={deleteBusy} onClick={deleteTarget}>{deleteBusy ? 'Deleting…' : 'Delete ' + (isCategory ? 'Category' : 'Channel')}</button>
+        </div>
+      </section>
+    </div>}
+    <div className="nexora-channel-settings-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose?.() }}>
     <section className="nexora-channel-settings-modal" role="dialog" aria-modal="true" aria-label={isCategory ? 'Category settings' : 'Channel settings'}>
       <aside className="nexora-channel-settings-nav">
         <strong>{isCategory ? category.name : channel.name}</strong>
@@ -183,7 +196,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
         <button className={tab === 'permissions' ? 'active' : ''} onClick={() => setTab('permissions')}><ShieldCheck size={16}/> Permissions</button>
         {!isCategory && <><button className={tab === 'invites' ? 'active' : ''} onClick={() => setTab('invites')}><UserPlus size={16}/> Invites</button><button className={tab === 'integrations' ? 'active' : ''} onClick={() => setTab('integrations')}><Puzzle size={16}/> Integrations</button></>}
         <div className="nexora-channel-settings-nav-divider"/>
-        <button className="danger" onClick={deleteTarget}><Trash2 size={16}/> Delete {isCategory ? 'Category' : 'Channel'}</button>
+        <button className="danger" onClick={() => setDeleteConfirmOpen(true)}><Trash2 size={16}/> Delete {isCategory ? 'Category' : 'Channel'}</button>
       </aside>
       <main className="nexora-channel-settings-main">
         <button className="nexora-channel-settings-close" onClick={onClose} aria-label="Close settings"><X size={20}/><small>ESC</small></button>
@@ -218,5 +231,6 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
         </div> : <div><h2>{tab === 'invites' ? 'Invites' : 'Integrations'}</h2><p>{tab === 'invites' ? 'Channel-specific invites will use the community invite manager.' : 'No channel integrations are connected yet.'}</p></div>}
       </main>
     </section>
-  </div>
+    </div>
+  </>
 }
