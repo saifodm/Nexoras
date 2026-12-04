@@ -5818,7 +5818,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       }}>
         <section
           className={`nexora-profile-card profile-theme-${selectedProfile.profile_theme || 'default'} profile-effect-${selectedProfile.profile_effect || 'none'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''} ${isDmDockedProfile ? 'nexora-dm-docked-profile-card' : ''}`}
-          style={selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : undefined}
+          style={{ '--nexora-profile-accent': selectedProfile.profile_showcase?.accent_color || '#8b7cff', ...(selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : {}) }}
           role="dialog" aria-modal="true" aria-label="Member profile"
           onContextMenu={event => { if (selectedProfile.id !== session.user.id) openMemberContextMenu(selectedProfile, event) }}>
           {!isDmDockedProfile && (
