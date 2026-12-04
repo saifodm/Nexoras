@@ -5022,7 +5022,6 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   <button type="button" className={editProfileEffect === 'frost' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditProfileEffect('frost')}><span className="nexora-effect-swatch effect-frost"/><strong>Frost</strong><small>Plus</small></button>
                   <button type="button" className={editProfileEffect === 'ember' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileEffect('ember')}><span className="nexora-effect-swatch effect-ember"/><strong>Ember</strong><small>Plus Max</small></button>
                 </div>
-                
               </section>
               <section className="nexora-profile-theme-picker">
                 <div className="nexora-decoration-picker-heading"><div><strong>Profile themes</strong><small>Choose the look shown on your Nexora profile.</small></div><span>{isNexoraPlusMax ? 'PLUS MAX' : isNexoraPlus ? 'PLUS' : 'FREE'}</span></div>
@@ -5038,7 +5037,6 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   <button type="button" className={editProfileTheme === 'emerald' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileTheme('emerald')}><span className="nexora-theme-swatch theme-emerald"/><strong>Emerald</strong><small>Plus Max</small></button>
                 </div>
                 <label className="nexora-accent-picker">PROFILE ACCENT <input type="color" value={editProfileAccent} onChange={event => setEditProfileAccent(event.target.value)}/><small>Choose your profile highlight color</small></label>
-                
               </section>
               <div className="nexora-editor-banner-row"><div><strong>Profile banner</strong><small>{bannerDraftFile ? 'New image preview — not uploaded yet' : profile?.banner_url ? 'Drag the image to reposition it' : 'Choose an image, then adjust its position'}</small></div><button type="button" className="nexora-editor-banner-button" onClick={() => bannerInputRef.current?.click()}>{bannerDraftFile || profile?.banner_url ? 'Choose another image' : 'Choose image'}</button></div>
               <div className={`nexora-banner-adjust-preview ${bannerPreviewImage ? 'has-image' : 'is-empty'}`} style={bannerPreviewStyle} onPointerDown={startBannerDrag} onPointerMove={moveBannerDrag} onPointerUp={stopBannerDrag} onPointerCancel={stopBannerDrag} title={bannerPreviewImage ? 'Drag to reposition your banner' : 'Choose a banner image first'}>
@@ -5049,6 +5047,18 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 <label>ZOOM <strong>{Math.round(bannerAdjust.zoom * 100)}%</strong><input type="range" min="1" max="2.5" step="0.05" value={bannerAdjust.zoom} onChange={event => setBannerAdjust(current => ({ ...current, zoom: Number(event.target.value) }))} disabled={!bannerPreviewImage}/></label>
                 <button type="button" className="nexora-editor-cancel" onClick={() => setBannerAdjust({ x: 50, y: 50, zoom: 1 })} disabled={!bannerPreviewImage}>Reset position</button>
               </div>
+              <label>DISPLAY NAME<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={32} required/></label>
+              <label>ABOUT ME<textarea value={editAboutMe} onChange={event => setEditAboutMe(event.target.value)} maxLength={190} rows={4} placeholder="Tell the community a little about yourself…"/></label>
+              <section className="nexora-profile-showcase-editor">
+                <div className="nexora-decoration-picker-heading"><div><strong>Profile showcase</strong><small>Show people what you enjoy. Add up to five items in each list, separated by commas.</small></div><span>FREE</span></div>
+                <label>FAVORITE GAMES<input value={editFavoriteGames} onChange={event => setEditFavoriteGames(event.target.value)} maxLength={180} placeholder="Minecraft, Valorant, Roblox…"/></label>
+                <label>FAVORITE ACTIVITIES<input value={editFavoriteActivities} onChange={event => setEditFavoriteActivities(event.target.value)} maxLength={180} placeholder="Drawing, coding, music…"/></label>
+                 <div className="nexora-showcase-badge-note"><Sparkles size={14}/> Badges are earned through XP or awarded by Nexora staff. You cannot assign your own badge.</div>
+                <div className="nexora-showcase-order"><strong>SECTION ORDER</strong><small>Choose the order shown on your profile.</small>
+                  {editShowcaseOrder.map((section, index) => <div key={section}><span>{({ about: 'About Me', games: 'Favorite Games', activities: 'Favorite Activities' })[section]}</span><div><button type="button" onClick={() => moveShowcaseSection(section, -1)} disabled={index === 0} aria-label={`Move ${section} up`}>↑</button><button type="button" onClick={() => moveShowcaseSection(section, 1)} disabled={index === editShowcaseOrder.length - 1} aria-label={`Move ${section} down`}>↓</button></div></div>)}
+                </div>
+              </section>
+              <label>CUSTOM STATUS<input value={editCustomStatus} onChange={event => setEditCustomStatus(event.target.value)} maxLength={60} placeholder="What are you up to?"/></label>
               <section className="nexora-profile-editor-preview-section">
                 <div className="nexora-decoration-picker-heading"><div><strong>Full profile preview</strong><small>Everything updates here as you customize your profile.</small></div><span>LIVE</span></div>
                 <div className={`nexora-profile-card nexora-profile-editor-preview profile-theme-${editProfileTheme} profile-effect-${editProfileEffect}`} style={{ '--nexora-profile-accent': editProfileAccent }}>
@@ -5073,18 +5083,6 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   </div>
                 </div>
               </section>
-              <label>DISPLAY NAME<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={32} required/></label>
-              <label>ABOUT ME<textarea value={editAboutMe} onChange={event => setEditAboutMe(event.target.value)} maxLength={190} rows={4} placeholder="Tell the community a little about yourself…"/></label>
-              <section className="nexora-profile-showcase-editor">
-                <div className="nexora-decoration-picker-heading"><div><strong>Profile showcase</strong><small>Show people what you enjoy. Add up to five items in each list, separated by commas.</small></div><span>FREE</span></div>
-                <label>FAVORITE GAMES<input value={editFavoriteGames} onChange={event => setEditFavoriteGames(event.target.value)} maxLength={180} placeholder="Minecraft, Valorant, Roblox…"/></label>
-                <label>FAVORITE ACTIVITIES<input value={editFavoriteActivities} onChange={event => setEditFavoriteActivities(event.target.value)} maxLength={180} placeholder="Drawing, coding, music…"/></label>
-                 <div className="nexora-showcase-badge-note"><Sparkles size={14}/> Badges are earned through XP or awarded by Nexora staff. You cannot assign your own badge.</div>
-                <div className="nexora-showcase-order"><strong>SECTION ORDER</strong><small>Choose the order shown on your profile.</small>
-                  {editShowcaseOrder.map((section, index) => <div key={section}><span>{({ about: 'About Me', games: 'Favorite Games', activities: 'Favorite Activities' })[section]}</span><div><button type="button" onClick={() => moveShowcaseSection(section, -1)} disabled={index === 0} aria-label={`Move ${section} up`}>↑</button><button type="button" onClick={() => moveShowcaseSection(section, 1)} disabled={index === editShowcaseOrder.length - 1} aria-label={`Move ${section} down`}>↓</button></div></div>)}
-                </div>
-              </section>
-              <label>CUSTOM STATUS<input value={editCustomStatus} onChange={event => setEditCustomStatus(event.target.value)} maxLength={60} placeholder="What are you up to?"/></label>
               <div className="nexora-editor-footer"><span>{bannerDraftFile ? 'Banner uploads only when you save · ' : ''}{editAboutMe.length}/190 · {editCustomStatus.length}/60</span><button type="button" className="nexora-editor-cancel" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl('') }}>Cancel</button><button type="submit" className="nexora-editor-save" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save changes'}</button></div>
             </form> : <>
               <div className="nexora-voice-settings-heading"><span>MY ACCOUNT</span><h1>Account Information</h1><p>Manage your Nexora identity and the details connected to your account.</p></div>
