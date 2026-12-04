@@ -7094,3 +7094,37 @@ body { font-size: 13px; }
 .nexora-invite-status.active{color:#43b581}.nexora-invite-status.inactive{color:#ed7777}
 .nexora-settings-empty{padding:24px;color:var(--muted,#9299a6);text-align:center}
 @media(max-width:700px){.nexora-channel-settings-create,.nexora-invite-settings-create{align-items:stretch;flex-direction:column}.nexora-channel-settings-create button,.nexora-invite-settings-create>button{width:100%}}
+
+
+/* Discord-style server invite dialog */
+.nexora-server-invite-backdrop{z-index:11000;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.68);backdrop-filter:blur(3px)}
+.nexora-server-invite-modal{position:relative;display:flex;flex-direction:column;width:min(480px,calc(100vw - 32px));max-height:min(800px,calc(100dvh - 48px));overflow:hidden;border:1px solid rgba(255,255,255,.09);border-radius:15px;background:#36383f;color:#f2f3f5;box-shadow:0 24px 70px rgba(0,0,0,.48)}
+.nexora-server-invite-content{display:flex;min-height:0;flex:1;flex-direction:column;padding:24px 24px 12px}
+.nexora-server-invite-close{position:absolute;z-index:2;top:17px;right:17px;display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:6px;background:transparent;color:#b9bbc2;cursor:pointer}
+.nexora-server-invite-close:hover{background:rgba(255,255,255,.08);color:#fff}
+.nexora-server-invite-content h2{margin:0 38px 7px 0;font-size:19px;font-weight:750}
+.nexora-server-invite-content>p{margin:0 0 20px;color:#b5b7bf;font-size:14px}
+.nexora-server-invite-search{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border:1px solid rgba(255,255,255,.09);border-radius:8px;background:#292b31;color:#aeb1ba}
+.nexora-server-invite-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#f2f3f5;font-size:14px}
+.nexora-server-invite-friends{display:flex;min-height:110px;flex-direction:column;gap:2px;margin:12px -8px 0;padding:0 8px 10px;overflow-y:auto}
+.nexora-server-invite-friend{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 2px}
+.nexora-server-invite-friend .avatar{width:34px;height:34px;flex:0 0 34px}
+.nexora-server-invite-friend-name{display:flex;min-width:0;flex:1;flex-direction:column;gap:2px}
+.nexora-server-invite-friend-name strong{overflow:hidden;font-size:14px;text-overflow:ellipsis;white-space:nowrap}
+.nexora-server-invite-friend-name small{color:#aeb1ba;font-size:11px}
+.nexora-server-invite-friend>button{min-width:72px;padding:8px 12px;border:0;border-radius:7px;background:#4f57d9;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.nexora-server-invite-friend>button:disabled{background:rgba(255,255,255,.08);color:#aeb1ba;cursor:default}
+.nexora-server-invite-empty{padding:28px 8px;color:#b5b7bf;text-align:center;font-size:13px}
+.nexora-server-invite-link-area{padding:18px 24px 20px;border-top:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.08)}
+.nexora-server-invite-link-area>strong{display:block;margin-bottom:12px;font-size:14px}
+.nexora-server-invite-link-row{display:flex;gap:8px}
+.nexora-server-invite-link-row input{min-width:0;flex:1;padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:7px;background:#292b31;color:#e3e4e8;font-size:13px}
+.nexora-server-invite-link-row>button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:76px;padding:0 12px;border:0;border-radius:7px;background:#5865f2;color:#fff;font-weight:700;cursor:pointer}
+.nexora-server-invite-link-row>button:disabled{opacity:.5;cursor:default}
+.nexora-server-invite-link-area>small{display:block;margin-top:12px;color:#aeb1ba;font-size:11px}
+.nexora-server-invite-link-area>small button{padding:0;border:0;background:transparent;color:#b9a8ff;font-size:11px;text-decoration:underline;cursor:pointer}
+.nexora-server-invite-edit{display:flex;align-items:end;gap:10px;margin-top:14px}
+.nexora-server-invite-edit label{display:flex;flex:1;flex-direction:column;gap:6px;color:#aeb1ba;font-size:10px;font-weight:700}
+.nexora-server-invite-edit select{height:36px;padding:0 10px;border:1px solid rgba(255,255,255,.1);border-radius:7px;background:#292b31;color:#f2f3f5}
+.nexora-server-invite-edit>button{height:36px;padding:0 12px;border:0;border-radius:7px;background:#5865f2;color:#fff;font-weight:700;cursor:pointer}
+@media(max-width:520px){.nexora-server-invite-content{padding:22px 16px 10px}.nexora-server-invite-link-area{padding:16px}.nexora-server-invite-content h2{font-size:17px}}
