@@ -717,8 +717,8 @@ export default function App() {
       setCommunityAssets(data || [])
     }
     loadCommunityAssets()
-    const subscription = supabase.channel(\`community-assets-\${activeCommunityId}\`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'community_assets', filter: \`community_id=eq.\${activeCommunityId}\` }, loadCommunityAssets)
+    const subscription = supabase.channel(`community-assets-${activeCommunityId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'community_assets', filter: `community_id=eq.${activeCommunityId}` }, loadCommunityAssets)
       .subscribe()
     return () => { cancelled = true; supabase.removeChannel(subscription) }
   }, [session?.user?.id, activeCommunityId, homeMode])
