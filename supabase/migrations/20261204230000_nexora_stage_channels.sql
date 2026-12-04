@@ -1,4 +1,34 @@
 -- Nexora Stage Channels: persisted speaker/audience roles and hand-raise requests.
+-- Extend an existing channel-type check, if the base schema defines one.
+DO $$
+DECLARE
+  v_constraint record;
+  v_has_stage_check boolean := false;
+BEGIN
+  FOR v_constraint IN
+    SELECT conname, pg_get_constraintdef(oid) AS definition
+    FROM pg_constraint
+    WHERE conrelid = 'public.channels'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ILIKE '%type%'
+      AND pg_get_constraintdef(oid) ILIKE '%text%'
+      AND pg_get_constraintdef(oid) ILIKE '%voice%'
+  LOOP
+    IF v_constraint.definition ILIKE '%stage%' THEN
+      v_has_stage_check := true;
+    ELSE
+      EXECUTE format('ALTER TABLE public.channels DROP CONSTRAINT %I', v_constraint.conname);
+    END IF;
+  END LOOP;
+  IF NOT v_has_stage_check THEN
+    ALTER TABLE public.channels
+      ADD CONSTRAINT channels_type_check
+      CHECK (type IN ('text', 'voice', 'stage')) NOT VALID;
+    ALTER TABLE public.channels VALIDATE CONSTRAINT channels_type_check;
+  END IF;
+END;
+$$;
+
 CREATE TABLE IF NOT EXISTS public.stage_participants (
   channel_id uuid NOT NULL REFERENCES public.channels(id) ON DELETE CASCADE,
   community_id uuid NOT NULL REFERENCES public.communities(id) ON DELETE CASCADE,
