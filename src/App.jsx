@@ -304,6 +304,12 @@ export default function App() {
   const communityBannerInputRef = useRef(null)
   const [communityBannerUploading, setCommunityBannerUploading] = useState(false)
   const [serverSettingsTab, setServerSettingsTab] = useState('overview')
+  const [channelSettingsSavingId, setChannelSettingsSavingId] = useState('')
+  const [communityInvites, setCommunityInvites] = useState([])
+  const [communityInvitesLoading, setCommunityInvitesLoading] = useState(false)
+  const [communityInviteCreating, setCommunityInviteCreating] = useState(false)
+  const [inviteExpiryHours, setInviteExpiryHours] = useState('168')
+  const [inviteMaxUses, setInviteMaxUses] = useState('')
   const [automodSettings, setAutomodSettings] = useState({ block_invites: false, block_external_links: false, block_banned_words: false, anti_spam: false, max_messages_per_10_seconds: 6, banned_words: [] })
   const [automodWordsDraft, setAutomodWordsDraft] = useState('')
   const [automodEvents, setAutomodEvents] = useState([])
@@ -824,7 +830,7 @@ export default function App() {
     let cancelled = false
     async function loadCommunityChannels() {
       const [{ data, error }, { data: membershipData, error: membershipError }] = await Promise.all([
-        supabase.from('channels').select('id, public_id, name, type, user_limit, bitrate, created_at, community_id').eq('community_id', activeCommunityId).order('created_at', { ascending: true }),
+        supabase.from('channels').select('id, public_id, name, type, user_limit, bitrate, description, position, created_at, community_id').eq('community_id', activeCommunityId).order('created_at', { ascending: true }),
         supabase.from('community_members').select('user_id').eq('community_id', activeCommunityId)
       ])
       if (cancelled) return
@@ -2111,12 +2117,14 @@ export default function App() {
     if (error) setNotice(`Could not create channel: ${error.message}`)
     else {
       setChannels(prev => [...prev, { ...data, type: data.type || channelType }])
-      if (channelType === 'voice') {
-        setActiveVoiceChannelId(data.id)
-        setMainView('voice-room')
-      } else {
-        setActiveChannel(data.id)
-        setMainView('channels')
+      if (serverSettingsTab !== 'channels') {
+        if (channelType === 'voice') {
+          setActiveVoiceChannelId(data.id)
+          setMainView('voice-room')
+        } else {
+          setActiveChannel(data.id)
+          setMainView('channels')
+        }
       }
       setNewChannel('')
       setNewChannelType('text')
@@ -2250,6 +2258,93 @@ export default function App() {
     } finally {
       setCommunityBannerUploading(false)
     }
+  }
+
+  async function loadCommunityInvites() {
+    if (!activeCommunityId) return
+    setCommunityInvitesLoading(true)
+    const { data, error } = await supabase.rpc('nexora_list_community_invites', { _community_id: activeCommunityId })
+    setCommunityInvitesLoading(false)
+    if (error) { setNotice(`Could not load invites: ${error.message}`); return }
+    setCommunityInvites(data || [])
+  }
+
+  async function createManagedCommunityInvite(event) {
+    event.preventDefault()
+    if (!activeCommunityId || communityInviteCreating) return
+    const expiresInHours = inviteExpiryHours === 'never' ? null : Number(inviteExpiryHours)
+    const maxUses = inviteMaxUses.trim() ? Number(inviteMaxUses) : null
+    if (expiresInHours !== null && (!Number.isInteger(expiresInHours) || expiresInHours < 1 || expiresInHours > 8760)) {
+      setNotice('Choose a valid invite expiration.')
+      return
+    }
+    if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1)) {
+      setNotice('The invite use limit must be a positive whole number.')
+      return
+    }
+    setCommunityInviteCreating(true)
+    const { data: code, error } = await supabase.rpc('create_community_invite', {
+      _community_id: activeCommunityId,
+      _expires_in_hours: expiresInHours,
+      _max_uses: maxUses
+    })
+    setCommunityInviteCreating(false)
+    if (error) { setNotice(`Could not create invite: ${error.message}`); return }
+    const inviteLink = `nexora://invite/${code}`
+    try {
+      await navigator.clipboard.writeText(inviteLink)
+      setNotice('Invite created and link copied.')
+    } catch {
+      setNotice(inviteLink)
+    }
+    await loadCommunityInvites()
+  }
+
+  async function revokeCommunityInvite(inviteId) {
+    if (!activeCommunityId || !inviteId) return
+    const { error } = await supabase.rpc('nexora_revoke_community_invite', {
+      _community_id: activeCommunityId,
+      _invite_id: inviteId
+    })
+    if (error) { setNotice(`Could not revoke invite: ${error.message}`); return }
+    setCommunityInvites(current => current.map(invite => invite.id === inviteId ? { ...invite, revoked_at: new Date().toISOString() } : invite))
+    setNotice('Invite revoked.')
+  }
+
+  async function copyManagedInvite(code) {
+    const inviteLink = `nexora://invite/${code}`
+    try { await navigator.clipboard.writeText(inviteLink); setNotice('Invite link copied.') }
+    catch { setNotice(inviteLink) }
+  }
+
+  async function saveManagedChannel(channel) {
+    if (!activeCommunityId || !channel?.id || channelSettingsSavingId) return
+    setChannelSettingsSavingId(channel.id)
+    const { error } = await supabase.rpc('nexora_manage_community_channel', {
+      _community_id: activeCommunityId,
+      _channel_id: channel.id,
+      _name: channel.name.trim(),
+      _description: (channel.description || '').trim(),
+      _type: channel.type,
+      _position: Number(channel.position) || 0,
+      _user_limit: Number(channel.user_limit) || 0,
+      _bitrate: Number(channel.bitrate) || 64000
+    })
+    setChannelSettingsSavingId('')
+    if (error) { setNotice(`Could not save channel: ${error.message}`); return }
+    setNotice(`#${channel.name.trim()} saved.`)
+  }
+
+  async function deleteManagedChannel(channel) {
+    if (!activeCommunityId || !channel?.id) return
+    if (!window.confirm(`Delete #${channel.name}? Its messages will also be deleted. This cannot be undone.`)) return
+    const { error } = await supabase.rpc('nexora_delete_community_channel', {
+      _community_id: activeCommunityId,
+      _channel_id: channel.id
+    })
+    if (error) { setNotice(`Could not delete channel: ${error.message}`); return }
+    setChannels(current => current.filter(item => item.id !== channel.id))
+    setNotice(`#${channel.name} deleted.`)
   }
 
   async function saveCommunitySettings(event) {
@@ -5259,9 +5354,52 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </> : mainView === 'server-settings' ? <>
         <header className="chat-header"><div className="channel-heading"><Settings size={20}/><strong>Server Settings</strong><span className="header-separator"/><span className="channel-description">{activeCommunity?.name || 'Community'}</span></div><button type="button" className="nexora-settings-back" onClick={() => setMainView('channels')}>Back to server</button></header>
         <div className="nexora-server-settings">
-          <aside className="nexora-settings-nav"><span className="nexora-settings-nav-title">{activeCommunity?.name || 'SERVER'}</span>{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'overview' ? 'active' : ''} onClick={() => setServerSettingsTab('overview')}><Info size={16}/> Overview</button><button className={serverSettingsTab === 'members' ? 'active' : ''} onClick={() => setServerSettingsTab('members')}><Users size={16}/> Members</button></>}{canManageCommunityRoles && <button className={serverSettingsTab === 'roles' ? 'active' : ''} onClick={() => { setServerSettingsTab('roles'); setCommunityRoleEditorOpen(false); loadCommunityRoles() }}><ShieldCheck size={16}/> Roles</button>}{isCommunityOwnerOrGlobalOwner && <><button disabled><Hash size={16}/> Channels <small>Coming soon</small></button><button disabled><UserPlus size={16}/> Invites <small>Coming soon</small></button><button className={serverSettingsTab === 'moderation' ? 'active' : ''} onClick={() => { setServerSettingsTab('moderation'); loadCommunityBans() }}><Gavel size={16}/> Moderation</button></>}{canManageAutomod && <button className={serverSettingsTab === 'automod' ? 'active' : ''} onClick={() => { setServerSettingsTab('automod'); loadCommunityAutomod() }}><ShieldAlert size={16}/> AutoMod</button>}{canViewAuditLog && <button className={serverSettingsTab === 'audit-log' ? 'active' : ''} onClick={() => { setServerSettingsTab('audit-log'); setAuditFilter('all'); setAuditSearch('') }}><ClipboardList size={16}/> Audit Log</button>}</aside>
+          <aside className="nexora-settings-nav"><span className="nexora-settings-nav-title">{activeCommunity?.name || 'SERVER'}</span>{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'overview' ? 'active' : ''} onClick={() => setServerSettingsTab('overview')}><Info size={16}/> Overview</button><button className={serverSettingsTab === 'members' ? 'active' : ''} onClick={() => setServerSettingsTab('members')}><Users size={16}/> Members</button></>}{canManageCommunityRoles && <button className={serverSettingsTab === 'roles' ? 'active' : ''} onClick={() => { setServerSettingsTab('roles'); setCommunityRoleEditorOpen(false); loadCommunityRoles() }}><ShieldCheck size={16}/> Roles</button>}{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'channels' ? 'active' : ''} onClick={() => setServerSettingsTab('channels')}><Hash size={16}/> Channels</button><button className={serverSettingsTab === 'invites' ? 'active' : ''} onClick={() => { setServerSettingsTab('invites'); loadCommunityInvites() }}><UserPlus size={16}/> Invites</button><button className={serverSettingsTab === 'moderation' ? 'active' : ''} onClick={() => { setServerSettingsTab('moderation'); loadCommunityBans() }}><Gavel size={16}/> Moderation</button></>}{canManageAutomod && <button className={serverSettingsTab === 'automod' ? 'active' : ''} onClick={() => { setServerSettingsTab('automod'); loadCommunityAutomod() }}><ShieldAlert size={16}/> AutoMod</button>}{canViewAuditLog && <button className={serverSettingsTab === 'audit-log' ? 'active' : ''} onClick={() => { setServerSettingsTab('audit-log'); setAuditFilter('all'); setAuditSearch('') }}><ClipboardList size={16}/> Audit Log</button>}</aside>
           <section className="nexora-settings-content">
-            {serverSettingsTab === 'overview' ? <>
+            {serverSettingsTab === 'channels' ? <>
+            <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Channels</h1><p>Create, organize, and edit this community's text channels and voice rooms.</p></div>
+            <form className="nexora-channel-settings-create" onSubmit={createChannel}>
+              <input value={newChannel} onChange={event => setNewChannel(event.target.value)} placeholder="New channel name" maxLength={40} required />
+              <NexoraSelect value={newChannelType} onChange={setNewChannelType} options={[{ value: 'text', label: 'Text channel' }, { value: 'voice', label: 'Voice room' }]} ariaLabel="New channel type" />
+              <button type="submit" disabled={!newChannel.trim()}>Create channel</button>
+            </form>
+            <div className="nexora-channel-settings-list">
+              {[...channels].sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0) || new Date(a.created_at || 0) - new Date(b.created_at || 0)).map(channel => <article className="nexora-channel-settings-card" key={channel.id}>
+                <div className="nexora-channel-settings-title"><span>{channel.type === 'voice' ? <Volume2 size={16}/> : <Hash size={16}/>}</span><strong>{channel.name}</strong><small>{channel.type === 'voice' ? 'VOICE' : 'TEXT'}</small></div>
+                <label>CHANNEL NAME<input value={channel.name} maxLength={40} onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, name: event.target.value } : item))}/></label>
+                <label>DESCRIPTION<textarea value={channel.description || ''} maxLength={500} rows={2} placeholder="What is this channel for?" onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, description: event.target.value } : item))}/></label>
+                <div className="nexora-channel-settings-controls">
+                  <label>TYPE<NexoraSelect value={channel.type} disabled={channel.id === activeChannel || channel.id === activeVoiceChannelId || channel.id === joinedVoiceChannelId} onChange={value => setChannels(current => current.map(item => item.id === channel.id ? { ...item, type: value } : item))} options={[{ value: 'text', label: 'Text' }, { value: 'voice', label: 'Voice' }]} ariaLabel={`Type for ${channel.name}`}/></label>
+                  {channel.type === 'voice' && <label>USER LIMIT<input type="number" min="0" max="99" value={channel.user_limit ?? 0} onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, user_limit: event.target.value } : item))}/></label>}
+                  <label>ORDER<input type="number" min="0" value={channel.position ?? 0} onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, position: event.target.value } : item))}/></label>
+                </div>
+                <div className="nexora-channel-settings-actions"><button type="button" onClick={() => saveManagedChannel(channel)} disabled={channelSettingsSavingId === channel.id}>{channelSettingsSavingId === channel.id ? 'Saving…' : 'Save channel'}</button><button type="button" className="danger" onClick={() => deleteManagedChannel(channel)}>Delete</button></div>
+              </article>)}
+              {channels.length === 0 && <p className="nexora-settings-empty">No channels yet. Create your first channel above.</p>}
+            </div>
+          </> : serverSettingsTab === 'invites' ? <>
+            <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Invites</h1><p>Create invitation links, control their expiration and usage limits, and revoke old links.</p></div>
+            <form className="nexora-invite-settings-create" onSubmit={createManagedCommunityInvite}>
+              <label>EXPIRES AFTER<NexoraSelect value={inviteExpiryHours} onChange={setInviteExpiryHours} options={[{ value: '24', label: '24 hours' }, { value: '168', label: '7 days' }, { value: '720', label: '30 days' }, { value: 'never', label: 'Never' }]} ariaLabel="Invite expiration"/></label>
+              <label>MAXIMUM USES<input type="number" min="1" step="1" value={inviteMaxUses} onChange={event => setInviteMaxUses(event.target.value)} placeholder="Unlimited"/></label>
+              <button type="submit" disabled={communityInviteCreating}>{communityInviteCreating ? 'Creating…' : 'Create invite'}</button>
+            </form>
+            <div className="nexora-invite-settings-list">
+              {communityInvitesLoading ? <p className="nexora-settings-empty">Loading invitations…</p> : communityInvites.map(invite => {
+                const expired = invite.expires_at && new Date(invite.expires_at).getTime() <= Date.now()
+                const exhausted = invite.max_uses !== null && Number(invite.uses) >= Number(invite.max_uses)
+                const revoked = Boolean(invite.revoked_at)
+                const status = revoked ? 'Revoked' : expired ? 'Expired' : exhausted ? 'Limit reached' : 'Active'
+                return <article className="nexora-invite-settings-card" key={invite.id}>
+                  <div><strong>{invite.code}</strong><span className={`nexora-invite-status ${revoked || expired || exhausted ? 'inactive' : 'active'}`}>{status}</span></div>
+                  <p>{invite.max_uses ? `${invite.uses} / ${invite.max_uses} uses` : `${invite.uses} uses · Unlimited`} · {invite.expires_at ? `Expires ${new Date(invite.expires_at).toLocaleString()}` : 'Never expires'}</p>
+                  <small>Created {new Date(invite.created_at).toLocaleString()}</small>
+                  <div className="nexora-invite-settings-actions"><button type="button" onClick={() => copyManagedInvite(invite.code)}><Copy size={14}/> Copy link</button>{!revoked && !expired && !exhausted && <button type="button" className="danger" onClick={() => revokeCommunityInvite(invite.id)}>Revoke</button>}</div>
+                </article>
+              })}
+              {!communityInvitesLoading && communityInvites.length === 0 && <p className="nexora-settings-empty">No invitations created yet.</p>}
+            </div>
+          </> : serverSettingsTab === 'overview' ? <>
             <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Overview</h1><p>Customize how your community appears to its members.</p></div>
             <form className="nexora-settings-form" onSubmit={saveCommunitySettings}>
               <div className="nexora-settings-banner" style={communitySettings.banner_url ? { backgroundImage: `linear-gradient(90deg, rgba(12,13,19,.78), rgba(12,13,19,.18)), url("${communitySettings.banner_url}")` } : undefined}><div className="nexora-settings-server-icon">{communitySettings.icon_url ? <img src={communitySettings.icon_url} alt="Community icon preview"/> : (communitySettings.name || 'N').slice(0,1).toUpperCase()}</div><div><strong>{communitySettings.name || 'Your community'}</strong><span>SERVER PREVIEW</span></div></div>
