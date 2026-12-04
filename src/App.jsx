@@ -3339,6 +3339,9 @@ export default function App() {
 
     const peerConnectionStartedAt = performance.now()
     const connection = new RTCPeerConnection({
+      // Pre-gather ICE candidates while the offer/answer is being prepared.
+      // This can reduce the time between signaling and the first usable path.
+      iceCandidatePoolSize: 2,
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' }
