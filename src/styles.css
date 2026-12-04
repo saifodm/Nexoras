@@ -7335,3 +7335,25 @@ body { font-size: 13px; }
 .nexora-voice-chat-footer{padding:9px 13px 13px;color:#77758a;font-size:9px;text-align:center}
 @media(max-width:900px){.nexora-voice-room-layout{flex-direction:column;overflow-y:auto}.nexora-voice-room-layout>.nexora-voice-room-page{flex:1 0 auto;width:100%;height:auto;min-height:330px}.nexora-voice-chat-panel{flex:0 0 290px;width:100%;min-width:0;border-top:1px solid rgba(174,157,225,.13);border-left:0}.nexora-voice-chat-messages{min-height:150px}}
 @media(max-width:560px){.nexora-voice-room-layout>.nexora-voice-room-page{min-height:290px;padding:14px}.nexora-voice-chat-panel{flex-basis:260px}}
+
+
+/* Nexora voice soundboard — isolated controls; no WebRTC stream manipulation. */
+.nexora-discord-voice-panel{position:relative}
+.nexora-discord-voice-actions button.active{background:rgba(125,94,208,.32);color:#e1d5ff}
+.nexora-voice-soundboard{position:absolute;z-index:30;left:12px;right:12px;bottom:calc(100% + 10px);padding:14px;border:1px solid rgba(173,153,232,.2);border-radius:15px;background:linear-gradient(155deg,#252236,#171722);box-shadow:0 18px 48px rgba(0,0,0,.42);color:#f2effa}
+.nexora-voice-soundboard-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.nexora-voice-soundboard-heading>div{display:flex;flex-direction:column;gap:3px}
+.nexora-voice-soundboard-heading strong{font-size:13px}
+.nexora-voice-soundboard-heading small{color:#9992ad;font-size:10px}
+.nexora-voice-soundboard-heading>button{display:grid;place-items:center;width:27px;height:27px;border:0;border-radius:8px;background:rgba(255,255,255,.07);color:#c9c2d9;cursor:pointer}
+.nexora-voice-soundboard-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.nexora-voice-soundboard-grid button{display:flex;min-height:62px;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(174,153,231,.12);border-radius:10px;background:rgba(255,255,255,.045);color:#ded8ed;font-size:10px;cursor:pointer}
+.nexora-voice-soundboard-grid button:hover:not(:disabled){border-color:rgba(176,151,255,.42);background:rgba(130,100,211,.2)}
+.nexora-voice-soundboard-grid button:disabled{opacity:.42;cursor:not-allowed}
+.nexora-voice-soundboard-grid button span{color:#c5afff;font-size:20px;line-height:1}
+.nexora-voice-soundboard-volume{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px;color:#c9c3d6;font-size:10px}
+.nexora-voice-soundboard-volume strong{color:#e5dcff;font-variant-numeric:tabular-nums}
+.nexora-voice-soundboard-volume input{grid-column:1/-1;width:100%;accent-color:#9271e8}
+.nexora-voice-soundboard-moderate{width:100%;margin-top:12px;padding:8px 10px;border:1px solid rgba(235,156,111,.18);border-radius:9px;background:rgba(164,103,63,.13);color:#f0c7a6;font-size:10px;font-weight:700;cursor:pointer}
+.nexora-voice-soundboard>p{margin:10px 0 0;color:#7f7a91;font-size:9px;line-height:1.4;text-align:center}
+@media(max-width:560px){.nexora-voice-soundboard{left:6px;right:6px;padding:11px}.nexora-voice-soundboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
