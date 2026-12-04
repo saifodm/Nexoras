@@ -308,6 +308,14 @@ export default function App() {
   const [communityInvites, setCommunityInvites] = useState([])
   const [communityInvitesLoading, setCommunityInvitesLoading] = useState(false)
   const [communityInviteCreating, setCommunityInviteCreating] = useState(false)
+  const [serverInviteModalOpen, setServerInviteModalOpen] = useState(false)
+  const [serverInviteSearch, setServerInviteSearch] = useState('')
+  const [serverInviteLink, setServerInviteLink] = useState('')
+  const [serverInviteExpiryHours, setServerInviteExpiryHours] = useState('720')
+  const [serverInviteEditing, setServerInviteEditing] = useState(false)
+  const [serverInviteLoading, setServerInviteLoading] = useState(false)
+  const [serverInviteSendingId, setServerInviteSendingId] = useState('')
+  const [serverInviteSentIds, setServerInviteSentIds] = useState([])
   const [inviteExpiryHours, setInviteExpiryHours] = useState('168')
   const [inviteMaxUses, setInviteMaxUses] = useState('')
   const [automodSettings, setAutomodSettings] = useState({ block_invites: false, block_external_links: false, block_banned_words: false, anti_spam: false, max_messages_per_10_seconds: 6, banned_words: [] })
@@ -1908,13 +1916,89 @@ export default function App() {
 
   async function createCommunityInvite(copyInfo = false) {
     if (!activeCommunityId) return
+    setCommunityMenuOpen(false)
+    if (!copyInfo) {
+      setServerInviteModalOpen(true)
+      setServerInviteSearch('')
+      setServerInviteSentIds([])
+      setServerInviteEditing(false)
+      setServerInviteExpiryHours('720')
+      setServerInviteLink('')
+      setServerInviteLoading(true)
+      const { data: code, error } = await supabase.rpc('create_community_invite', {
+        _community_id: activeCommunityId,
+        _expires_in_hours: 720,
+        _max_uses: null
+      })
+      setServerInviteLoading(false)
+      if (error) { setNotice(`Could not create invite: ${error.message}`); return }
+      setServerInviteLink(`nexora://invite/${code}`)
+      return
+    }
     const { data: code, error } = await supabase.rpc('create_community_invite', { _community_id: activeCommunityId })
     if (error) { setNotice(`Could not create invite: ${error.message}`); return }
     const inviteLink = `nexora://invite/${code}`
-    const clipboardText = copyInfo ? `${activeCommunity?.name || 'Nexora community'}\nJoin my community on Nexora: ${inviteLink}` : inviteLink
-    try { await navigator.clipboard.writeText(clipboardText); setNotice(copyInfo ? 'Community info and invite link copied!' : 'Invite link copied! Paste it into Join a Community.') }
+    const clipboardText = `${activeCommunity?.name || 'Nexora community'}\nJoin my community on Nexora: ${inviteLink}`
+    try { await navigator.clipboard.writeText(clipboardText); setNotice('Community info and invite link copied!') }
     catch { setNotice(clipboardText) }
-    setCommunityMenuOpen(false)
+  }
+
+  async function updateServerInviteExpiry() {
+    if (!activeCommunityId || serverInviteLoading) return
+    setServerInviteLoading(true)
+    const expiresInHours = serverInviteExpiryHours === 'never' ? null : Number(serverInviteExpiryHours)
+    const { data: code, error } = await supabase.rpc('create_community_invite', {
+      _community_id: activeCommunityId,
+      _expires_in_hours: expiresInHours,
+      _max_uses: null
+    })
+    setServerInviteLoading(false)
+    if (error) { setNotice(`Could not update invite link: ${error.message}`); return }
+    setServerInviteLink(`nexora://invite/${code}`)
+    setServerInviteEditing(false)
+    setNotice('A new invite link has been created with the selected expiration.')
+  }
+
+  async function sendServerInviteToFriend(memberId) {
+    if (!memberId || !serverInviteLink || serverInviteSendingId) return
+    if (communityMemberIds.includes(memberId)) return
+    setServerInviteSendingId(memberId)
+    const me = session.user.id
+    const user_one = me < memberId ? me : memberId
+    const user_two = me < memberId ? memberId : me
+    let conversation = dmConversations.find(item => item.user_one === user_one && item.user_two === user_two)
+    if (!conversation) {
+      const { data, error } = await supabase.from('dm_conversations')
+        .insert({ user_one, user_two, status: 'accepted', requested_by: null })
+        .select('id, public_id, user_one, user_two, status, requested_by, created_at')
+        .single()
+      if (error) {
+        const retry = await supabase.from('dm_conversations')
+          .select('id, public_id, user_one, user_two, status, requested_by, created_at')
+          .eq('user_one', user_one).eq('user_two', user_two).maybeSingle()
+        if (retry.error || !retry.data) {
+          setServerInviteSendingId('')
+          setNotice(`Could not open a DM with this friend: ${error.message}`)
+          return
+        }
+        conversation = retry.data
+      } else conversation = data
+      setDmConversations(previous => previous.some(item => item.id === conversation.id) ? previous : [conversation, ...previous])
+    }
+    if (conversation.status !== 'accepted') {
+      setServerInviteSendingId('')
+      setNotice('This friend’s message request must be accepted before sending an invite.')
+      return
+    }
+    const message = 'Join ' + (activeCommunity?.name || 'my Nexora server') + ' on Nexora: ' + serverInviteLink
+    const { error } = await supabase.from('dm_messages').insert({
+      conversation_id: conversation.id,
+      sender_id: me,
+      content: message
+    })
+    setServerInviteSendingId('')
+    if (error) { setNotice(`Could not send server invite: ${error.message}`); return }
+    setServerInviteSentIds(previous => [...new Set([...previous, memberId])])
   }
 
 
@@ -6367,6 +6451,56 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </div>
     )}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}
+    {serverInviteModalOpen && activeCommunity && <div className="modal-backdrop nexora-server-invite-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setServerInviteModalOpen(false) }}>
+      <section className="nexora-server-invite-modal" role="dialog" aria-modal="true" aria-labelledby="nexora-server-invite-title">
+        <button type="button" className="nexora-server-invite-close" aria-label="Close invite window" onClick={() => setServerInviteModalOpen(false)}><X size={20}/></button>
+        <div className="nexora-server-invite-content">
+          <h2 id="nexora-server-invite-title">Invite friends to {activeCommunity.name}</h2>
+          <p>Recipients will land in # {channels.find(channel => channel.id === activeChannel)?.name || 'general'}</p>
+          <label className="nexora-server-invite-search"><Search size={17}/><input value={serverInviteSearch} onChange={event => setServerInviteSearch(event.target.value)} placeholder="Search for friends" autoFocus /></label>
+          <div className="nexora-server-invite-friends">
+            {friends.filter(id => {
+              const member = allMembers.find(item => item.id === id)
+              const query = serverInviteSearch.trim().toLowerCase()
+              return member && (!query || getFriendDisplayName(member).toLowerCase().includes(query) || String(member.user_tag || '').toLowerCase().includes(query))
+            }).map(id => {
+              const member = allMembers.find(item => item.id === id)
+              const alreadyMember = communityMemberIds.includes(id)
+              const sent = serverInviteSentIds.includes(id)
+              return <div className="nexora-server-invite-friend" key={id}>
+                <Avatar name={getFriendDisplayName(member)} url={member?.avatar_url} seed={id}/>
+                <span className="nexora-server-invite-friend-name"><strong>{getFriendDisplayName(member)}</strong><small>{member?.user_tag ? '#' + member.user_tag : 'Nexora friend'}</small></span>
+                <button type="button" disabled={alreadyMember || sent || serverInviteSendingId === id || !serverInviteLink} onClick={() => sendServerInviteToFriend(id)}>
+                  {serverInviteSendingId === id ? 'Sending…' : alreadyMember ? 'Already in server' : sent ? 'Invited' : 'Invite'}
+                </button>
+              </div>
+            })}
+            {friends.filter(id => {
+              const member = allMembers.find(item => item.id === id)
+              const query = serverInviteSearch.trim().toLowerCase()
+              return member && (!query || getFriendDisplayName(member).toLowerCase().includes(query) || String(member.user_tag || '').toLowerCase().includes(query))
+            }).length === 0 && <div className="nexora-server-invite-empty">{serverInviteSearch ? 'No friends match your search.' : 'Your friends will appear here.'}</div>}
+          </div>
+        </div>
+        <div className="nexora-server-invite-link-area">
+          <strong>Or, send a server invite link to a friend</strong>
+          <div className="nexora-server-invite-link-row">
+            <input readOnly value={serverInviteLoading ? 'Creating invite link…' : serverInviteLink} placeholder="Invite link"/>
+            <button type="button" disabled={!serverInviteLink} onClick={async () => { try { await navigator.clipboard.writeText(serverInviteLink); setNotice('Invite link copied!') } catch { setNotice(serverInviteLink) } }}><Copy size={15}/> Copy</button>
+          </div>
+          <small>{serverInviteExpiryHours === 'never' ? 'Your invite link never expires.' : 'Your invite link expires in ' + (serverInviteExpiryHours === '24' ? '24 hours' : serverInviteExpiryHours === '168' ? '7 days' : '30 days') + '.'} <button type="button" onClick={() => setServerInviteEditing(open => !open)}>Edit invite link.</button></small>
+          {serverInviteEditing && <div className="nexora-server-invite-edit">
+            <label>EXPIRES AFTER
+              <select value={serverInviteExpiryHours} onChange={event => setServerInviteExpiryHours(event.target.value)}>
+                <option value="24">24 hours</option><option value="168">7 days</option><option value="720">30 days</option><option value="never">Never</option>
+              </select>
+            </label>
+            <button type="button" disabled={serverInviteLoading} onClick={updateServerInviteExpiry}>{serverInviteLoading ? 'Saving…' : 'Generate new link'}</button>
+          </div>}
+        </div>
+      </section>
+    </div>}
+
     {communityModal && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setCommunityModal(false) }}><form className="modal nexora-community-modal" onSubmit={communityMode === 'create' ? createCommunity : joinCommunity}><button type="button" className="modal-close" onClick={() => setCommunityModal(false)}><X size={18}/></button><div className="modal-icon"><MessageCircle size={21}/></div><h2>{communityMode === 'create' ? 'Create a community' : 'Join a community'}</h2><p>{communityMode === 'create' ? 'Give your new community a name. You can invite people after creating it.' : 'Paste a Nexora invite link or invitation code to join.'}</p><div className="nexora-community-tabs"><button type="button" className={communityMode === 'create' ? 'active' : ''} onClick={() => setCommunityMode('create')}>Create</button><button type="button" className={communityMode === 'join' ? 'active' : ''} onClick={() => setCommunityMode('join')}>Join</button></div>{communityMode === 'create' ? <><label>COMMUNITY NAME</label><input autoFocus value={communityName} onChange={e => setCommunityName(e.target.value)} placeholder="e.g. Gaming Lounge" maxLength={50}/></> : <><label>INVITE LINK OR CODE</label><input autoFocus value={inviteInput} onChange={e => setInviteInput(e.target.value)} placeholder="nexora://invite/… or paste code"/></>}<div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setCommunityModal(false)}>Cancel</button><button type="submit" className="create-button" disabled={communityBusy || !(communityMode === 'create' ? communityName.trim().length >= 2 : inviteInput.trim())}>{communityBusy ? 'Please wait…' : communityMode === 'create' ? 'Create community' : 'Join community'}</button></div></form></div>}
     {modal && <div className="modal-backdrop" onMouseDown={e => {if(e.target === e.currentTarget)setModal(false)}}><form className="modal nexora-channel-create-modal" onSubmit={createChannel}><button type="button" className="modal-close" onClick={() => setModal(false)}><X size={18}/></button><div className="modal-icon">{newChannelType === 'voice' ? <Headphones size={21}/> : <Hash size={21}/>}</div><h2>Create a {newChannelType === 'voice' ? 'voice room' : 'text channel'}</h2><p>{newChannelType === 'voice' ? 'Create a room where community members will be able to talk together.' : 'Add a text channel that community members can use to chat.'}</p><label>CHANNEL TYPE</label><NexoraSelect ariaLabel="Channel type" value={newChannelType} onChange={setNewChannelType} options={[{ value: "text", label: "Text channel" }, { value: "voice", label: "Voice room" }]}/><label>CHANNEL NAME</label><input autoFocus value={newChannel} onChange={e => setNewChannel(e.target.value)} placeholder={newChannelType === 'voice' ? 'e.g. Lounge' : 'e.g. announcements'} maxLength={40}/><div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setModal(false)}>Cancel</button><button type="submit" className="create-button" disabled={!newChannel.trim()}><Plus size={16}/> Create</button></div></form></div>}
   </main>
