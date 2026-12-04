@@ -7021,3 +7021,20 @@ body { font-size: 13px; }
 @media (prefers-reduced-motion:reduce) {
   .nexora-profile-editor-preview { animation:none!important; }
 }
+
+
+/* Nexora Plus Max animated profile backgrounds */
+.nexora-profile-background-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.nexora-profile-background-options button { min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:10px; border:1px solid rgba(255,255,255,.09); border-radius:11px; background:rgba(255,255,255,.025); color:#f2f3f5; text-align:left; }
+.nexora-profile-background-options button.selected { border-color:#a78bfa; background:rgba(139,92,246,.12); }
+.nexora-profile-background-options button:disabled { opacity:.48; cursor:not-allowed; }
+.nexora-background-swatch { display:block; width:100%; height:43px; border-radius:7px; background:#252637; }
+.nexora-background-swatch.background-aurora { background:linear-gradient(120deg,#172554,#0f766e,#6d28d9,#172554); background-size:250% 250%; animation:nexora-background-flow 6s ease infinite; }
+.nexora-background-swatch.background-nebula { background:radial-gradient(circle at 25% 35%,#e879f9,transparent 35%),radial-gradient(circle at 75% 65%,#38bdf8,transparent 38%),#17112f; background-size:180% 180%; animation:nexora-background-nebula 8s ease-in-out infinite alternate; }
+.nexora-background-swatch.background-tide { background:linear-gradient(135deg,#082f49,#0e7490,#2563eb,#082f49); background-size:300% 300%; animation:nexora-background-flow 7s ease infinite; }
+.nexora-profile-card.profile-background-aurora { background:linear-gradient(120deg,#102b3b,#164e63,#312e81,#102b3b); background-size:300% 300%; animation:nexora-background-flow 12s ease infinite; }
+.nexora-profile-card.profile-background-nebula { background:radial-gradient(circle at 18% 24%,rgba(217,70,239,.5),transparent 34%),radial-gradient(circle at 82% 72%,rgba(56,189,248,.42),transparent 38%),#17112f; background-size:180% 180%; animation:nexora-background-nebula 14s ease-in-out infinite alternate; }
+.nexora-profile-card.profile-background-tide { background:linear-gradient(135deg,#082f49,#0e7490,#1d4ed8,#082f49); background-size:300% 300%; animation:nexora-background-flow 15s ease infinite; }
+@keyframes nexora-background-flow { 0%,100% { background-position:0% 50%; } 50% { background-position:100% 50%; } }
+@keyframes nexora-background-nebula { from { background-position:0% 0%; filter:hue-rotate(0deg); } to { background-position:100% 100%; filter:hue-rotate(28deg); } }
+@media(prefers-reduced-motion:reduce) { .nexora-profile-background-options .nexora-background-swatch,.nexora-profile-card[class*="profile-background-"] { animation:none!important; } }
