@@ -5022,7 +5022,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   <button type="button" className={editProfileEffect === 'frost' ? 'selected' : ''} disabled={!isNexoraPlus} onClick={() => setEditProfileEffect('frost')}><span className="nexora-effect-swatch effect-frost"/><strong>Frost</strong><small>Plus</small></button>
                   <button type="button" className={editProfileEffect === 'ember' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileEffect('ember')}><span className="nexora-effect-swatch effect-ember"/><strong>Ember</strong><small>Plus Max</small></button>
                 </div>
-                <div className={`nexora-effect-live-preview profile-effect-${editProfileEffect}`}><span>PROFILE EFFECT PREVIEW</span><strong>{editDisplayName || profile?.display_name || 'Your profile'}</strong></div>
+                
               </section>
               <section className="nexora-profile-theme-picker">
                 <div className="nexora-decoration-picker-heading"><div><strong>Profile themes</strong><small>Choose the look shown on your Nexora profile.</small></div><span>{isNexoraPlusMax ? 'PLUS MAX' : isNexoraPlus ? 'PLUS' : 'FREE'}</span></div>
@@ -5038,7 +5038,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   <button type="button" className={editProfileTheme === 'emerald' ? 'selected' : ''} disabled={!isNexoraPlusMax} onClick={() => setEditProfileTheme('emerald')}><span className="nexora-theme-swatch theme-emerald"/><strong>Emerald</strong><small>Plus Max</small></button>
                 </div>
                 <label className="nexora-accent-picker">PROFILE ACCENT <input type="color" value={editProfileAccent} onChange={event => setEditProfileAccent(event.target.value)}/><small>Choose your profile highlight color</small></label>
-                <div className={`nexora-theme-live-preview profile-theme-${editProfileTheme}`} style={{ '--nexora-profile-accent': editProfileAccent }}><div className="nexora-theme-preview-banner"/><div><strong>{editDisplayName || profile?.display_name || 'Your profile'}</strong><small>Live theme preview</small></div></div>
+                
               </section>
               <div className="nexora-editor-banner-row"><div><strong>Profile banner</strong><small>{bannerDraftFile ? 'New image preview — not uploaded yet' : profile?.banner_url ? 'Drag the image to reposition it' : 'Choose an image, then adjust its position'}</small></div><button type="button" className="nexora-editor-banner-button" onClick={() => bannerInputRef.current?.click()}>{bannerDraftFile || profile?.banner_url ? 'Choose another image' : 'Choose image'}</button></div>
               <div className={`nexora-banner-adjust-preview ${bannerPreviewImage ? 'has-image' : 'is-empty'}`} style={bannerPreviewStyle} onPointerDown={startBannerDrag} onPointerMove={moveBannerDrag} onPointerUp={stopBannerDrag} onPointerCancel={stopBannerDrag} title={bannerPreviewImage ? 'Drag to reposition your banner' : 'Choose a banner image first'}>
@@ -5049,6 +5049,30 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 <label>ZOOM <strong>{Math.round(bannerAdjust.zoom * 100)}%</strong><input type="range" min="1" max="2.5" step="0.05" value={bannerAdjust.zoom} onChange={event => setBannerAdjust(current => ({ ...current, zoom: Number(event.target.value) }))} disabled={!bannerPreviewImage}/></label>
                 <button type="button" className="nexora-editor-cancel" onClick={() => setBannerAdjust({ x: 50, y: 50, zoom: 1 })} disabled={!bannerPreviewImage}>Reset position</button>
               </div>
+              <section className="nexora-profile-editor-preview-section">
+                <div className="nexora-decoration-picker-heading"><div><strong>Full profile preview</strong><small>Everything updates here as you customize your profile.</small></div><span>LIVE</span></div>
+                <div className={`nexora-profile-card nexora-profile-editor-preview profile-theme-${editProfileTheme} profile-effect-${editProfileEffect}`} style={{ '--nexora-profile-accent': editProfileAccent }}>
+                  <div className={`nexora-profile-banner ${bannerPreviewImage ? 'has-custom-banner' : ''}`} style={bannerPreviewStyle}>
+                    <div className="nexora-profile-banner-glow"/>
+                    {!bannerPreviewImage && <span className="nexora-profile-brand">NEXORA</span>}
+                  </div>
+                  <div className="nexora-profile-main">
+                    <div className="nexora-profile-avatar-wrap">
+                      <Avatar name={editDisplayName || profile?.display_name || 'Your profile'} url={profile?.avatar_url} className="nexora-profile-avatar" decoration={editAvatarDecoration}/>
+                      <span className="nexora-profile-status is-online"/>
+                    </div>
+                    <div className="nexora-profile-identity">
+                      <h2>{editDisplayName || profile?.display_name || 'Your profile'}</h2>
+                      <p className="nexora-profile-user-tag">{userTagLabel(profile?.user_tag)} · Nexora member</p>
+                      {editCustomStatus.trim() && <p className="nexora-profile-editor-custom-status">{editCustomStatus}</p>}
+                    </div>
+                    <div className="nexora-profile-divider"/>
+                    <div className="nexora-profile-section"><h3>ABOUT ME</h3><p className="nexora-profile-about">{editAboutMe.trim() || 'Part of the Nexora community.'}</p></div>
+                    {editFavoriteGames.split(',').map(game => game.trim()).filter(Boolean).slice(0, 5).length > 0 && <div className="nexora-profile-section"><h3>FAVORITE GAMES</h3><div className="nexora-profile-showcase-tags">{editFavoriteGames.split(',').map(game => game.trim()).filter(Boolean).slice(0, 5).map(game => <span key={game}>{game}</span>)}</div></div>}
+                    {editFavoriteActivities.split(',').map(activity => activity.trim()).filter(Boolean).slice(0, 5).length > 0 && <div className="nexora-profile-section"><h3>FAVORITE ACTIVITIES</h3><div className="nexora-profile-showcase-tags">{editFavoriteActivities.split(',').map(activity => activity.trim()).filter(Boolean).slice(0, 5).map(activity => <span key={activity}>{activity}</span>)}</div></div>}
+                  </div>
+                </div>
+              </section>
               <label>DISPLAY NAME<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={32} required/></label>
               <label>ABOUT ME<textarea value={editAboutMe} onChange={event => setEditAboutMe(event.target.value)} maxLength={190} rows={4} placeholder="Tell the community a little about yourself…"/></label>
               <section className="nexora-profile-showcase-editor">
