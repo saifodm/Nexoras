@@ -3320,29 +3320,43 @@ export default function App() {
     const channel = voicePresenceChannelRef.current
     const from = session?.user?.id
     if (!channel || !from || !targetUserId) return
+    const sendStartedAt = performance.now()
     const { error } = await channel.send({
       type: 'broadcast',
       event: 'webrtc-signal',
-      payload: { from, to: targetUserId, ...signal }
+      payload: { from, to: targetUserId, diagnosticSentAt: Date.now(), ...signal }
     })
     if (error) setNotice(`Voice signaling failed: ${error.message}`)
-    else logVoiceTiming('Signal send completed', targetUserId, { signalType: signal?.signalType })
+    else logVoiceTiming('Signal send completed', targetUserId, {
+      signalType: signal?.signalType,
+      phaseDurationMs: Math.round(performance.now() - sendStartedAt)
+    })
   }
 
   function createVoicePeerConnection(peerUserId) {
     const existing = voicePeerConnectionsRef.current.get(peerUserId)
     if (existing) return existing
 
+    const peerConnectionStartedAt = performance.now()
     const connection = new RTCPeerConnection({
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' }
       ]
     })
+    logVoiceTiming('Peer connection created', peerUserId, {
+      phaseDurationMs: Math.round(performance.now() - peerConnectionStartedAt)
+    })
 
     const localStream = voiceLocalStreamRef.current
     if (localStream) {
-      localStream.getAudioTracks().forEach(track => connection.addTrack(track, localStream))
+      const trackSetupStartedAt = performance.now()
+      const audioTracks = localStream.getAudioTracks()
+      audioTracks.forEach(track => connection.addTrack(track, localStream))
+      logVoiceTiming('Local audio tracks attached', peerUserId, {
+        trackCount: audioTracks.length,
+        phaseDurationMs: Math.round(performance.now() - trackSetupStartedAt)
+      })
     }
 
     connection.pendingIceCandidates = []
@@ -3401,10 +3415,17 @@ export default function App() {
       logVoiceTiming('Offer creation started', peerUserId)
       const connection = createVoicePeerConnection(peerUserId)
       if (connection.signalingState !== 'stable') return
+      const offerStartedAt = performance.now()
       const offer = await connection.createOffer()
-      logVoiceTiming('Offer created', peerUserId)
+      logVoiceTiming('Offer created', peerUserId, {
+        phaseDurationMs: Math.round(performance.now() - offerStartedAt)
+      })
+      const localDescriptionStartedAt = performance.now()
       await connection.setLocalDescription(offer)
-      logVoiceTiming('Local offer description set', peerUserId, { iceGatheringState: connection.iceGatheringState })
+      logVoiceTiming('Local offer description set', peerUserId, {
+        iceGatheringState: connection.iceGatheringState,
+        phaseDurationMs: Math.round(performance.now() - localDescriptionStartedAt)
+      })
       await sendVoiceSignal(peerUserId, { signalType: 'offer', description: connection.localDescription.toJSON() })
     } catch (error) {
       voiceOfferStartedRef.current.delete(peerUserId)
@@ -3422,22 +3443,41 @@ export default function App() {
 
   async function handleVoiceSignal(payload) {
     if (!payload || payload.to !== session?.user?.id || !payload.from || payload.from === session?.user?.id) return
-    logVoiceTiming('Signal received', payload.from, { signalType: payload.signalType })
+    const signalTransitMs = Number.isFinite(payload.diagnosticSentAt)
+      ? Date.now() - payload.diagnosticSentAt
+      : null
+    logVoiceTiming('Signal received', payload.from, {
+      signalType: payload.signalType,
+      approximateTransitMs: signalTransitMs
+    })
     try {
       const connection = createVoicePeerConnection(payload.from)
       if (payload.signalType === 'offer' && payload.description) {
+        const remoteOfferStartedAt = performance.now()
         await connection.setRemoteDescription(new RTCSessionDescription(payload.description))
-        logVoiceTiming('Remote offer applied', payload.from)
+        logVoiceTiming('Remote offer applied', payload.from, {
+          phaseDurationMs: Math.round(performance.now() - remoteOfferStartedAt)
+        })
         await flushVoiceIceCandidates(connection)
+        const answerStartedAt = performance.now()
         const answer = await connection.createAnswer()
-        logVoiceTiming('Answer created', payload.from)
+        logVoiceTiming('Answer created', payload.from, {
+          phaseDurationMs: Math.round(performance.now() - answerStartedAt)
+        })
+        const localAnswerStartedAt = performance.now()
         await connection.setLocalDescription(answer)
-        logVoiceTiming('Local answer description set', payload.from, { iceGatheringState: connection.iceGatheringState })
+        logVoiceTiming('Local answer description set', payload.from, {
+          iceGatheringState: connection.iceGatheringState,
+          phaseDurationMs: Math.round(performance.now() - localAnswerStartedAt)
+        })
         await sendVoiceSignal(payload.from, { signalType: 'answer', description: connection.localDescription.toJSON() })
       } else if (payload.signalType === 'answer' && payload.description) {
         if (connection.signalingState === 'have-local-offer') {
+          const remoteAnswerStartedAt = performance.now()
           await connection.setRemoteDescription(new RTCSessionDescription(payload.description))
-          logVoiceTiming('Remote answer applied', payload.from)
+          logVoiceTiming('Remote answer applied', payload.from, {
+            phaseDurationMs: Math.round(performance.now() - remoteAnswerStartedAt)
+          })
           await flushVoiceIceCandidates(connection)
         }
       } else if (payload.signalType === 'ice' && payload.candidate) {
