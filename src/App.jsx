@@ -18,6 +18,14 @@ const PRESENCE_STATUS_OPTIONS = [
   { value: 'invisible', label: 'Invisible', description: 'Appear offline to other members.' }
 ]
 
+const VOICE_SOUNDBOARD_SOUNDS = [
+  { id: 'ping', label: 'Ping', symbol: '◉' },
+  { id: 'pop', label: 'Pop', symbol: '●' },
+  { id: 'chime', label: 'Chime', symbol: '♫' },
+  { id: 'drum', label: 'Drum', symbol: '◌' },
+  { id: 'sparkle', label: 'Sparkle', symbol: '✦' }
+]
+
 function normalizePresenceStatus(status) {
   return PRESENCE_STATUS_OPTIONS.some(option => option.value === status) ? status : 'online'
 }
@@ -371,6 +379,15 @@ export default function App() {
   const voicePeerConnectionsRef = useRef(new Map())
   const voiceOfferStartedRef = useRef(new Set())
   const voicePresenceChannelRef = useRef(null)
+  const [voiceSoundboardOpen, setVoiceSoundboardOpen] = useState(false)
+  const [voiceSoundboardEnabled, setVoiceSoundboardEnabled] = useState(true)
+  const [voiceSoundboardVolume, setVoiceSoundboardVolume] = useState(70)
+  const voiceSoundboardVolumeRef = useRef(70)
+  voiceSoundboardVolumeRef.current = voiceSoundboardVolume
+  const voiceSoundboardEnabledRef = useRef(true)
+  voiceSoundboardEnabledRef.current = voiceSoundboardEnabled
+  const voiceSoundboardLastPlayedRef = useRef(0)
+  const voiceSoundboardRemoteCooldownRef = useRef(new Map())
   const voiceJoinedAtRef = useRef(null)
   const voicePeerRemovalTimersRef = useRef(new Map())
   const voiceStatusOverridesRef = useRef(new Map())
@@ -3459,6 +3476,11 @@ export default function App() {
     }
   }, [activeCommunityId, channels, joinedVoiceChannelId, session?.user?.id])
 
+  useEffect(() => {
+    setVoiceSoundboardEnabled(true)
+    setVoiceSoundboardOpen(false)
+  }, [joinedVoiceChannelId])
+
   // Live voice-room presence and WebRTC audio transport.
   useEffect(() => {
     if (!session?.user?.id || !joinedVoiceChannelId) {
@@ -3492,6 +3514,19 @@ export default function App() {
       })
       .on('broadcast', { event: 'voice-member' }, ({ payload }) => {
         if (!cancelled) applyVoiceMembershipEvent(payload, joinedVoiceChannelId)
+      })
+      .on('broadcast', { event: 'soundboard-play' }, ({ payload }) => {
+        if (cancelled || !payload || payload.user_id === session.user.id) return
+        if (!voiceSoundboardEnabledRef.current) return
+        if (!VOICE_SOUNDBOARD_SOUNDS.some(sound => sound.id === payload.sound_id)) return
+        const now = Date.now()
+        const previousPlay = voiceSoundboardRemoteCooldownRef.current.get(payload.user_id) || 0
+        if (now - previousPlay < 900) return
+        voiceSoundboardRemoteCooldownRef.current.set(payload.user_id, now)
+        playVoiceSoundboardEffect(payload.sound_id, voiceSoundboardVolumeRef.current / 100)
+      })
+      .on('broadcast', { event: 'soundboard-control' }, ({ payload }) => {
+        if (!cancelled && typeof payload?.enabled === 'boolean') setVoiceSoundboardEnabled(payload.enabled)
       })
       .on('presence', { event: 'sync' }, () => {
         if (cancelled) return
@@ -3793,6 +3828,100 @@ export default function App() {
       deafened: nextDeafened,
       is_speaking: false
     }, joinedVoiceChannelId)
+  }
+
+  function playVoiceSoundboardEffect(soundId, volume = 0.7) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext
+    const patterns = {
+      ping: [{ frequency: 880, endFrequency: 1320, delay: 0, duration: 0.2, wave: 'sine' }],
+      pop: [{ frequency: 420, endFrequency: 145, delay: 0, duration: 0.14, wave: 'triangle' }],
+      chime: [
+        { frequency: 660, delay: 0, duration: 0.28, wave: 'sine' },
+        { frequency: 990, delay: 0.09, duration: 0.3, wave: 'sine' }
+      ],
+      drum: [{ frequency: 125, endFrequency: 48, delay: 0, duration: 0.23, wave: 'sine' }],
+      sparkle: [
+        { frequency: 880, delay: 0, duration: 0.16, wave: 'sine' },
+        { frequency: 1175, delay: 0.07, duration: 0.18, wave: 'sine' },
+        { frequency: 1480, delay: 0.14, duration: 0.22, wave: 'sine' }
+      ]
+    }
+    const notes = patterns[soundId]
+    if (!AudioContextClass || !notes) return
+    const context = new AudioContextClass()
+    const level = Math.max(0, Math.min(1, Number(volume) || 0))
+    if (!level) {
+      context.close().catch(() => {})
+      return
+    }
+    let remaining = notes.length
+    notes.forEach(note => {
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      const startAt = context.currentTime + note.delay
+      const endAt = startAt + note.duration
+      oscillator.type = note.wave
+      oscillator.frequency.setValueAtTime(note.frequency, startAt)
+      if (note.endFrequency) oscillator.frequency.exponentialRampToValueAtTime(note.endFrequency, endAt)
+      gain.gain.setValueAtTime(0.0001, startAt)
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.001, level * 0.18), startAt + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.0001, endAt)
+      oscillator.connect(gain)
+      gain.connect(context.destination)
+      oscillator.onended = () => {
+        remaining -= 1
+        if (!remaining) context.close().catch(() => {})
+      }
+      oscillator.start(startAt)
+      oscillator.stop(endAt + 0.025)
+    })
+    context.resume().catch(() => {})
+  }
+
+  async function playVoiceSoundboard(soundId) {
+    if (!VOICE_SOUNDBOARD_SOUNDS.some(sound => sound.id === soundId)) return
+    if (!joinedVoiceChannelId || voicePresenceStatus !== 'connected' || !voicePresenceChannelRef.current) {
+      setNotice('Join a voice room before using the soundboard.')
+      return
+    }
+    if (!voiceSoundboardEnabled) {
+      setNotice('The soundboard is paused by a moderator.')
+      return
+    }
+    const now = Date.now()
+    if (now - voiceSoundboardLastPlayedRef.current < 2500) {
+      setNotice('Please wait a moment before playing another sound.')
+      return
+    }
+    voiceSoundboardLastPlayedRef.current = now
+    playVoiceSoundboardEffect(soundId, voiceSoundboardVolumeRef.current / 100)
+    try {
+      const status = await voicePresenceChannelRef.current.send({
+        type: 'broadcast',
+        event: 'soundboard-play',
+        payload: { sound_id: soundId, user_id: session.user.id }
+      })
+      if (status !== 'ok') setNotice('Could not share that sound with the voice room.')
+    } catch (error) {
+      setNotice(`Could not share sound: ${error.message || 'Unknown error'}`)
+    }
+  }
+
+  async function toggleVoiceSoundboardEnabled() {
+    const canManage = isCommunityOwnerOrGlobalOwner || ['owner', 'admin', 'moderator'].includes(userRole) || myHighestCommunityRole?.permissions?.manage_channels === true
+    if (!canManage || !voicePresenceChannelRef.current) return
+    const enabled = !voiceSoundboardEnabled
+    setVoiceSoundboardEnabled(enabled)
+    try {
+      const status = await voicePresenceChannelRef.current.send({
+        type: 'broadcast',
+        event: 'soundboard-control',
+        payload: { enabled, changed_by: session.user.id }
+      })
+      if (status !== 'ok') setNotice('Could not update the room soundboard setting.')
+    } catch (error) {
+      setNotice(`Could not update soundboard: ${error.message || 'Unknown error'}`)
+    }
   }
 
   const visibleMessages = useMemo(() => messages.filter(m =>
@@ -5077,8 +5206,17 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           <button type="button" title="Camera controls coming soon" onClick={() => setNotice('Camera sharing is coming soon to Nexora.')}><VideoOff size={19}/></button>
           <button type="button" title="Share your screen" aria-label="Share your screen" onClick={() => { if (joinedVoiceChannelId && voicePresenceStatus === 'connected') { setActiveVoiceChannelId(joinedVoiceChannelId); setMainView('voice-room'); screenSharePickerPendingRef.current = true; screenShareOpenPickerRef.current?.() } else { setNotice('Join a voice room before sharing your screen.') } }}><MonitorUp size={19}/></button>
           <button type="button" title="Activities coming soon" onClick={() => setNotice('Voice activities are coming soon to Nexora.')}><Sparkles size={19}/></button>
-          <button type="button" title="Soundboard coming soon" onClick={() => setNotice('The voice soundboard is coming soon to Nexora.')}><Volume2 size={19}/></button>
+          <button type="button" title="Open soundboard" aria-label="Open soundboard" aria-expanded={voiceSoundboardOpen} className={voiceSoundboardOpen ? 'active' : ''} onClick={() => setVoiceSoundboardOpen(open => !open)}><Volume2 size={19}/></button>
         </div>
+        {voiceSoundboardOpen && <div className="nexora-voice-soundboard">
+          <div className="nexora-voice-soundboard-heading"><div><strong>Soundboard</strong><small>{voiceSoundboardEnabled ? 'Shared with this voice room' : 'Paused by a moderator'}</small></div><button type="button" aria-label="Close soundboard" onClick={() => setVoiceSoundboardOpen(false)}><X size={15}/></button></div>
+          <div className="nexora-voice-soundboard-grid">
+            {VOICE_SOUNDBOARD_SOUNDS.map(sound => <button type="button" key={sound.id} disabled={!voiceSoundboardEnabled || voicePresenceStatus !== 'connected'} onClick={() => playVoiceSoundboard(sound.id)}><span>{sound.symbol}</span>{sound.label}</button>)}
+          </div>
+          <label className="nexora-voice-soundboard-volume"><span>Playback volume</span><strong>{voiceSoundboardVolume}%</strong><input type="range" min="0" max="100" step="5" value={voiceSoundboardVolume} onChange={event => setVoiceSoundboardVolume(Number(event.target.value))}/></label>
+          {(isCommunityOwnerOrGlobalOwner || ['owner', 'admin', 'moderator'].includes(userRole) || myHighestCommunityRole?.permissions?.manage_channels === true) && <button type="button" className="nexora-voice-soundboard-moderate" onClick={toggleVoiceSoundboardEnabled}>{voiceSoundboardEnabled ? 'Pause soundboard for connected members' : 'Enable soundboard for connected members'}</button>}
+          <p>2.5-second cooldown. Volume is local; moderator pause applies to connected members.</p>
+        </div>}
       </div>}
       <div className="nexora-account-menu-wrap nexora-discord-account-wrap">
         {accountMenuOpen && <div className="nexora-account-dropdown">
