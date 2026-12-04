@@ -717,7 +717,10 @@ export default function App() {
       setCommunityAssets(data || [])
     }
     loadCommunityAssets()
-    return () => { cancelled = true }
+    const subscription = supabase.channel(\`community-assets-\${activeCommunityId}\`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'community_assets', filter: \`community_id=eq.\${activeCommunityId}\` }, loadCommunityAssets)
+      .subscribe()
+    return () => { cancelled = true; supabase.removeChannel(subscription) }
   }, [session?.user?.id, activeCommunityId, homeMode])
 
   useEffect(() => {
@@ -1633,7 +1636,7 @@ export default function App() {
       setNotice('Community emojis and stickers must be 2 MB or smaller.')
       return
     }
-    const rawName = file.name.replace(/\\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '').slice(0, 32)
+    const rawName = file.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '').slice(0, 32)
     const name = rawName || (communityAssetUploadKind === 'emoji' ? 'emoji' : 'sticker')
     const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : file.type === 'image/gif' ? 'gif' : 'jpg'
     const assetId = crypto.randomUUID()
