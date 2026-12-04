@@ -31,7 +31,7 @@ $$;
 DROP FUNCTION IF EXISTS public.create_community_invite(uuid);
 CREATE FUNCTION public.create_community_invite(
   _community_id uuid,
-  _expires_in_hours integer DEFAULT 168,
+  _expires_in_hours integer DEFAULT NULL,
   _max_uses integer DEFAULT NULL
 )
 RETURNS text
@@ -44,8 +44,8 @@ DECLARE
   v_expires_at timestamptz;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'You must sign in first'; END IF;
-  IF NOT public.nexora_can_manage_community(_community_id) THEN
-    RAISE EXCEPTION 'You do not have permission to manage invitations';
+  IF NOT public.nexora_is_community_member(_community_id, auth.uid()) THEN
+    RAISE EXCEPTION 'You are not a member of this community';
   END IF;
   IF _expires_in_hours IS NOT NULL AND (_expires_in_hours < 1 OR _expires_in_hours > 8760) THEN
     RAISE EXCEPTION 'Invite expiration must be between 1 hour and 1 year';

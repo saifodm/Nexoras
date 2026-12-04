@@ -7072,25 +7072,3 @@ body { font-size: 13px; }
   display: inline; padding: 1px 4px; border-radius: 4px;
   background: rgba(130,105,255,.2); color: #b9a8ff; font-weight: 600;
 }
-
-
-/* Server channel and invite settings */
-.nexora-channel-settings-create,.nexora-invite-settings-create{display:flex;align-items:end;gap:12px;padding:18px;background:var(--panel,#20232b);border:1px solid var(--border,#303541);border-radius:12px;margin:18px 0 22px}
-.nexora-channel-settings-create input,.nexora-invite-settings-create input,.nexora-channel-settings-card input,.nexora-channel-settings-card textarea{min-width:0;width:100%;background:var(--input-bg,#151820);border:1px solid var(--border,#343a47);border-radius:8px;color:inherit;padding:10px 12px}
-.nexora-channel-settings-create>input{flex:1}
-.nexora-channel-settings-create button,.nexora-invite-settings-create>button,.nexora-channel-settings-actions button,.nexora-invite-settings-actions button{border:0;border-radius:8px;padding:10px 14px;background:#5865f2;color:#fff;font-weight:600;cursor:pointer}
-.nexora-channel-settings-list,.nexora-invite-settings-list{display:grid;gap:12px}
-.nexora-channel-settings-card,.nexora-invite-settings-card{background:var(--panel,#20232b);border:1px solid var(--border,#303541);border-radius:12px;padding:16px}
-.nexora-channel-settings-title,.nexora-invite-settings-card>div:first-child{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.nexora-channel-settings-title strong,.nexora-invite-settings-card strong{font-size:15px}
-.nexora-channel-settings-title small{margin-left:auto;color:var(--muted,#9299a6);font-size:10px;letter-spacing:.08em}
-.nexora-channel-settings-card>label,.nexora-channel-settings-controls>label,.nexora-invite-settings-create>label{display:flex;flex-direction:column;gap:7px;min-width:0;flex:1;color:var(--muted,#a1a7b3);font-size:10px;font-weight:700;letter-spacing:.06em;margin:10px 0}
-.nexora-channel-settings-controls{display:flex;gap:12px;flex-wrap:wrap}
-.nexora-channel-settings-controls>label{min-width:130px}
-.nexora-channel-settings-actions,.nexora-invite-settings-actions{display:flex;gap:8px;margin-top:14px}
-.nexora-channel-settings-actions .danger,.nexora-invite-settings-actions .danger{background:#9e3c4a}
-.nexora-invite-settings-card p,.nexora-invite-settings-card small{color:var(--muted,#9299a6);font-size:12px}
-.nexora-invite-status{margin-left:auto;font-size:11px;font-weight:700}
-.nexora-invite-status.active{color:#43b581}.nexora-invite-status.inactive{color:#ed7777}
-.nexora-settings-empty{padding:24px;color:var(--muted,#9299a6);text-align:center}
-@media(max-width:700px){.nexora-channel-settings-create,.nexora-invite-settings-create{align-items:stretch;flex-direction:column}.nexora-channel-settings-create button,.nexora-invite-settings-create>button{width:100%}}

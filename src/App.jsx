@@ -2117,12 +2117,14 @@ export default function App() {
     if (error) setNotice(`Could not create channel: ${error.message}`)
     else {
       setChannels(prev => [...prev, { ...data, type: data.type || channelType }])
-      if (channelType === 'voice') {
-        setActiveVoiceChannelId(data.id)
-        setMainView('voice-room')
-      } else {
-        setActiveChannel(data.id)
-        setMainView('channels')
+      if (serverSettingsTab !== 'channels') {
+        if (channelType === 'voice') {
+          setActiveVoiceChannelId(data.id)
+          setMainView('voice-room')
+        } else {
+          setActiveChannel(data.id)
+          setMainView('channels')
+        }
       }
       setNewChannel('')
       setNewChannelType('text')
@@ -5367,7 +5369,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 <label>CHANNEL NAME<input value={channel.name} maxLength={40} onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, name: event.target.value } : item))}/></label>
                 <label>DESCRIPTION<textarea value={channel.description || ''} maxLength={500} rows={2} placeholder="What is this channel for?" onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, description: event.target.value } : item))}/></label>
                 <div className="nexora-channel-settings-controls">
-                  <label>TYPE<NexoraSelect value={channel.type} onChange={value => setChannels(current => current.map(item => item.id === channel.id ? { ...item, type: value } : item))} options={[{ value: 'text', label: 'Text' }, { value: 'voice', label: 'Voice' }]} ariaLabel={`Type for ${channel.name}`}/></label>
+                  <label>TYPE<NexoraSelect value={channel.type} disabled={channel.id === activeChannel || channel.id === activeVoiceChannelId || channel.id === joinedVoiceChannelId} onChange={value => setChannels(current => current.map(item => item.id === channel.id ? { ...item, type: value } : item))} options={[{ value: 'text', label: 'Text' }, { value: 'voice', label: 'Voice' }]} ariaLabel={`Type for ${channel.name}`}/></label>
                   {channel.type === 'voice' && <label>USER LIMIT<input type="number" min="0" max="99" value={channel.user_limit ?? 0} onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, user_limit: event.target.value } : item))}/></label>}
                   <label>ORDER<input type="number" min="0" value={channel.position ?? 0} onChange={event => setChannels(current => current.map(item => item.id === channel.id ? { ...item, position: event.target.value } : item))}/></label>
                 </div>
