@@ -395,6 +395,7 @@ export default function App() {
   const voiceStatusOverridesRef = useRef(new Map())
   const voiceMembershipOverridesRef = useRef(new Map())
   const voiceJoinAttemptRef = useRef(0)
+  const voiceJoinTimingRef = useRef(null)
   const voiceJoinInProgressRef = useRef(false)
   const [voiceAudioSettings, setVoiceAudioSettings] = useState(() => {
     const defaults = { inputDeviceId: 'default', outputDeviceId: 'default', inputVolume: 100, outputVolume: 100, echoCancellation: true, noiseSuppression: true, autoGainControl: false }
@@ -3341,10 +3342,19 @@ export default function App() {
       // Ask supported browsers not to add unnecessary playout buffering.
       try { if ('playoutDelayHint' in event.receiver) event.receiver.playoutDelayHint = 0 } catch {}
       const stream = event.streams?.[0]
-      if (stream) setRemoteVoiceStreams(current => ({ ...current, [peerUserId]: stream }))
+      if (stream) {
+        const timing = voiceJoinTimingRef.current
+        if (timing && !timing.firstRemoteAudioLogged) {
+          timing.firstRemoteAudioLogged = true
+          console.info('[Nexora Voice Timing] First remote audio track', { channelId: timing.channelId, peerId: peerUserId, elapsedMs: Math.round(performance.now() - timing.startedAt) })
+        }
+        setRemoteVoiceStreams(current => ({ ...current, [peerUserId]: stream }))
+      }
     }
 
     connection.onconnectionstatechange = () => {
+      const timing = voiceJoinTimingRef.current
+      if (timing && connection.connectionState === 'connected') console.info('[Nexora Voice Timing] WebRTC peer connected', { channelId: timing.channelId, peerId: peerUserId, elapsedMs: Math.round(performance.now() - timing.startedAt) })
       if (connection.connectionState === 'failed' || connection.connectionState === 'closed') {
         closeVoicePeer(peerUserId)
       }
@@ -3508,6 +3518,8 @@ export default function App() {
     })
 
     voicePresenceChannelRef.current = voiceChannel
+    const voiceTiming = voiceJoinTimingRef.current?.channelId === joinedVoiceChannelId ? voiceJoinTimingRef.current : null
+    if (voiceTiming) console.info('[Nexora Voice Timing] Realtime subscription started', { channelId: joinedVoiceChannelId, elapsedMs: Math.round(performance.now() - voiceTiming.startedAt) })
     setVoicePresenceStatus('connecting')
     setVoiceMembers([])
 
@@ -3600,7 +3612,9 @@ export default function App() {
       .subscribe(async status => {
         if (cancelled) return
         if (status === 'SUBSCRIBED') {
+          if (voiceTiming) console.info('[Nexora Voice Timing] Realtime subscribed', { channelId: joinedVoiceChannelId, elapsedMs: Math.round(performance.now() - voiceTiming.startedAt) })
           setVoicePresenceStatus('connected')
+          const trackStartedAt = performance.now()
           const { error } = await voiceChannel.track({
             user_id: session.user.id,
             display_name: profile?.display_name || session.user.email?.split('@')[0] || 'Nexora member',
@@ -3610,6 +3624,7 @@ export default function App() {
             deafened: voiceDeafened,
             is_speaking: false
           })
+          if (voiceTiming && !error) console.info('[Nexora Voice Timing] Presence tracked', { channelId: joinedVoiceChannelId, trackElapsedMs: Math.round(performance.now() - trackStartedAt), totalElapsedMs: Math.round(performance.now() - voiceTiming.startedAt) })
           if (error && !cancelled) {
             setVoicePresenceStatus('error')
             setNotice(`Voice room presence failed: ${error.message}`)
@@ -3714,8 +3729,18 @@ export default function App() {
     setVoiceDeafened(false)
     voiceJoinedAtRef.current = new Date().toISOString()
 
+    // Record local timings so we can identify whether microphone capture or Realtime is slow.
+    const joinStartedAt = performance.now()
+    voiceJoinTimingRef.current = { channelId: channel.id, startedAt: joinStartedAt, firstRemoteAudioLogged: false }
+    console.info('[Nexora Voice Timing] Join clicked', { channelId: channel.id })
+
     // Start capture directly in the click action, but do not make room entry wait for it.
     const capturePromise = createConfiguredVoiceInput()
+    capturePromise.then(() => {
+      if (voiceJoinAttemptRef.current === joinAttempt) console.info('[Nexora Voice Timing] Microphone ready', { channelId: channel.id, elapsedMs: Math.round(performance.now() - joinStartedAt) })
+    }, error => {
+      if (voiceJoinAttemptRef.current === joinAttempt) console.info('[Nexora Voice Timing] Microphone failed', { channelId: channel.id, elapsedMs: Math.round(performance.now() - joinStartedAt), error: error?.message || 'Unknown error' })
+    })
     setJoinedVoiceChannelId(channel.id)
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
