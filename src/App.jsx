@@ -3483,6 +3483,8 @@ export default function App() {
     setVoiceSoundboardOpen(false)
   }, [joinedVoiceChannelId])
 
+  const joinedVoiceChannelType = channels.find(item => item.id === joinedVoiceChannelId)?.type
+
   // Live voice-room presence and WebRTC audio transport.
   useEffect(() => {
     if (!session?.user?.id || !joinedVoiceChannelId) {
@@ -3491,8 +3493,7 @@ export default function App() {
       return undefined
     }
 
-    const channelInfo = channels.find(item => item.id === joinedVoiceChannelId && ['voice', 'stage'].includes(item.type))
-    if (!channelInfo) {
+    if (!['voice', 'stage'].includes(joinedVoiceChannelType)) {
       setJoinedVoiceChannelId(null)
       return undefined
     }
@@ -3646,7 +3647,7 @@ export default function App() {
       closeAllVoicePeers()
       supabase.removeChannel(voiceChannel)
     }
-  }, [joinedVoiceChannelId, session?.user?.id, session?.user?.email, profile?.display_name, profile?.avatar_url, channels])
+  }, [joinedVoiceChannelId, joinedVoiceChannelType, session?.user?.id, session?.user?.email, profile?.display_name, profile?.avatar_url])
 
   // Publish small status packets immediately; Presence is reserved for room membership.
   // This avoids re-tracking the whole Presence payload on every mute/speaking change.
