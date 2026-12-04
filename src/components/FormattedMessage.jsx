@@ -1,9 +1,14 @@
 import React from 'react'
 
-function inline(text, prefix, members = [], onMentionClick, onMentionContextMenu, onInviteClick) {
-  const pattern = /(<@[^>]+>|nexora:\/\/invite\/[a-f0-9]{32}|\*\*[^*]+\*\*|~~[^~]+~~|__[^_]+__|\*[^*]+\*|\x60[^\x60]+\x60|https?:\/\/[^\s<]+)/g
+function inline(text, prefix, members = [], onMentionClick, onMentionContextMenu, onInviteClick, customEmojis = []) {
+  const pattern = /(<:nexora:[0-9a-f-]+:>|<@[^>]+>|nexora:\/\/invite\/[a-f0-9]{32}|\*\*[^*]+\*\*|~~[^~]+~~|__[^_]+__|\*[^*]+\*|\x60[^\x60]+\x60|https?:\/\/[^\s<]+)/g
   return String(text).split(pattern).map((part, index) => {
     const key = prefix + '-' + index
+    const customEmojiMatch = part.match(/^<:nexora:([0-9a-f-]+):>$/i)
+    if (customEmojiMatch) {
+      const emoji = customEmojis.find(item => item.id === customEmojiMatch[1])
+      return emoji ? <img className="nexora-inline-custom-emoji" key={key} src={emoji.image_url} alt={`:${emoji.name}:`} title={`:${emoji.name}:`} loading="lazy"/> : part
+    }
     if (/^nexora:\/\/invite\/[a-f0-9]{32}$/i.test(part)) {
       const code = part.slice('nexora://invite/'.length)
       return <button type='button' className='nexora-message-invite-link' key={key} onClick={() => onInviteClick?.(code)}>Join server</button>
@@ -50,7 +55,7 @@ function highlightCodeLine(line, lineIndex) {
   })
 }
 
-export default function FormattedMessage({ content = '', members = [], onMentionClick, onMentionContextMenu, onInviteClick }) {
+export default function FormattedMessage({ content = '', members = [], customEmojis = [], onMentionClick, onMentionContextMenu, onInviteClick }) {
   const fence = String.fromCharCode(96).repeat(3)
   const lines = String(content).split('\n')
   const blocks = []
@@ -59,7 +64,7 @@ export default function FormattedMessage({ content = '', members = [], onMention
   let inCode = false
   let flush = () => {
     if (!paragraph.length) return
-    blocks.push(<p key={'p-' + blocks.length}>{paragraph.map((line, index) => <React.Fragment key={index}>{index > 0 && <br />}{inline(line, 'p-' + blocks.length + '-' + index, members, onMentionClick, onMentionContextMenu, onInviteClick)}</React.Fragment>)}</p>)
+    blocks.push(<p key={'p-' + blocks.length}>{paragraph.map((line, index) => <React.Fragment key={index}>{index > 0 && <br />}{inline(line, 'p-' + blocks.length + '-' + index, members, onMentionClick, onMentionContextMenu, onInviteClick, customEmojis)}</React.Fragment>)}</p>)
     paragraph = []
   }
   lines.forEach((line, index) => {
@@ -78,7 +83,7 @@ export default function FormattedMessage({ content = '', members = [], onMention
       flush()
     } else if (line.startsWith('> ')) {
       flush()
-      blocks.push(<blockquote key={'quote-' + index}>{inline(line.slice(2), 'quote-' + index, members, onMentionClick, onMentionContextMenu, onInviteClick)}</blockquote>)
+      blocks.push(<blockquote key={'quote-' + index}>{inline(line.slice(2), 'quote-' + index, members, onMentionClick, onMentionContextMenu, onInviteClick, customEmojis)}</blockquote>)
     } else {
       paragraph.push(line)
     }
