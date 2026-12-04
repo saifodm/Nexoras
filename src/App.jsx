@@ -1632,6 +1632,12 @@ export default function App() {
       setNotice('Choose a PNG, JPG, WebP or GIF image.')
       return
     }
+    const isAnimatedEmoji = communityAssetUploadKind === 'emoji' && file.type === 'image/gif'
+    const canAddAnimatedEmoji = isCommunityOwnerOrGlobalOwner || userRole === 'admin'
+    if (isAnimatedEmoji && !canAddAnimatedEmoji) {
+      setNotice('Only this server’s owner or a Nexora Admin can add animated GIF emojis.')
+      return
+    }
     if (file.size > 2 * 1024 * 1024) {
       setNotice('Community emojis and stickers must be 2 MB or smaller.')
       return
