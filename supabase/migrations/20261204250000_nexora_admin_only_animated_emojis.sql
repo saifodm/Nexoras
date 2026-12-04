@@ -13,7 +13,7 @@ create policy "Members can add assets; admins can add animated emojis"
     )
     and (
       kind <> 'emoji'
-      or image_url !~* '\\.gif($|[?#])'
+      or image_url !~* '\.gif($|[?#])'
       or exists (
         select 1 from public.communities c
         where c.id = community_assets.community_id
