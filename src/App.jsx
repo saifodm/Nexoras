@@ -1566,7 +1566,7 @@ export default function App() {
 
   function renderMessageContent(content) {
     if (content?.startsWith('GIF:')) return <img className="nexora-message-gif" src={content.slice(4)} alt="GIF" loading="lazy" />
-    return <FormattedMessage content={content || ''} members={allMembers} onMentionClick={(member, event) => openMemberProfilePreview(member, event, true)} onMentionContextMenu={(member, event) => openMemberContextMenu(member, event, true)} />
+    return <FormattedMessage content={content || ''} members={allMembers} onMentionClick={(member, event) => openMemberProfilePreview(member, event, true)} onMentionContextMenu={(member, event) => openMemberContextMenu(member, event, true)} onInviteClick={code => { setInviteInput('nexora://invite/' + code); setCommunityMode('join'); setCommunityModal(true) }} />
   }
 
   function renderEmojiGifTools(kind) {
@@ -6456,7 +6456,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         <button type="button" className="nexora-server-invite-close" aria-label="Close invite window" onClick={() => setServerInviteModalOpen(false)}><X size={20}/></button>
         <div className="nexora-server-invite-content">
           <h2 id="nexora-server-invite-title">Invite friends to {activeCommunity.name}</h2>
-          <p>Recipients will land in # {channels.find(channel => channel.id === activeChannel)?.name || 'general'}</p>
+          <p>Recipients will land in # {channels.find(channel => channel.type !== 'voice')?.name || 'general'}</p>
           <label className="nexora-server-invite-search"><Search size={17}/><input value={serverInviteSearch} onChange={event => setServerInviteSearch(event.target.value)} placeholder="Search for friends" autoFocus /></label>
           <div className="nexora-server-invite-friends">
             {friends.filter(id => {
