@@ -7781,3 +7781,8 @@ body { font-size: 13px; }
 .nexora-membership-history-row>span { flex-shrink:0; padding:5px 8px; border-radius:6px; background:rgba(255,255,255,.05); color:#c3bdd1; font-size:9px; text-transform:capitalize; }
 @media(max-width:850px) { .nexora-membership-plan-grid { grid-template-columns:1fr; } }
 @media(max-width:600px) { .nexora-membership-section-heading,.nexora-membership-billing-placeholder { align-items:flex-start; flex-direction:column; } .nexora-membership-trial-card { align-items:flex-start; flex-direction:column; } }
+
+.nexora-membership-billing-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.nexora-membership-billing-actions button { min-height:34px; padding:0 12px; border:1px solid rgba(169,138,255,.2); border-radius:8px; background:rgba(132,94,218,.12); color:#d5c6ff; font-size:9px; font-weight:750; }
+.nexora-membership-billing-actions button:disabled { opacity:.55; cursor:not-allowed; }
+@media(max-width:600px) { .nexora-membership-billing-placeholder { align-items:flex-start; flex-direction:column; } .nexora-membership-billing-actions { width:100%; } }
