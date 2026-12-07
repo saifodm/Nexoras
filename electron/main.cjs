@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer, Notification, nativeImage } = require('electron')
+const { app, BrowserWindow, ipcMain, desktopCapturer, Notification, nativeImage, shell } = require('electron')
 const zlib = require('zlib')
 const path = require('path')
 const { execFile } = require('child_process')
@@ -174,6 +174,21 @@ function createUnreadOverlayIcon(count) {
   ])
   return nativeImage.createFromBuffer(png)
 }
+
+ipcMain.handle('nexora:open-billing-url', async (_event, rawUrl) => {
+  let parsedUrl
+  try {
+    parsedUrl = new URL(String(rawUrl || ''))
+  } catch {
+    throw new Error('The billing URL is invalid.')
+  }
+  const allowedHosts = ['checkout.stripe.com', 'billing.stripe.com']
+  if (parsedUrl.protocol !== 'https:' || !allowedHosts.includes(parsedUrl.hostname) || parsedUrl.username || parsedUrl.password) {
+    throw new Error('Nexora only opens verified Stripe billing pages.')
+  }
+  await shell.openExternal(parsedUrl.toString())
+  return { ok: true }
+})
 
 ipcMain.handle('nexora:get-game-activity', () => currentGameActivity)
 ipcMain.handle('nexora:set-unread-count', (_event, value) => {
