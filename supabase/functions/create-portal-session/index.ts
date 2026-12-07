@@ -67,7 +67,7 @@ Deno.serve(async (request) => {
     });
     return json(200, { url: portalSession.url });
   } catch (error) {
-    console.error("Nexora billing portal error:", error?.message || error);
+    console.error("Nexora billing portal error:", error instanceof Error ? error.message : String(error));
     return json(500, { error: "Could not open billing settings. Please try again later." });
   }
 });
