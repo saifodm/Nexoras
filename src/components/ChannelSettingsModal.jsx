@@ -44,7 +44,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
     ? roles.map(role => ({ id: role.id, label: role.name }))
     : members.map(member => ({ id: member.id, label: member.display_name || member.username || 'Member' }))
   const selectedTarget = targetOptions.find(item => item.id === targetId)
-  const hasCategory = !isCategory && Boolean(channel?.category_id)
+  const hasCategory = !isCategory && Boolean(draft.category_id)
   const isPermissionSynced = hasCategory && overwrites.length === 0
   const permissionRows = useMemo(() => PERMISSIONS.filter(item => {
     if (['voice', 'stage'].includes(channel?.type)) return ['view_channel', 'connect', 'speak', 'manage_channels'].includes(item.key)
