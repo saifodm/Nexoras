@@ -168,6 +168,7 @@ Deno.serve(async (request) => {
     if (existing.error) return new Response("Could not read webhook event state.", { status: 500 });
     if (existing.data?.processing_status === "processed") return new Response("Already processed.", { status: 200 });
     ledger = existing.data;
+    if (!ledger?.id) return new Response("Webhook event record is missing.", { status: 500 });
     const retry = await admin.from("nexora_billing_events")
       .update({ processing_status: "pending", last_error: null })
       .eq("id", ledger?.id);
