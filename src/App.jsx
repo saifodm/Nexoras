@@ -5611,8 +5611,9 @@ export default function App() {
       if (result?.ok === false) throw new Error(result.error || 'Could not open the Stripe page.')
       return
     }
-    const popup = window.open(parsedUrl.toString(), '_blank', 'noopener,noreferrer')
+    const popup = window.open(parsedUrl.toString(), '_blank')
     if (!popup) throw new Error('Your browser blocked the Stripe page. Allow pop-ups for Nexora and try again.')
+    popup.opener = null
   }
 
   async function startMembershipCheckout(planKey) {
