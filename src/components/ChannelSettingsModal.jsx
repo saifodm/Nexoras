@@ -187,6 +187,14 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
     }
     setBusyPermission(false)
     onNotice?.('Permissions saved.')
+    if (!isCategory && targetId) {
+      const { data, error } = await supabase.rpc('nexora_preview_channel_permissions', {
+        _channel_id: channel.id,
+        _role_id: targetType === 'role' ? targetId : null,
+        _member_id: targetType === 'member' ? targetId : null
+      })
+      if (!error) setPermissionPreview(data || [])
+    }
   }
 
   async function deleteTarget() {
