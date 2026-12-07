@@ -7614,3 +7614,75 @@ body { font-size: 13px; }
 .nexora-sidebar-category-heading span[draggable="true"]:active {
   cursor: grabbing;
 }
+
+
+/* Discord-style private channel and effective permission preview controls. */
+.nexora-channel-private-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-color, rgba(255,255,255,.12));
+  border-radius: 10px;
+  background: rgba(255,255,255,.025);
+  cursor: pointer;
+}
+.nexora-channel-private-toggle input {
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  accent-color: var(--accent, #7c6cff);
+}
+.nexora-channel-private-toggle span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nexora-channel-private-toggle small,
+.nexora-channel-permission-preview p,
+.nexora-channel-permission-preview-note {
+  color: var(--muted, #9ca3af);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.nexora-channel-permission-preview {
+  margin-top: 22px;
+  padding: 16px;
+  border: 1px solid var(--border-color, rgba(255,255,255,.12));
+  border-radius: 10px;
+  background: rgba(255,255,255,.025);
+}
+.nexora-channel-permission-preview h3 {
+  margin: 0 0 5px;
+  font-size: 14px;
+}
+.nexora-channel-permission-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.nexora-channel-permission-preview-grid > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  background: rgba(255,255,255,.035);
+  font-size: 12px;
+}
+.nexora-channel-permission-preview-grid strong.is-allowed {
+  color: #43c98b;
+}
+.nexora-channel-permission-preview-grid strong.is-denied {
+  color: #f07878;
+}
+.nexora-channel-permission-preview-note {
+  margin-top: 16px;
+}
+@media (max-width: 640px) {
+  .nexora-channel-permission-preview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
