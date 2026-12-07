@@ -45,7 +45,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
     : members.map(member => ({ id: member.id, label: member.display_name || member.username || 'Member' }))
   const selectedTarget = targetOptions.find(item => item.id === targetId)
   const hasCategory = !isCategory && Boolean(draft.category_id)
-  const isPermissionSynced = hasCategory && overwrites.length === 0
+  const isPermissionSynced = hasCategory && !loading && overwrites.length === 0
   const permissionRows = useMemo(() => PERMISSIONS.filter(item => {
     if (['voice', 'stage'].includes(channel?.type)) return ['view_channel', 'connect', 'speak', 'manage_channels'].includes(item.key)
     return ['view_channel', 'send_messages', 'read_message_history', 'manage_messages', 'manage_channels', 'bypass_slowmode'].includes(item.key)
@@ -157,7 +157,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
 
       onSaved?.(isCategory
         ? { ...category, name: draft.name.trim(), position: Number(draft.position) || 0 }
-        : { ...channel, ...draft, is_private: Boolean(draft.is_private) })
+        : { ...channel, ...draft, category_id: draft.category_id || null, is_private: Boolean(draft.is_private) })
       onNotice?.('Settings saved.')
     } catch (error) {
       const message = error?.message || 'Unknown error'
@@ -202,7 +202,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
   }
 
   async function syncPermissions() {
-    if (isCategory || !channel?.id || !channel?.category_id || syncingPermissions) return
+    if (isCategory || !channel?.id || !draft.category_id || syncingPermissions) return
     setSyncingPermissions(true)
     const { error } = await supabase.rpc('nexora_sync_channel_permissions', {
       _community_id: communityId,
@@ -305,15 +305,17 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
           {loading ? <p>Loading permissions…</p> : targetId ? permissionRows.map(permission => <div className="nexora-channel-permission-row" key={permission.key}><div><strong>{permission.label}</strong><small>{permission.description}</small></div><select value={permissionEffect(permission.key)} onChange={event => updatePermission(permission.key,event.target.value)}><option value="inherit">Inherit</option><option value="allow">Allow</option><option value="deny">Deny</option></select></div>) : <p>Select a {targetType} to configure its permissions.</p>}
           {!isCategory && <section className="nexora-channel-sync-panel">
             <div className="nexora-channel-sync-copy">
-              <strong>{hasCategory ? (isPermissionSynced ? 'Synced with category' : 'Not synced with category') : 'No category assigned'}</strong>
+              <strong>{hasCategory ? (loading ? 'Checking sync status…' : isPermissionSynced ? 'Synced with category' : 'Not synced with category') : 'No category assigned'}</strong>
               <small>{hasCategory
-                ? (isPermissionSynced
-                  ? 'This channel inherits category permissions automatically. Future category permission changes will apply here.'
-                  : 'This channel has custom permission overrides. Category changes will not replace these until you sync.')
+                ? (loading
+                  ? 'Checking whether this channel has custom permission overrides.'
+                  : isPermissionSynced
+                    ? 'This channel inherits category permissions automatically. Future category permission changes will apply here.'
+                    : 'This channel has custom permission overrides. Category changes will not replace these until you sync.')
                 : 'Move this channel into a category to inherit its permissions.'}</small>
             </div>
-            {hasCategory && <button type="button" className="nexora-channel-sync-button" onClick={syncPermissions} disabled={syncingPermissions || isPermissionSynced}>
-              {syncingPermissions ? 'Syncing…' : isPermissionSynced ? 'Synced' : 'Sync Now'}
+            {hasCategory && <button type="button" className="nexora-channel-sync-button" onClick={syncPermissions} disabled={loading || syncingPermissions || isPermissionSynced}>
+              {syncingPermissions ? 'Syncing…' : loading ? 'Checking…' : isPermissionSynced ? 'Synced' : 'Sync Now'}
             </button>}
           </section>}
           {!isCategory && targetId && <section className="nexora-channel-permission-preview">
