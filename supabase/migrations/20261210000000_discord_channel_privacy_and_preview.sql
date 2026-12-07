@@ -2,6 +2,12 @@
 ALTER TABLE public.channels
   ADD COLUMN IF NOT EXISTS is_private boolean NOT NULL DEFAULT false;
 
+ALTER TABLE public.community_channel_permission_overwrites
+  DROP CONSTRAINT IF EXISTS community_channel_permission_overwrites_permission_check;
+ALTER TABLE public.community_channel_permission_overwrites
+  ADD CONSTRAINT community_channel_permission_overwrites_permission_check
+  CHECK (permission IN ('view_channel','send_messages','connect','speak','manage_channels','manage_messages','bypass_slowmode','read_message_history'));
+
 CREATE OR REPLACE FUNCTION public.nexora_has_channel_permission(
   _channel_id uuid,
   _permission text
@@ -18,7 +24,7 @@ DECLARE
   v_role_deny boolean := false;
   v_can_manage_channels boolean := false;
 BEGIN
-  IF auth.uid() IS NULL OR _permission NOT IN ('view_channel','send_messages','connect','speak','manage_channels','manage_messages','bypass_slowmode') THEN
+  IF auth.uid() IS NULL OR _permission NOT IN ('view_channel','send_messages','connect','speak','manage_channels','manage_messages','bypass_slowmode','read_message_history') THEN
     RETURN false;
   END IF;
 
@@ -45,7 +51,7 @@ BEGIN
 
   IF _permission = 'view_channel' THEN
     v_base := NOT v_is_private;
-  ELSIF _permission IN ('send_messages','connect','speak') THEN
+  ELSIF _permission IN ('send_messages','connect','speak','read_message_history') THEN
     v_base := true;
   END IF;
 
@@ -122,6 +128,7 @@ DECLARE
   v_category_id uuid;
   v_is_private boolean := false;
   v_can_manage boolean := false;
+  v_target_manager boolean := false;
   v_permission text;
   v_base boolean;
   v_effect text;
@@ -150,11 +157,22 @@ BEGIN
   IF _role_id IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM public.community_roles WHERE id = _role_id AND community_id = v_community_id
   ) THEN RAISE EXCEPTION 'Role does not belong to this community'; END IF;
+  IF _role_id IS NOT NULL THEN
+    SELECT COALESCE((permissions ->> 'manage_channels')::boolean, false)
+    INTO v_target_manager FROM public.community_roles
+    WHERE id = _role_id AND community_id = v_community_id;
+  ELSE
+    SELECT COALESCE(bool_or(COALESCE((cr.permissions ->> 'manage_channels')::boolean, false)), false)
+    INTO v_target_manager
+    FROM public.community_member_roles cmr
+    JOIN public.community_roles cr ON cr.id = cmr.role_id AND cr.community_id = cmr.community_id
+    WHERE cmr.community_id = v_community_id AND cmr.user_id = _member_id;
+  END IF;
   IF _member_id IS NOT NULL AND NOT public.nexora_is_community_member(v_community_id, _member_id) THEN
     RAISE EXCEPTION 'Member does not belong to this community';
   END IF;
 
-  FOREACH v_permission IN ARRAY ARRAY['view_channel','send_messages','connect','speak','manage_messages','bypass_slowmode','manage_channels'] LOOP
+  FOREACH v_permission IN ARRAY ARRAY['view_channel','send_messages','connect','speak','manage_messages','bypass_slowmode','manage_channels','read_message_history'] LOOP
     v_base := false;
     v_effect := NULL;
     v_allow := false;
@@ -174,7 +192,7 @@ BEGIN
 
     IF v_permission = 'view_channel' THEN
       v_base := NOT v_is_private;
-    ELSIF v_permission IN ('send_messages','connect','speak') THEN
+    ELSIF v_permission IN ('send_messages','connect','speak','read_message_history') THEN
       v_base := true;
     END IF;
 
@@ -221,13 +239,25 @@ BEGIN
     END IF;
 
     permission := v_permission;
-    IF v_effect IS NOT NULL THEN allowed := (v_effect = 'allow');
+    IF v_target_manager THEN allowed := true;
+    ELSIF v_effect IS NOT NULL THEN allowed := (v_effect = 'allow');
     ELSE allowed := v_base;
     END IF;
     RETURN NEXT;
   END LOOP;
 END;
 $$;
+
+DROP POLICY IF EXISTS "Nexora message visibility permission" ON public.messages;
+CREATE POLICY "Nexora message visibility permission"
+  ON public.messages AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (
+    channel_id IS NULL
+    OR (
+      public.nexora_has_channel_permission(channel_id, 'view_channel')
+      AND public.nexora_has_channel_permission(channel_id, 'read_message_history')
+    )
+  );
 
 REVOKE ALL ON FUNCTION public.nexora_set_channel_privacy(uuid,uuid,boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.nexora_preview_channel_permissions(uuid,uuid,uuid) FROM PUBLIC;
