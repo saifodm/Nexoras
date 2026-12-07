@@ -4,6 +4,7 @@ import { X, Info, ShieldCheck, UserPlus, Puzzle, Trash2, Hash, Volume2, AudioLin
 const PERMISSIONS = [
   { key: 'view_channel', label: 'View Channel', description: 'Allow members to see this channel.' },
   { key: 'send_messages', label: 'Send Messages', description: 'Allow members to send messages in this channel.' },
+  { key: 'read_message_history', label: 'Read Message History', description: 'Allow members to view messages already sent in this channel.' },
   { key: 'connect', label: 'Connect', description: 'Allow members to join this voice channel.' },
   { key: 'speak', label: 'Speak', description: 'Allow members to speak in this voice channel.' },
   { key: 'manage_messages', label: 'Manage Messages', description: 'Allow members to moderate messages.' },
@@ -44,7 +45,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
   const selectedTarget = targetOptions.find(item => item.id === targetId)
   const permissionRows = useMemo(() => PERMISSIONS.filter(item => {
     if (['voice', 'stage'].includes(channel?.type)) return ['view_channel', 'connect', 'speak', 'manage_channels'].includes(item.key)
-    return ['view_channel', 'send_messages', 'manage_messages', 'manage_channels', 'bypass_slowmode'].includes(item.key)
+    return ['view_channel', 'send_messages', 'read_message_history', 'manage_messages', 'manage_channels', 'bypass_slowmode'].includes(item.key)
   }), [channel?.type])
 
   useEffect(() => {
