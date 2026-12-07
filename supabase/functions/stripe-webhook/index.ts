@@ -88,10 +88,8 @@ async function applySubscription(subscription: Stripe.Subscription) {
   // Staff-granted memberships remain under staff control and are never overwritten by Stripe.
   if (existingMembership?.source === "admin") return;
 
-  const shouldKeepAccess = periodStillValid && (
-    ["active", "trialing", "past_due"].includes(status)
-    || (status === "canceled" && subscription.cancel_at_period_end)
-  );
+  const shouldKeepAccess = periodStillValid
+    && ["active", "trialing", "past_due", "canceled"].includes(status);
 
   if (shouldKeepAccess) {
     const { error } = await admin.from("nexora_memberships").upsert({
