@@ -356,6 +356,7 @@ export default function App() {
   const [communityRoles, setCommunityRoles] = useState([])
   const [communityRoleAssignments, setCommunityRoleAssignments] = useState({})
   const [draggedCommunityRoleId, setDraggedCommunityRoleId] = useState(null)
+  const [draggedSidebarItem, setDraggedSidebarItem] = useState(null)
   const [communityRolesLoading, setCommunityRolesLoading] = useState(false)
   const [communityRoleSaving, setCommunityRoleSaving] = useState(false)
   const [communityRoleEditorOpen, setCommunityRoleEditorOpen] = useState(false)
@@ -2305,6 +2306,133 @@ export default function App() {
     setCommunityRoleEditorOpen(false)
     setNotice(editingCommunityRoleId ? 'Role updated.' : 'Role created.')
     await loadCommunityRoles()
+  }
+
+  function startSidebarDrag(event, item) {
+    if (!canManageChannels) return
+    setDraggedSidebarItem(item)
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', JSON.stringify(item))
+  }
+
+  function readSidebarDrag(event) {
+    try {
+      return JSON.parse(event.dataTransfer.getData('text/plain') || 'null') || draggedSidebarItem
+    } catch {
+      return draggedSidebarItem
+    }
+  }
+
+  async function reorderSidebarCategories(draggedId, targetId) {
+    if (!canManageChannels || !activeCommunityId || !draggedId || !targetId || draggedId === targetId) return
+    const previous = channelCategories
+    const next = [...previous]
+    const from = next.findIndex(item => item.id === draggedId)
+    const to = next.findIndex(item => item.id === targetId)
+    if (from < 0 || to < 0) return
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
+    const normalized = next.map((item, index) => ({ ...item, position: index }))
+    setChannelCategories(normalized)
+    setDraggedSidebarItem(null)
+    const { error } = await supabase.rpc('nexora_reorder_channel_items', {
+      _community_id: activeCommunityId,
+      _item_type: 'category',
+      _ordered_ids: normalized.map(item => item.id)
+    })
+    if (error) {
+      setChannelCategories(previous)
+      setNotice(`Could not save category order: ${error.message}`)
+    }
+  }
+
+  async function persistSidebarChannelOrder(orderedChannels, categoryId, channelType) {
+    const { error } = await supabase.rpc('nexora_reorder_channel_items', {
+      _community_id: activeCommunityId,
+      _item_type: 'channel',
+      _ordered_ids: orderedChannels.map(item => item.id),
+      _category_id: categoryId,
+      _channel_type: channelType
+    })
+    if (error) throw error
+  }
+
+  async function dropSidebarChannelOnChannel(draggedId, targetId) {
+    if (!canManageChannels || !activeCommunityId || !draggedId || !targetId || draggedId === targetId) return
+    const dragged = channels.find(item => item.id === draggedId)
+    const target = channels.find(item => item.id === targetId)
+    if (!dragged || !target || dragged.type !== target.type) return
+    const previous = channels
+    const destinationCategoryId = target.category_id || null
+    const originalCategoryId = dragged.category_id || null
+    try {
+      if (originalCategoryId !== destinationCategoryId) {
+        const { error } = await supabase.rpc('nexora_move_channel_to_category', {
+          _community_id: activeCommunityId,
+          _channel_id: dragged.id,
+          _category_id: destinationCategoryId
+        })
+        if (error) throw error
+      }
+      const group = previous
+        .filter(item => item.id !== dragged.id && (item.category_id || null) === destinationCategoryId && item.type === dragged.type)
+        .sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0))
+      const targetIndex = group.findIndex(item => item.id === target.id)
+      group.splice(targetIndex < 0 ? group.length : targetIndex, 0, { ...dragged, category_id: destinationCategoryId })
+      await persistSidebarChannelOrder(group, destinationCategoryId, dragged.type)
+      const positions = new Map(group.map((item, index) => [item.id, index]))
+      setChannels(current => current.map(item => positions.has(item.id)
+        ? { ...item, category_id: destinationCategoryId, position: positions.get(item.id) }
+        : item))
+      setNotice('Channel order saved.')
+    } catch (error) {
+      if (originalCategoryId !== destinationCategoryId) {
+        await supabase.rpc('nexora_move_channel_to_category', {
+          _community_id: activeCommunityId,
+          _channel_id: dragged.id,
+          _category_id: originalCategoryId
+        })
+      }
+      setChannels(previous)
+      setNotice(`Could not move or reorder channel: ${error.message || 'Unknown error'}`)
+    } finally {
+      setDraggedSidebarItem(null)
+    }
+  }
+
+  async function dropSidebarChannelOnCategory(draggedId, categoryId) {
+    if (!canManageChannels || !activeCommunityId || !draggedId) return
+    const dragged = channels.find(item => item.id === draggedId)
+    if (!dragged || (dragged.category_id || null) === (categoryId || null)) return
+    const previous = channels
+    try {
+      const { error } = await supabase.rpc('nexora_move_channel_to_category', {
+        _community_id: activeCommunityId,
+        _channel_id: dragged.id,
+        _category_id: categoryId || null
+      })
+      if (error) throw error
+      const group = previous
+        .filter(item => item.id !== dragged.id && (item.category_id || null) === (categoryId || null) && item.type === dragged.type)
+        .sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0))
+      group.push({ ...dragged, category_id: categoryId || null })
+      await persistSidebarChannelOrder(group, categoryId || null, dragged.type)
+      const positions = new Map(group.map((item, index) => [item.id, index]))
+      setChannels(current => current.map(item => positions.has(item.id)
+        ? { ...item, category_id: categoryId || null, position: positions.get(item.id) }
+        : item))
+      setNotice(categoryId ? 'Channel moved into category.' : 'Channel moved out of its category.')
+    } catch (error) {
+      await supabase.rpc('nexora_move_channel_to_category', {
+        _community_id: activeCommunityId,
+        _channel_id: dragged.id,
+        _category_id: dragged.category_id || null
+      })
+      setChannels(previous)
+      setNotice(`Could not move channel: ${error.message || 'Unknown error'}`)
+    } finally {
+      setDraggedSidebarItem(null)
+    }
   }
 
   async function reorderCommunityRoles(draggedId, targetId) {
