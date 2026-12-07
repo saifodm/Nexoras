@@ -116,6 +116,59 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.nexora_set_channel_overwrite(
+  _community_id uuid, _category_id uuid, _channel_id uuid,
+  _role_id uuid, _member_id uuid, _permission text, _effect text
+) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $
+DECLARE v_target_community uuid;
+BEGIN
+  IF NOT public.nexora_can_manage_community(_community_id)
+    AND NOT EXISTS (
+      SELECT 1 FROM public.community_member_roles cmr
+      JOIN public.community_roles cr ON cr.id = cmr.role_id AND cr.community_id = cmr.community_id
+      WHERE cmr.community_id = _community_id AND cmr.user_id = auth.uid()
+        AND COALESCE((cr.permissions ->> 'manage_channels')::boolean, false)
+    ) THEN RAISE EXCEPTION 'You do not have permission to manage channel permissions'; END IF;
+  IF ((_category_id IS NOT NULL)::integer + (_channel_id IS NOT NULL)::integer) <> 1
+    OR ((_role_id IS NOT NULL)::integer + (_member_id IS NOT NULL)::integer) <> 1
+    OR _permission NOT IN ('view_channel','send_messages','connect','speak','manage_channels','manage_messages','bypass_slowmode','read_message_history')
+    OR (_effect IS NOT NULL AND _effect NOT IN ('allow','deny')) THEN
+    RAISE EXCEPTION 'Invalid permission overwrite';
+  END IF;
+  IF _category_id IS NOT NULL THEN
+    SELECT community_id INTO v_target_community FROM public.community_channel_categories WHERE id = _category_id;
+  ELSE
+    SELECT community_id INTO v_target_community FROM public.channels WHERE id = _channel_id;
+  END IF;
+  IF v_target_community IS DISTINCT FROM _community_id THEN RAISE EXCEPTION 'Target does not belong to this community'; END IF;
+  IF _role_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.community_roles WHERE id = _role_id AND community_id = _community_id
+  ) THEN RAISE EXCEPTION 'Role does not belong to this community'; END IF;
+  IF _member_id IS NOT NULL AND NOT public.nexora_is_community_member(_community_id, _member_id) THEN
+    RAISE EXCEPTION 'Member does not belong to this community';
+  END IF;
+  IF _category_id IS NOT NULL THEN
+    DELETE FROM public.community_channel_permission_overwrites
+    WHERE category_id = _category_id AND role_id IS NOT DISTINCT FROM _role_id
+      AND member_id IS NOT DISTINCT FROM _member_id AND permission = _permission;
+    IF _effect IS NOT NULL THEN
+      INSERT INTO public.community_channel_permission_overwrites(community_id,category_id,role_id,member_id,permission,effect)
+      VALUES (_community_id,_category_id,_role_id,_member_id,_permission,_effect);
+    END IF;
+  ELSE
+    DELETE FROM public.community_channel_permission_overwrites
+    WHERE channel_id = _channel_id AND role_id IS NOT DISTINCT FROM _role_id
+      AND member_id IS NOT DISTINCT FROM _member_id AND permission = _permission;
+    IF _effect IS NOT NULL THEN
+      INSERT INTO public.community_channel_permission_overwrites(community_id,channel_id,role_id,member_id,permission,effect)
+      VALUES (_community_id,_channel_id,_role_id,_member_id,_permission,_effect);
+    END IF;
+  END IF;
+END;
+$;
+
 CREATE OR REPLACE FUNCTION public.nexora_preview_channel_permissions(
   _channel_id uuid,
   _role_id uuid DEFAULT NULL,
