@@ -7686,3 +7686,9 @@ body { font-size: 13px; }
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.nexora-private-channel-icon {
+  flex: 0 0 auto;
+  margin-left: 4px;
+  color: var(--muted, #a0a0aa);
+}
