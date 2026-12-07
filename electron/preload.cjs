@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('nexoraDesktop', Object.freeze({
+  openBillingUrl: url => ipcRenderer.invoke('nexora:open-billing-url', url),
   getGameActivity: () => ipcRenderer.invoke('nexora:get-game-activity'),
   getScreenSources: () => ipcRenderer.invoke('nexora:get-screen-sources'),
   showNotification: payload => ipcRenderer.invoke('nexora:show-notification', payload),
