@@ -7,6 +7,10 @@ drop index if exists public.nexora_billing_subscriptions_provider_id_idx;
 create unique index nexora_billing_subscriptions_provider_id_idx
   on public.nexora_billing_subscriptions (provider, provider_subscription_id);
 
+create unique index if not exists nexora_membership_prices_provider_price_id_idx
+  on public.nexora_membership_prices (provider_price_id)
+  where provider_price_id is not null;
+
 create index if not exists nexora_billing_events_status_received_idx
   on public.nexora_billing_events (processing_status, received_at desc);
 
