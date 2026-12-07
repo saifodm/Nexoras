@@ -88,9 +88,10 @@ async function applySubscription(subscription: Stripe.Subscription) {
   // Staff-granted memberships remain under staff control and are never overwritten by Stripe.
   if (existingMembership?.source === "admin") return;
 
-  const shouldKeepAccess = ["active", "trialing"].includes(status)
-    || (status === "past_due" && periodStillValid)
-    || (status === "canceled" && subscription.cancel_at_period_end && periodStillValid);
+  const shouldKeepAccess = periodStillValid && (
+    ["active", "trialing", "past_due"].includes(status)
+    || (status === "canceled" && subscription.cancel_at_period_end)
+  );
 
   if (shouldKeepAccess) {
     const { error } = await admin.from("nexora_memberships").upsert({
@@ -133,7 +134,7 @@ Deno.serve(async (request) => {
       Stripe.createSubtleCryptoProvider(),
     );
   } catch (error) {
-    console.error("Stripe webhook signature verification failed:", error?.message || error);
+    console.error("Stripe webhook signature verification failed:", error instanceof Error ? error.message : String(error));
     return new Response("Invalid Stripe signature.", { status: 400 });
   }
 
@@ -203,7 +204,7 @@ Deno.serve(async (request) => {
     if (complete.error) throw complete.error;
     return new Response("Webhook processed.", { status: 200 });
   } catch (error) {
-    const message = String(error?.message || "Unknown webhook processing error").slice(0, 1000);
+    const message = (error instanceof Error ? error.message : String(error || "Unknown webhook processing error")).slice(0, 1000);
     console.error("Stripe webhook processing failed:", message);
     await admin.from("nexora_billing_events")
       .update({ processing_status: "failed", last_error: message })
