@@ -7692,3 +7692,57 @@ body { font-size: 13px; }
   margin-left: 4px;
   color: var(--muted, #a0a0aa);
 }
+
+
+/* Category permission synchronization controls. */
+.nexora-channel-sync-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 18px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border-color, rgba(255,255,255,.12));
+  border-radius: 10px;
+  background: rgba(255,255,255,.025);
+}
+.nexora-channel-sync-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.nexora-channel-sync-copy strong {
+  font-size: 13px;
+}
+.nexora-channel-sync-copy small {
+  color: var(--muted, #9ca3af);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.nexora-channel-sync-button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--border-color, rgba(255,255,255,.16));
+  border-radius: 7px;
+  background: rgba(255,255,255,.07);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.nexora-channel-sync-button:hover:not(:disabled) {
+  background: rgba(255,255,255,.12);
+}
+.nexora-channel-sync-button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+@media (max-width: 560px) {
+  .nexora-channel-sync-panel {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
