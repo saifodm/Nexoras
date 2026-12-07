@@ -82,7 +82,8 @@ $$;
 CREATE OR REPLACE FUNCTION public.nexora_move_channel_to_category(
   _community_id uuid,
   _channel_id uuid,
-  _category_id uuid DEFAULT NULL
+  _category_id uuid DEFAULT NULL,
+  _position integer DEFAULT NULL
 ) RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -124,7 +125,7 @@ BEGIN
     AND category_id IS NOT DISTINCT FROM _category_id;
 
   UPDATE public.channels
-  SET category_id = _category_id, position = _next_position
+  SET category_id = _category_id, position = COALESCE(_position, _next_position)
   WHERE id = _channel_id AND community_id = _community_id;
 END;
 $$;
