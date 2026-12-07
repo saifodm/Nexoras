@@ -117,7 +117,7 @@ Deno.serve(async (request) => {
     if (!session.url) return json(502, { error: "Stripe did not return a checkout URL." });
     return json(200, { url: session.url });
   } catch (error) {
-    console.error("Nexora checkout session error:", error?.message || error);
+    console.error("Nexora checkout session error:", error instanceof Error ? error.message : String(error));
     return json(500, { error: "Could not start checkout. Please try again later." });
   }
 });
