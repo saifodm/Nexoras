@@ -7577,3 +7577,9 @@ body { font-size: 13px; }
 .nexora-delete-confirm-actions button.danger{border-color:#e65353;background:#dc4545;color:#fff}
 .nexora-delete-confirm-actions button:disabled{opacity:.55;cursor:wait}
 @keyframes nexora-delete-confirm-in{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+
+.nexora-sidebar-category-heading .nexora-category-add-channel{opacity:0;transition:opacity .12s,color .12s,background .12s;color:#85869a}
+.nexora-sidebar-category:hover .nexora-category-add-channel,.nexora-sidebar-category-heading:hover .nexora-category-add-channel,.nexora-sidebar-category-heading:focus-within .nexora-category-add-channel{opacity:1}
+.nexora-sidebar-category-heading .nexora-category-add-channel:hover{color:#e5e2f5;background:#ffffff12}
+
