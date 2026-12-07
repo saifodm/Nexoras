@@ -7607,3 +7607,10 @@ body { font-size: 13px; }
   outline: 1px dashed #8b7be8;
   outline-offset: 1px;
 }
+
+.nexora-sidebar-category-heading span[draggable="true"] {
+  cursor: grab;
+}
+.nexora-sidebar-category-heading span[draggable="true"]:active {
+  cursor: grabbing;
+}
