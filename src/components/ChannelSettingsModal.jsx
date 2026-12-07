@@ -181,7 +181,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
       <section className="nexora-delete-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="nexora-settings-delete-title">
         <div className="nexora-delete-confirm-icon"><Trash2 size={24}/></div>
         <h2 id="nexora-settings-delete-title">Delete {isCategory ? 'Category' : channel?.type === 'voice' || channel?.type === 'stage' ? 'Voice Channel' : 'Channel'}?</h2>
-        <p>You are about to delete <strong>{isCategory ? category.name : '#' + channel.name}</strong>. {isCategory ? 'Its channels will remain in the server, uncategorized.' : 'Its messages and channel data will be permanently deleted.'} This action cannot be undone.</p>
+        <p>You are about to delete <strong>{isCategory ? category.name : '#' + channel.name}</strong>. {isCategory ? 'All text, voice, and stage channels inside it will also be permanently deleted.' : 'Its messages and channel data will be permanently deleted.'} This action cannot be undone.</p>
         <div className="nexora-delete-confirm-actions">
           <button type="button" disabled={deleteBusy} onClick={() => setDeleteConfirmOpen(false)}>Cancel</button>
           <button type="button" className="danger" disabled={deleteBusy} onClick={deleteTarget}>{deleteBusy ? 'Deleting…' : 'Delete ' + (isCategory ? 'Category' : 'Channel')}</button>

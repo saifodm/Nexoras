@@ -356,6 +356,7 @@ export default function App() {
   const [communityRoles, setCommunityRoles] = useState([])
   const [communityRoleAssignments, setCommunityRoleAssignments] = useState({})
   const [draggedCommunityRoleId, setDraggedCommunityRoleId] = useState(null)
+  const [draggedSidebarItem, setDraggedSidebarItem] = useState(null)
   const [communityRolesLoading, setCommunityRolesLoading] = useState(false)
   const [communityRoleSaving, setCommunityRoleSaving] = useState(false)
   const [communityRoleEditorOpen, setCommunityRoleEditorOpen] = useState(false)
@@ -2305,6 +2306,135 @@ export default function App() {
     setCommunityRoleEditorOpen(false)
     setNotice(editingCommunityRoleId ? 'Role updated.' : 'Role created.')
     await loadCommunityRoles()
+  }
+
+  function startSidebarDrag(event, item) {
+    if (!canManageChannels) return
+    setDraggedSidebarItem(item)
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', JSON.stringify(item))
+  }
+
+  function readSidebarDrag(event) {
+    try {
+      return JSON.parse(event.dataTransfer.getData('text/plain') || 'null') || draggedSidebarItem
+    } catch {
+      return draggedSidebarItem
+    }
+  }
+
+  async function reorderSidebarCategories(draggedId, targetId) {
+    if (!canManageChannels || !activeCommunityId || !draggedId || !targetId || draggedId === targetId) return
+    const previous = channelCategories
+    const next = [...previous]
+    const from = next.findIndex(item => item.id === draggedId)
+    const to = next.findIndex(item => item.id === targetId)
+    if (from < 0 || to < 0) return
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
+    const normalized = next.map((item, index) => ({ ...item, position: index }))
+    setChannelCategories(normalized)
+    setDraggedSidebarItem(null)
+    const { error } = await supabase.rpc('nexora_reorder_channel_items', {
+      _community_id: activeCommunityId,
+      _item_type: 'category',
+      _ordered_ids: normalized.map(item => item.id)
+    })
+    if (error) {
+      setChannelCategories(previous)
+      setNotice(`Could not save category order: ${error.message}`)
+    }
+  }
+
+  async function persistSidebarChannelOrder(orderedChannels, categoryId, channelType) {
+    const { error } = await supabase.rpc('nexora_reorder_channel_items', {
+      _community_id: activeCommunityId,
+      _item_type: 'channel',
+      _ordered_ids: orderedChannels.map(item => item.id),
+      _category_id: categoryId,
+      _channel_type: channelType
+    })
+    if (error) throw error
+  }
+
+  async function dropSidebarChannelOnChannel(draggedId, targetId) {
+    if (!canManageChannels || !activeCommunityId || !draggedId || !targetId || draggedId === targetId) return
+    const dragged = channels.find(item => item.id === draggedId)
+    const target = channels.find(item => item.id === targetId)
+    if (!dragged || !target || dragged.type !== target.type) return
+    const previous = channels
+    const destinationCategoryId = target.category_id || null
+    const originalCategoryId = dragged.category_id || null
+    try {
+      if (originalCategoryId !== destinationCategoryId) {
+        const { error } = await supabase.rpc('nexora_move_channel_to_category', {
+          _community_id: activeCommunityId,
+          _channel_id: dragged.id,
+          _category_id: destinationCategoryId
+        })
+        if (error) throw error
+      }
+      const group = previous
+        .filter(item => item.id !== dragged.id && (item.category_id || null) === destinationCategoryId && item.type === dragged.type)
+        .sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0))
+      const targetIndex = group.findIndex(item => item.id === target.id)
+      group.splice(targetIndex < 0 ? group.length : targetIndex, 0, { ...dragged, category_id: destinationCategoryId })
+      await persistSidebarChannelOrder(group, destinationCategoryId, dragged.type)
+      const positions = new Map(group.map((item, index) => [item.id, index]))
+      setChannels(current => current.map(item => positions.has(item.id)
+        ? { ...item, category_id: destinationCategoryId, position: positions.get(item.id) }
+        : item))
+      setNotice('Channel order saved.')
+    } catch (error) {
+      if (originalCategoryId !== destinationCategoryId) {
+        await supabase.rpc('nexora_move_channel_to_category', {
+          _community_id: activeCommunityId,
+          _channel_id: dragged.id,
+          _category_id: originalCategoryId,
+          _position: dragged.position ?? 0
+        })
+      }
+      setChannels(previous)
+      setNotice(`Could not move or reorder channel: ${error.message || 'Unknown error'}`)
+    } finally {
+      setDraggedSidebarItem(null)
+    }
+  }
+
+  async function dropSidebarChannelOnCategory(draggedId, categoryId) {
+    if (!canManageChannels || !activeCommunityId || !draggedId) return
+    const dragged = channels.find(item => item.id === draggedId)
+    if (!dragged || (dragged.category_id || null) === (categoryId || null)) return
+    const previous = channels
+    try {
+      const { error } = await supabase.rpc('nexora_move_channel_to_category', {
+        _community_id: activeCommunityId,
+        _channel_id: dragged.id,
+        _category_id: categoryId || null
+      })
+      if (error) throw error
+      const group = previous
+        .filter(item => item.id !== dragged.id && (item.category_id || null) === (categoryId || null) && item.type === dragged.type)
+        .sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0))
+      group.push({ ...dragged, category_id: categoryId || null })
+      await persistSidebarChannelOrder(group, categoryId || null, dragged.type)
+      const positions = new Map(group.map((item, index) => [item.id, index]))
+      setChannels(current => current.map(item => positions.has(item.id)
+        ? { ...item, category_id: categoryId || null, position: positions.get(item.id) }
+        : item))
+      setNotice(categoryId ? 'Channel moved into category.' : 'Channel moved out of its category.')
+    } catch (error) {
+      await supabase.rpc('nexora_move_channel_to_category', {
+        _community_id: activeCommunityId,
+        _channel_id: dragged.id,
+        _category_id: dragged.category_id || null,
+        _position: dragged.position ?? 0
+      })
+      setChannels(previous)
+      setNotice(`Could not move channel: ${error.message || 'Unknown error'}`)
+    } finally {
+      setDraggedSidebarItem(null)
+    }
   }
 
   async function reorderCommunityRoles(draggedId, targetId) {
@@ -5440,9 +5570,30 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
   const maxCommunityGrowth = Math.max(1, ...adminAnalyticsDays.map(day => day.communityCount))
   const maxModerationActivity = Math.max(1, ...adminAnalyticsDays.map(day => day.moderationCount))
 
+  function renderTextChannel(c) {
+    return <div
+      className={`nexora-sidebar-channel-row nexora-sidebar-draggable-row ${draggedSidebarItem?.id === c.id ? 'is-dragging' : ''}`}
+      key={c.id}
+      draggable={canManageChannels}
+      onDragStart={event => { event.stopPropagation(); startSidebarDrag(event, { kind: 'channel', id: c.id }) }}
+      onDragOver={event => { if (canManageChannels) event.preventDefault() }}
+      onDrop={event => {
+        if (!canManageChannels) return
+        event.preventDefault()
+        event.stopPropagation()
+        const item = readSidebarDrag(event)
+        if (item?.kind === 'channel') dropSidebarChannelOnChannel(item.id, c.id)
+      }}
+      onDragEnd={() => setDraggedSidebarItem(null)}
+    >
+      <button type="button" className={`channel-link ${activeChannel === c.id && mainView === 'channels' ? 'active' : ''}`} onClick={() => { setMainView('channels'); setActiveChannel(c.id) }} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ kind: "channel", channel: c, x, y }) }}><Hash size={17}/><span>{c.name}</span></button>
+      {canManageChannels && <button type="button" className="nexora-channel-gear" title={`Settings for #${c.name}`} aria-label={`Settings for #${c.name}`} onClick={() => { loadCommunityRoles(); setChannelSettingsTarget({ channel: c }) }}><Settings size={14}/></button>}
+    </div>
+  }
+
   function renderVoiceChannel(c) {
     return (
-      <div key={c.id} className={`nexora-sidebar-voice-group ${c.type === 'stage' ? 'is-stage-channel' : ''}`}>
+      <div key={c.id} draggable={canManageChannels} className={`nexora-sidebar-voice-group nexora-sidebar-draggable-row ${c.type === 'stage' ? 'is-stage-channel' : ''} ${draggedSidebarItem?.id === c.id ? 'is-dragging' : ''}`} onDragStart={event => { event.stopPropagation(); startSidebarDrag(event, { kind: 'channel', id: c.id }) }} onDragOver={event => { if (canManageChannels) event.preventDefault() }} onDrop={event => { if (!canManageChannels) return; event.preventDefault(); event.stopPropagation(); const item = readSidebarDrag(event); if (item?.kind === 'channel') dropSidebarChannelOnChannel(item.id, c.id) }} onDragEnd={() => setDraggedSidebarItem(null)}>
           <div className="nexora-sidebar-channel-row"><button type="button" className={`channel-link voice-channel-link ${activeVoiceChannelId === c.id && mainView === 'voice-room' ? 'active' : ''}`} onClick={() => openVoiceChannel(c)} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ kind: "channel", channel: c, x, y }) }}>{c.type === 'stage' ? <AudioLines size={17}/> : <Headphones size={17}/>}<span className="nexora-sidebar-voice-name">{c.name}</span>{(joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length) > 0 && <span className="nexora-sidebar-voice-count">{joinedVoiceChannelId === c.id ? voiceMembers.length : (voiceMembersByChannel[c.id] || []).length}</span>}</button>{canManageChannels && <button type="button" className="nexora-channel-gear" title={`Settings for ${c.name}`} aria-label={`Settings for ${c.name}`} onClick={() => { loadCommunityRoles(); setChannelSettingsTarget({ channel: c }) }}><Settings size={14}/></button>}</div>
           {(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).length > 0 && <div className="nexora-sidebar-voice-members">{(joinedVoiceChannelId === c.id ? voiceMembers : (voiceMembersByChannel[c.id] || [])).map(member => {
             const liveStream = joinedVoiceChannelId === c.id ? voiceLiveShares[member.user_id] : null
@@ -5600,13 +5751,13 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         {!dmConversations.some(c => !closedDmIds.has(c.id) && (dmTab === 'messages' ? (c.status === 'accepted' || c.requested_by === session.user.id) : (c.status === 'pending' && c.requested_by !== session.user.id))) && <p className="nexora-home-dm-empty">{dmTab === 'requests' ? 'No requests yet' : 'No conversations yet'}</p>}
       </div>}
       {!homeMode && <>
-        <div className="sidebar-section"><span>TEXT CHANNELS</span><button title="Create text channel" onClick={() => { setNewChannelType('text'); setModal(true) }}><Plus size={16}/></button></div>
-        {textChannels.filter(channel => !channel.category_id).map(c => <div className="nexora-sidebar-channel-row" key={c.id}><button type="button" className={`channel-link ${activeChannel === c.id && mainView === 'channels' ? 'active' : ''}`} onClick={() => { setMainView('channels'); setActiveChannel(c.id) }} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ kind: "channel", channel: c, x, y }) }}><Hash size={17}/><span>{c.name}</span></button>{canManageChannels && <button type="button" className="nexora-channel-gear" title={`Settings for #${c.name}`} aria-label={`Settings for #${c.name}`} onClick={() => { loadCommunityRoles(); setChannelSettingsTarget({ channel: c }) }}><Settings size={14}/></button>}</div>)}
+        <div className="sidebar-section" onDragOver={event => { if (canManageChannels) event.preventDefault() }} onDrop={event => { if (!canManageChannels) return; event.preventDefault(); const item = readSidebarDrag(event); if (item?.kind === 'channel') dropSidebarChannelOnCategory(item.id, null) }}><span>TEXT CHANNELS</span><button title="Create text channel" onClick={() => { setNewChannelType('text'); setModal(true) }}><Plus size={16}/></button></div>
+        {textChannels.filter(channel => !channel.category_id).sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0)).map(renderTextChannel)}
         {!textChannels.length && <div className="empty-sidebar">No text channels yet.</div>}
-        <div className="sidebar-section voice-title"><span>VOICE &amp; STAGE</span><button title="Create voice room" onClick={() => { setNewChannelType('voice'); setModal(true) }}><Plus size={16}/></button></div>
+        <div className="sidebar-section voice-title" onDragOver={event => { if (canManageChannels) event.preventDefault() }} onDrop={event => { if (!canManageChannels) return; event.preventDefault(); const item = readSidebarDrag(event); if (item?.kind === 'channel') dropSidebarChannelOnCategory(item.id, null) }}><span>VOICE &amp; STAGE</span><button title="Create voice room" onClick={() => { setNewChannelType('voice'); setModal(true) }}><Plus size={16}/></button></div>
         {voiceChannels.filter(channel => !channel.category_id).sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0)).map(renderVoiceChannel)}
         {!voiceChannels.length && <div className="empty-sidebar voice-empty-sidebar">No voice rooms yet.</div>}
-        {channelCategories.map(category => <section className="nexora-sidebar-category" key={category.id} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 274)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 220)); setChannelContextMenu({ kind: "category", category, x, y }) }}><div className="nexora-sidebar-category-heading" onContextMenu={event => { event.preventDefault(); event.stopPropagation(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 274)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 220)); setChannelContextMenu({ kind: "category", category, x, y }) }}><span>{category.name.toUpperCase()}</span>{canManageChannels && <><button type="button" className="nexora-category-add-channel" title={`Create a channel in ${category.name}`} aria-label={`Create a channel in ${category.name}`} onClick={event => { event.stopPropagation(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 230)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 112)); setChannelContextMenu({ kind: "category-create", categoryId: category.id, x, y }) }}><Plus size={14}/></button><button type="button" title={`Edit ${category.name} category`} onClick={() => { loadCommunityRoles(); setChannelSettingsTarget({ category }) }}><Settings size={13}/></button></>}</div>{textChannels.filter(channel => channel.category_id === category.id).map(c => <div className="nexora-sidebar-channel-row" key={c.id}><button type="button" className={`channel-link ${activeChannel === c.id && mainView === 'channels' ? 'active' : ''}`} onClick={() => { setMainView('channels'); setActiveChannel(c.id) }} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 220)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 70)); setChannelContextMenu({ kind: "channel", channel: c, x, y }) }}><Hash size={17}/><span>{c.name}</span></button>{canManageChannels && <button type="button" className="nexora-channel-gear" title={`Settings for #${c.name}`} aria-label={`Settings for #${c.name}`} onClick={() => { loadCommunityRoles(); setChannelSettingsTarget({ channel: c }) }}><Settings size={14}/></button>}</div>)}{voiceChannels.filter(channel => channel.category_id === category.id).map(renderVoiceChannel)}</section>)}
+        {channelCategories.map(category => <section className={`nexora-sidebar-category nexora-sidebar-draggable-category ${draggedSidebarItem?.id === category.id ? 'is-dragging' : ''}`} key={category.id} onDragOver={event => { if (canManageChannels) event.preventDefault() }} onDrop={event => { if (!canManageChannels) return; event.preventDefault(); event.stopPropagation(); const item = readSidebarDrag(event); if (item?.kind === 'category') reorderSidebarCategories(item.id, category.id); else if (item?.kind === 'channel') dropSidebarChannelOnCategory(item.id, category.id) }} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 274)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 220)); setChannelContextMenu({ kind: "category", category, x, y }) }}><div className="nexora-sidebar-category-heading" onContextMenu={event => { event.preventDefault(); event.stopPropagation(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 274)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 220)); setChannelContextMenu({ kind: "category", category, x, y }) }}><span draggable={canManageChannels} onDragStart={event => startSidebarDrag(event, { kind: 'category', id: category.id })} onDragEnd={() => setDraggedSidebarItem(null)}>{category.name.toUpperCase()}</span>{canManageChannels && <><button type="button" className="nexora-category-add-channel" title={`Create a channel in ${category.name}`} aria-label={`Create a channel in ${category.name}`} onClick={event => { event.stopPropagation(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 230)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 112)); setChannelContextMenu({ kind: "category-create", categoryId: category.id, x, y }) }}><Plus size={14}/></button><button type="button" title={`Edit ${category.name} category`} onClick={() => { loadCommunityRoles(); setChannelSettingsTarget({ category }) }}><Settings size={13}/></button></>}</div>{textChannels.filter(channel => channel.category_id === category.id).sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0)).map(renderTextChannel)}{voiceChannels.filter(channel => channel.category_id === category.id).sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0)).map(renderVoiceChannel)}</section>)}
       </>}
       <div className="sidebar-spacer"/>
       {/* v1.22.1: removed the legacy connection card; the Discord-style panel below is the single voice panel. */}

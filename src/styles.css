@@ -7583,3 +7583,34 @@ body { font-size: 13px; }
 .nexora-sidebar-category:hover .nexora-category-add-channel,.nexora-sidebar-category-heading:hover .nexora-category-add-channel,.nexora-sidebar-category-heading:focus-within .nexora-category-add-channel{opacity:1}
 .nexora-sidebar-category-heading .nexora-category-add-channel:hover{color:#e5e2f5;background:#ffffff12}
 
+
+
+/* Sidebar drag-and-drop organization */
+.nexora-sidebar-draggable-row,
+.nexora-sidebar-draggable-category {
+  transition: opacity .12s, outline-color .12s, background-color .12s;
+}
+.nexora-sidebar-draggable-row[draggable="true"],
+.nexora-sidebar-draggable-category[draggable="true"] {
+  cursor: grab;
+}
+.nexora-sidebar-draggable-row[draggable="true"]:active,
+.nexora-sidebar-draggable-category[draggable="true"]:active {
+  cursor: grabbing;
+}
+.nexora-sidebar-draggable-row.is-dragging,
+.nexora-sidebar-draggable-category.is-dragging {
+  opacity: .42;
+}
+.nexora-sidebar-draggable-row[draggable="true"]:hover,
+.nexora-sidebar-draggable-category[draggable="true"]:hover {
+  outline: 1px dashed #8b7be8;
+  outline-offset: 1px;
+}
+
+.nexora-sidebar-category-heading span[draggable="true"] {
+  cursor: grab;
+}
+.nexora-sidebar-category-heading span[draggable="true"]:active {
+  cursor: grabbing;
+}
