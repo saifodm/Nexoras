@@ -468,6 +468,10 @@ export default function App() {
   const [membershipTrialEligible, setMembershipTrialEligible] = useState(false)
   const [membershipSubscriptions, setMembershipSubscriptions] = useState([])
   const [membershipAudit, setMembershipAudit] = useState([])
+  const [membershipPrices, setMembershipPrices] = useState([])
+  const [membershipCheckoutBusy, setMembershipCheckoutBusy] = useState('')
+  const [membershipPortalBusy, setMembershipPortalBusy] = useState(false)
+  const [membershipRefreshBusy, setMembershipRefreshBusy] = useState(false)
   const [membershipBillingInterval, setMembershipBillingInterval] = useState('monthly')
   const [memberProgress, setMemberProgress] = useState({ xp: {}, badges: {} })
   const [badgeTargetUserId, setBadgeTargetUserId] = useState('')
@@ -591,12 +595,13 @@ export default function App() {
     let cancelled = false
     async function loadMembershipCenter() {
       setMembershipCoreLoading(true)
-      const [entitlementResult, trialResult, eligibilityResult, subscriptionResult, auditResult] = await Promise.all([
+      const [entitlementResult, trialResult, eligibilityResult, subscriptionResult, auditResult, priceResult] = await Promise.all([
         supabase.rpc('nexora_get_my_membership_entitlements'),
         supabase.from('nexora_membership_trials').select('plan_key, status, started_at, ends_at, converted_at, canceled_at').eq('user_id', session.user.id).maybeSingle(),
         supabase.rpc('nexora_can_start_plus_trial'),
-        supabase.from('nexora_billing_subscriptions').select('id, plan_key, billing_interval, status, current_period_start, current_period_end, trial_started_at, trial_ends_at, cancel_at_period_end, canceled_at, created_at').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(10),
-        supabase.from('nexora_membership_audit_log').select('id, event_type, plan_key, source, created_at').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(10)
+        supabase.from('nexora_billing_subscriptions').select('id, plan_key, billing_interval, provider, provider_customer_id, status, current_period_start, current_period_end, trial_started_at, trial_ends_at, cancel_at_period_end, canceled_at, created_at').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(10),
+        supabase.from('nexora_membership_audit_log').select('id, event_type, plan_key, source, created_at').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(10),
+        supabase.from('nexora_membership_prices').select('plan_key, billing_interval, currency, amount_minor, provider_price_id').eq('is_active', true)
       ])
       if (cancelled) return
       if (entitlementResult.error) {
@@ -610,6 +615,7 @@ export default function App() {
       setMembershipTrialEligible(eligibilityResult.error ? false : eligibilityResult.data === true)
       setMembershipSubscriptions(subscriptionResult.error ? [] : subscriptionResult.data || [])
       setMembershipAudit(auditResult.error ? [] : auditResult.data || [])
+      setMembershipPrices(priceResult.error ? [] : priceResult.data || [])
       setMembershipCoreLoading(false)
     }
     loadMembershipCenter()
@@ -5583,6 +5589,100 @@ export default function App() {
       setNotice(`Member role updated to ${nextRole}.`)
     }
     setRoleSavingId('')
+  }
+
+  function getMembershipPriceLabel(planKey) {
+    const price = membershipPrices.find(item => item.plan_key === planKey && item.billing_interval === membershipBillingInterval)
+    if (!price || !Number.isFinite(Number(price.amount_minor)) || Number(price.amount_minor) <= 0) return 'Price not configured'
+    const formatted = new Intl.NumberFormat(undefined, { style: 'currency', currency: price.currency || 'EUR' }).format(Number(price.amount_minor) / 100)
+    return `${formatted} / ${membershipBillingInterval === 'monthly' ? 'month' : 'year'}`
+  }
+
+  const hasCurrentBillingSubscription = membershipSubscriptions.some(item => ['active', 'trialing', 'past_due'].includes(item.status))
+  const activeStripeSubscription = membershipSubscriptions.find(item => item.provider === 'stripe' && item.provider_customer_id && ['active', 'trialing', 'past_due'].includes(item.status)) || null
+
+  async function openStripeBillingUrl(rawUrl, expectedHost) {
+    const parsedUrl = new URL(rawUrl)
+    if (parsedUrl.protocol !== 'https:' || parsedUrl.hostname !== expectedHost || parsedUrl.username || parsedUrl.password) {
+      throw new Error('Stripe returned an unexpected billing URL. The link was not opened.')
+    }
+    if (window.nexoraDesktop?.openBillingUrl) {
+      const result = await window.nexoraDesktop.openBillingUrl(parsedUrl.toString())
+      if (result?.ok === false) throw new Error(result.error || 'Could not open the Stripe page.')
+      return
+    }
+    const popup = window.open(parsedUrl.toString(), '_blank', 'noopener,noreferrer')
+    if (!popup) throw new Error('Your browser blocked the Stripe page. Allow pop-ups for Nexora and try again.')
+  }
+
+  async function startMembershipCheckout(planKey) {
+    if (!session?.user?.id || !['plus', 'plus_max'].includes(planKey)) return
+    if (hasCurrentBillingSubscription) {
+      setNotice('You already have an active subscription. Use Billing settings to manage it.')
+      return
+    }
+    if (membershipCoreEntitlements?.membership_source === 'admin') {
+      setNotice('This membership is managed by Nexora staff and cannot be changed through checkout.')
+      return
+    }
+    const selectedPrice = membershipPrices.find(item => item.plan_key === planKey && item.billing_interval === membershipBillingInterval && item.provider_price_id && Number(item.amount_minor) > 0)
+    if (!selectedPrice) {
+      setNotice('This plan is not available for checkout yet. A Nexora test price has not been configured.')
+      return
+    }
+    setMembershipCheckoutBusy(planKey)
+    try {
+      const { data, error } = await supabase.functions.invoke('create-checkout-session', {
+        body: { plan_key: planKey, billing_interval: membershipBillingInterval }
+      })
+      if (error) throw error
+      if (data?.error) throw new Error(data.error)
+      if (!data?.url) throw new Error('Stripe did not return a checkout link.')
+      await openStripeBillingUrl(data.url, 'checkout.stripe.com')
+      setNotice('Stripe test checkout opened in your browser. After finishing or canceling, return to Nexora and refresh your membership status.')
+    } catch (error) {
+      setNotice(`Could not start Stripe checkout: ${error.message || 'Unknown error'}`)
+    } finally {
+      setMembershipCheckoutBusy('')
+    }
+  }
+
+  async function openMembershipBillingPortal() {
+    if (!activeStripeSubscription || membershipPortalBusy) return
+    setMembershipPortalBusy(true)
+    try {
+      const { data, error } = await supabase.functions.invoke('create-portal-session', { body: {} })
+      if (error) throw error
+      if (data?.error) throw new Error(data.error)
+      if (!data?.url) throw new Error('Stripe did not return a billing portal link.')
+      await openStripeBillingUrl(data.url, 'billing.stripe.com')
+    } catch (error) {
+      setNotice(`Could not open Stripe billing settings: ${error.message || 'Unknown error'}`)
+    } finally {
+      setMembershipPortalBusy(false)
+    }
+  }
+
+  async function refreshMembershipStatus() {
+    if (!session?.user?.id || membershipRefreshBusy) return
+    setMembershipRefreshBusy(true)
+    try {
+      const [entitlementResult, subscriptionResult, auditResult] = await Promise.all([
+        supabase.rpc('nexora_get_my_membership_entitlements'),
+        supabase.from('nexora_billing_subscriptions').select('id, plan_key, billing_interval, provider, provider_customer_id, status, current_period_start, current_period_end, trial_started_at, trial_ends_at, cancel_at_period_end, canceled_at, created_at').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(10),
+        supabase.from('nexora_membership_audit_log').select('id, event_type, plan_key, source, created_at').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(10)
+      ])
+      if (entitlementResult.error) throw entitlementResult.error
+      const entitlement = Array.isArray(entitlementResult.data) ? entitlementResult.data[0] : entitlementResult.data
+      setMembershipCoreEntitlements(entitlement || null)
+      if (!subscriptionResult.error) setMembershipSubscriptions(subscriptionResult.data || [])
+      if (!auditResult.error) setMembershipAudit(auditResult.data || [])
+      setNotice('Membership status refreshed.')
+    } catch (error) {
+      setNotice(`Could not refresh membership status: ${error.message || 'Unknown error'}`)
+    } finally {
+      setMembershipRefreshBusy(false)
+    }
   }
 
   const onlineCount = onlineMembers.length
