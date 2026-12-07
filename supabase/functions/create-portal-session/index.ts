@@ -28,6 +28,13 @@ Deno.serve(async (request) => {
   if (!supabaseUrl || !anonKey || !serviceRoleKey || !returnUrl) {
     return json(503, { error: "Billing server configuration is incomplete." });
   }
+  try {
+    if (new URL(returnUrl).protocol !== "https:") {
+      return json(503, { error: "Billing return URL must use HTTPS." });
+    }
+  } catch {
+    return json(503, { error: "Billing return URL is invalid." });
+  }
 
   const authorization = request.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) return json(401, { error: "Sign in to continue." });
