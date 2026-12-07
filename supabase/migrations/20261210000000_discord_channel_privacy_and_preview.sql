@@ -121,7 +121,7 @@ CREATE OR REPLACE FUNCTION public.nexora_set_channel_overwrite(
   _role_id uuid, _member_id uuid, _permission text, _effect text
 ) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $
+AS $function$
 DECLARE v_target_community uuid;
 BEGIN
   IF NOT public.nexora_can_manage_community(_community_id)
@@ -167,7 +167,7 @@ BEGIN
     END IF;
   END IF;
 END;
-$;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.nexora_preview_channel_permissions(
   _channel_id uuid,
