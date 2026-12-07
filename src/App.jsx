@@ -903,7 +903,7 @@ export default function App() {
     let cancelled = false
     async function loadCommunityChannels() {
       const [{ data, error }, { data: membershipData, error: membershipError }, { data: categoryData, error: categoryError }] = await Promise.all([
-        supabase.from('channels').select('id, public_id, name, type, user_limit, bitrate, description, position, created_at, community_id, category_id, slowmode_seconds, content_visibility, video_quality').eq('community_id', activeCommunityId).order('created_at', { ascending: true }),
+        supabase.from('channels').select('id, public_id, name, type, user_limit, bitrate, description, position, created_at, community_id, category_id, slowmode_seconds, content_visibility, video_quality, is_private').eq('community_id', activeCommunityId).order('created_at', { ascending: true }),
         supabase.from('community_members').select('user_id').eq('community_id', activeCommunityId),
         supabase.from('community_channel_categories').select('id, community_id, name, position, created_at').eq('community_id', activeCommunityId).order('position', { ascending: true })
       ])
