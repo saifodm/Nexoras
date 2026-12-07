@@ -23,11 +23,14 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
     bitrate: Number(channel?.bitrate) || 64000,
     video_quality: channel?.video_quality || 'auto',
     user_limit: Number(channel?.user_limit) || 0,
-    category_id: channel?.category_id || ''
+    category_id: channel?.category_id || '',
+    is_private: Boolean(channel?.is_private)
   }))
   const [targetType, setTargetType] = useState('role')
   const [targetId, setTargetId] = useState('')
   const [overwrites, setOverwrites] = useState([])
+  const [permissionPreview, setPermissionPreview] = useState([])
+  const [previewLoading, setPreviewLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [busyPermission, setBusyPermission] = useState(false)
@@ -47,6 +50,33 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
   useEffect(() => {
     if (!targetId && targetOptions.length) setTargetId(targetOptions[0].id)
   }, [targetId, targetType, roles, members])
+
+  useEffect(() => {
+    if (tab !== 'permissions' || isCategory || !channel?.id || !targetId) {
+      setPermissionPreview([])
+      setPreviewLoading(false)
+      return
+    }
+    let cancelled = false
+    async function loadPermissionPreview() {
+      setPreviewLoading(true)
+      const { data, error } = await supabase.rpc('nexora_preview_channel_permissions', {
+        _channel_id: channel.id,
+        _role_id: targetType === 'role' ? targetId : null,
+        _member_id: targetType === 'member' ? targetId : null
+      })
+      if (cancelled) return
+      setPreviewLoading(false)
+      if (error) {
+        setPermissionPreview([])
+        onNotice?.('Could not preview permissions: ' + error.message)
+        return
+      }
+      setPermissionPreview(data || [])
+    }
+    loadPermissionPreview()
+    return () => { cancelled = true }
+  }, [supabase, tab, isCategory, channel?.id, targetId, targetType])
 
   useEffect(() => {
     const onKeyDown = event => { if (event.key === 'Escape') onClose?.() }
@@ -103,6 +133,15 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
           })
       if (result.error) throw result.error
 
+      if (!isCategory) {
+        const privacyResult = await supabase.rpc('nexora_set_channel_privacy', {
+          _community_id: communityId,
+          _channel_id: channel.id,
+          _is_private: Boolean(draft.is_private)
+        })
+        if (privacyResult.error) throw new Error('Settings saved, but privacy could not be updated: ' + privacyResult.error.message)
+      }
+
       if (!isCategory && (draft.category_id || null) !== (channel.category_id || null)) {
         const moveResult = await supabase.rpc('nexora_move_channel_category', {
           _community_id: communityId,
@@ -114,7 +153,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
 
       onSaved?.(isCategory
         ? { ...category, name: draft.name.trim(), position: Number(draft.position) || 0 }
-        : { ...channel, ...draft })
+        : { ...channel, ...draft, is_private: Boolean(draft.is_private) })
       onNotice?.('Settings saved.')
     } catch (error) {
       const message = error?.message || 'Unknown error'
@@ -219,6 +258,7 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
               <fieldset><legend>Video Quality</legend><label className="nexora-channel-radio"><input type="radio" checked={draft.video_quality === 'auto'} onChange={() => setDraft(current => ({ ...current, video_quality: 'auto' }))}/> Auto</label><label className="nexora-channel-radio"><input type="radio" checked={draft.video_quality === '720p'} onChange={() => setDraft(current => ({ ...current, video_quality: '720p' }))}/> 720p</label></fieldset>
               <label>User Limit<input type="number" min="0" max="99" value={draft.user_limit} onChange={event => setDraft(current => ({ ...current, user_limit: Number(event.target.value) }))}/><small>0 means unlimited.</small></label>
             </>}
+            <label className="nexora-channel-private-toggle"><input type="checkbox" checked={Boolean(draft.is_private)} onChange={event => setDraft(current => ({ ...current, is_private: event.target.checked }))}/> <span><strong>Private Channel</strong><small>Only members with an explicit View Channel permission can see this channel. Server managers can always access it.</small></span></label>
             <label>Category<select value={draft.category_id} onChange={event => setDraft(current => ({ ...current, category_id: event.target.value }))}><option value="">No category</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           </>}
           {saveError && <div className="nexora-channel-settings-error" role="alert">{saveError}</div>}
@@ -227,6 +267,15 @@ export default function ChannelSettingsModal({ supabase, communityId, channel, c
           <h2>Permissions</h2><p>Choose who can access this {isCategory ? 'category' : 'channel'}. Channel overrides take priority over category settings.</p>
           <div className="nexora-channel-permission-target"><select value={targetType} onChange={event => { setTargetType(event.target.value); setTargetId('') }}><option value="role">Role</option><option value="member">Member</option></select><select value={targetId} onChange={event => setTargetId(event.target.value)}><option value="">Choose {targetType}</option>{targetOptions.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></div>
           {loading ? <p>Loading permissions…</p> : targetId ? permissionRows.map(permission => <div className="nexora-channel-permission-row" key={permission.key}><div><strong>{permission.label}</strong><small>{permission.description}</small></div><select value={permissionEffect(permission.key)} onChange={event => updatePermission(permission.key,event.target.value)}><option value="inherit">Inherit</option><option value="allow">Allow</option><option value="deny">Deny</option></select></div>) : <p>Select a {targetType} to configure its permissions.</p>}
+          {!isCategory && targetId && <section className="nexora-channel-permission-preview">
+            <h3>Effective Access Preview</h3>
+            <p>Shows the access this {targetType} will have after channel and category overrides are applied.</p>
+            {previewLoading ? <p>Calculating effective access…</p> : <div className="nexora-channel-permission-preview-grid">{permissionPreview.map(item => {
+              const definition = PERMISSIONS.find(permission => permission.key === item.permission)
+              return <div key={item.permission}><span>{definition?.label || item.permission}</span><strong className={item.allowed ? 'is-allowed' : 'is-denied'}>{item.allowed ? 'Allowed' : 'Denied'}</strong></div>
+            })}</div>}
+          </section>}
+          {isCategory && <p className="nexora-channel-permission-preview-note">These overrides are inherited by channels in this category unless a channel has its own override.</p>}
           <button className="nexora-channel-settings-save" onClick={savePermissions} disabled={busyPermission || !targetId}>{busyPermission ? 'Saving…' : 'Save Permissions'}</button>
         </div> : <div><h2>{tab === 'invites' ? 'Invites' : 'Integrations'}</h2><p>{tab === 'invites' ? 'Channel-specific invites will use the community invite manager.' : 'No channel integrations are connected yet.'}</p></div>}
       </main>
