@@ -2428,9 +2428,37 @@ export default function App() {
     const name = newChannel.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-')
     if (!name || !activeCommunityId) return
     const channelType = ['voice', 'stage'].includes(newChannelType) ? newChannelType : 'text'
-    const { data, error } = await supabase.from('channels').insert({ name, type: channelType, created_by: session.user.id, community_id: activeCommunityId, category_id: newChannelCategoryId || null }).select().single()
-    if (error) setNotice(`Could not create channel: ${error.message}`)
-    else {
+    const categoryId = newChannelCategoryId || null
+    const { error: insertError } = await supabase.from('channels').insert({
+      name,
+      type: channelType,
+      created_by: session.user.id,
+      community_id: activeCommunityId,
+      category_id: categoryId
+    })
+    if (insertError) {
+      setNotice(`Could not create channel: ${insertError.message}`)
+      return
+    }
+
+    // Fetch in a separate request so the row is committed before the
+    // restrictive SELECT visibility policy evaluates it.
+    let channelQuery = supabase.from('channels').select('*')
+      .eq('community_id', activeCommunityId)
+      .eq('created_by', session.user.id)
+      .eq('name', name)
+      .order('created_at', { ascending: false })
+      .limit(1)
+    channelQuery = categoryId
+      ? channelQuery.eq('category_id', categoryId)
+      : channelQuery.is('category_id', null)
+    const { data, error } = await channelQuery.maybeSingle()
+    if (error || !data) {
+      setNotice(`Channel was inserted, but could not be loaded: ${error?.message || 'The channel is not visible under the current permissions.'}`)
+      return
+    }
+
+    {
       setChannels(prev => [...prev, { ...data, type: data.type || channelType }])
       if (serverSettingsTab !== 'channels') {
         if (channelType === 'voice' || channelType === 'stage') {
