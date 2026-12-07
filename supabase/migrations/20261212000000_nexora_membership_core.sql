@@ -404,3 +404,63 @@ comment on table public.nexora_billing_events is
   'Private idempotency ledger for verified payment-provider webhooks. Never expose provider payloads to clients.';
 comment on function public.nexora_can_start_plus_trial() is
   'Returns trial eligibility only. It does not start a trial or authorize a payment.';
+
+
+-- Keep an append-only audit trail when staff or verified billing flows change
+-- the effective entitlement row already used by Nexora's profile features.
+create or replace function public.nexora_log_membership_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  audit_event text;
+  audit_metadata jsonb;
+begin
+  if tg_op = 'INSERT' then
+    audit_event := 'membership_granted';
+    audit_metadata := jsonb_build_object(
+      'status', new.status,
+      'expires_at', new.expires_at,
+      'source', new.source
+    );
+  else
+    audit_event := case
+      when old.status = 'active' and new.status <> 'active' then 'membership_revoked'
+      when old.plan <> new.plan then 'membership_plan_changed'
+      else 'membership_updated'
+    end;
+    audit_metadata := jsonb_build_object(
+      'previous_plan', old.plan,
+      'previous_status', old.status,
+      'previous_expires_at', old.expires_at,
+      'status', new.status,
+      'expires_at', new.expires_at,
+      'source', new.source
+    );
+  end if;
+
+  insert into public.nexora_membership_audit_log (
+    user_id, actor_user_id, event_type, plan_key, source, metadata
+  )
+  values (
+    new.user_id,
+    coalesce(new.granted_by, auth.uid()),
+    audit_event,
+    new.plan,
+    new.source,
+    audit_metadata
+  );
+
+  return new;
+end;
+$$;
+
+revoke all on function public.nexora_log_membership_change() from public;
+
+drop trigger if exists nexora_membership_audit_after_change on public.nexora_memberships;
+create trigger nexora_membership_audit_after_change
+after insert or update of plan, status, source, expires_at
+on public.nexora_memberships
+for each row execute function public.nexora_log_membership_change();
