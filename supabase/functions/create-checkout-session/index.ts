@@ -29,6 +29,13 @@ Deno.serve(async (request) => {
   if (!supabaseUrl || !anonKey || !serviceRoleKey || !successUrl || !cancelUrl) {
     return json(503, { error: "Billing server configuration is incomplete." });
   }
+  try {
+    if (new URL(successUrl).protocol !== "https:" || new URL(cancelUrl).protocol !== "https:") {
+      return json(503, { error: "Billing return URLs must use HTTPS." });
+    }
+  } catch {
+    return json(503, { error: "Billing return URLs are invalid." });
+  }
 
   const authorization = request.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) return json(401, { error: "Sign in to continue." });
@@ -112,6 +119,8 @@ Deno.serve(async (request) => {
           billing_interval: billingInterval,
         },
       },
+    }, {
+      idempotencyKey: `nexora-checkout-${user.id}-${planKey}-${billingInterval}-${Math.floor(Date.now() / 60000)}`,
     });
 
     if (!session.url) return json(502, { error: "Stripe did not return a checkout URL." });
