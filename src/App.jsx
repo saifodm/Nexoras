@@ -6535,7 +6535,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   </div>
                   <div className="nexora-profile-main">
                     <div className="nexora-profile-avatar-wrap">
-                      <Avatar name={editDisplayName || profile?.display_name || 'Your profile'} url={profile?.avatar_url} className="nexora-profile-avatar" decoration={editAvatarDecoration}/>
+                      <Avatar name={editDisplayName || profile?.display_name || 'Your profile'} url={profile?.avatar_url} className="nexora-profile-avatar" decoration={platformFeatureFlags.premium_cosmetics === false ? 'none' : editAvatarDecoration}/>
                       <span className="nexora-profile-status is-online"/>
                     </div>
                     <div className="nexora-profile-identity">
