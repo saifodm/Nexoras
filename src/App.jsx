@@ -2778,7 +2778,7 @@ export default function App() {
   }
 
   async function loadCommunityBans() {
-    if (!activeCommunityId || !(activeCommunity?.owner_id === session?.user?.id || userRole === 'owner')) return
+    if (!activeCommunityId || !(isCommunityOwnerOrGlobalOwner || userRole === 'admin')) return
     setCommunityBansLoading(true)
     const { data, error } = await supabase.from('community_bans')
       .select('user_id, banned_by, reason, created_at')
@@ -6571,7 +6571,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                     <span className={`nexora-server-bot-avatar ${bot.avatar_style}`}>{bot.avatar_style === 'music' ? <Music2 size={18}/> : <Bot size={18}/>}</span>
                     <span className="nexora-server-bot-manage-copy"><strong>{bot.name} <em>BOT</em></strong><small>{bot.description}</small></span>
                     {installed
-                      ? <button type="button" className="installed" onClick={() => uninstallCommunityBot(bot.bot_key)} disabled={botInstallBusy === bot.bot_key || !(activeCommunity?.owner_id === session?.user?.id || userRole === 'owner')}>{botInstallBusy === bot.bot_key ? 'Working…' : 'Remove'}</button>
+                      ? <button type="button" className="installed" onClick={() => uninstallCommunityBot(bot.bot_key)} disabled={botInstallBusy === bot.bot_key || !(isCommunityOwnerOrGlobalOwner || userRole === 'admin')}>{botInstallBusy === bot.bot_key ? 'Working…' : 'Remove'}</button>
                       : <button type="button" onClick={() => installCommunityBot(bot.bot_key)} disabled={botInstallBusy === bot.bot_key || !(activeCommunity?.owner_id === session?.user?.id || userRole === 'owner')}>{botInstallBusy === bot.bot_key ? 'Adding…' : 'Add bot'}</button>}
                   </div>
                 })}
@@ -7182,7 +7182,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
     </aside>}
     {!homeMode && ['channels', 'voice-room'].includes(mainView) && <aside className="member-sidebar nexora-server-member-sidebar">
       <div className="nexora-server-roster-heading">
-        <div><h3>MEMBERS</h3><span>{communityRoster.length} total</span></div>
+        <div><h3>MEMBERS</h3><span>{communityRoster.length + communityBots.length} total</span></div>
         <span className="nexora-server-roster-online-count"><i/>{onlineList.length} online</span>
       </div>
       <label className="nexora-server-roster-search">
@@ -7243,7 +7243,16 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           </div>)}
         </section>;
       })}
-      {communityRoster.filter(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(serverRosterSearch.trim().toLowerCase())).length === 0 && <div className="nexora-server-roster-empty"><Users size={22}/><span>{serverRosterSearch ? 'No members match your search.' : 'No members in this server yet.'}</span></div>}
+      {communityBots.filter(bot => `${bot.name || ''} ${bot.bot_key || ''}`.toLowerCase().includes(serverRosterSearch.trim().toLowerCase())).length > 0 && <section className="nexora-server-roster-status-group nexora-server-roster-bots">
+        <h4 className="nexora-server-roster-status-heading">BOTS — {communityBots.filter(bot => `${bot.name || ''} ${bot.bot_key || ''}`.toLowerCase().includes(serverRosterSearch.trim().toLowerCase())).length}</h4>
+        <div className="nexora-server-roster-role-group">
+          {communityBots.filter(bot => `${bot.name || ''} ${bot.bot_key || ''}`.toLowerCase().includes(serverRosterSearch.trim().toLowerCase())).map(bot => <button type="button" className="nexora-server-roster-member nexora-server-roster-bot" key={bot.bot_key} onClick={() => setSelectedBotProfile(bot)} title={`View ${bot.name} bot profile`}>
+            <span className="nexora-server-roster-avatar"><span className={`nexora-server-bot-avatar ${bot.avatar_style || 'assistant'}`}>{bot.avatar_style === 'music' ? <Music2 size={17}/> : <Bot size={17}/>}</span><i className="is-online"/></span>
+            <span className="nexora-server-roster-identity"><strong>{bot.name || bot.bot_key} <em className="nexora-bot-badge">BOT</em></strong><small>Official Nexora bot</small></span>
+          </button>)}
+        </div>
+      </section>}
+      {communityRoster.filter(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(serverRosterSearch.trim().toLowerCase())).length === 0 && communityBots.filter(bot => `${bot.name || ''} ${bot.bot_key || ''}`.toLowerCase().includes(serverRosterSearch.trim().toLowerCase())).length === 0 && <div className="nexora-server-roster-empty"><Users size={22}/><span>{serverRosterSearch ? 'No members or bots match your search.' : 'No members in this server yet.'}</span></div>}
     </aside>}
     {dmPopupProfile && mainView === 'dm' && activeDm && (
       <div className="nexora-dm-member-preview-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setDmPopupProfile(null); setDmPopupAnchor(null); } }}>
