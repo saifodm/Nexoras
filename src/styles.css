@@ -9130,3 +9130,44 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
   .nexora-avatar-decoration.decoration-comet::after,.nexora-avatar-decoration.decoration-spectral::after,
   .nexora-effect-swatch.effect-aurora,.nexora-profile-card.profile-effect-aurora::before { animation:none!important; }
 }
+
+
+/* Nexora Admin Dashboard — Roles & Permissions, matching the purple control-center theme */
+.nexora-admin-permissions-page{min-width:0;color:#f4f3fb}
+.nexora-admin-permission-role-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-bottom:14px}
+.nexora-admin-permission-role{min-width:0;padding:16px;border:1px solid rgba(255,255,255,.07);border-radius:14px;background:linear-gradient(145deg,#1b1b2b,#171824)}
+.nexora-admin-permission-role.owner{border-color:rgba(190,150,255,.28);background:linear-gradient(145deg,rgba(105,65,180,.2),#171824 75%)}
+.nexora-admin-permission-role.admin{border-color:rgba(139,112,255,.2)}
+.nexora-admin-permission-role.moderator{border-color:rgba(95,150,220,.18)}
+.nexora-admin-permission-role-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
+.nexora-admin-permission-role-top>span{display:grid;width:34px;height:34px;place-items:center;border-radius:10px;background:rgba(139,92,246,.15);color:#c4a7ff}
+.nexora-admin-permission-role-top>b{color:#a994d4;font-size:8px;letter-spacing:.1em}
+.nexora-admin-permission-role>strong{display:block;color:#f5f2fc;font-size:15px}
+.nexora-admin-permission-role>p{min-height:31px;margin:5px 0 12px;color:#a6a2b9;font-size:10px;line-height:1.5}
+.nexora-admin-permission-role>small{color:#c3a9ff;font-size:10px;font-weight:700}
+.nexora-admin-permission-matrix,.nexora-admin-permission-staff{margin-top:13px;padding:16px;border:1px solid rgba(255,255,255,.065);border-radius:15px;background:linear-gradient(145deg,#1a1b29,#171824)}
+.nexora-admin-permission-table-wrap{overflow-x:auto}
+.nexora-admin-permission-table{width:100%;border-collapse:collapse;min-width:550px}
+.nexora-admin-permission-table th,.nexora-admin-permission-table td{padding:12px 10px;border-bottom:1px solid rgba(255,255,255,.055);text-align:center;font-size:10px}
+.nexora-admin-permission-table th{color:#a99ac8;font-size:9px;font-weight:800;letter-spacing:.07em}
+.nexora-admin-permission-table th:first-child,.nexora-admin-permission-table td:first-child{text-align:left}
+.nexora-admin-permission-table td:first-child{color:#dedbea;font-weight:650}
+.nexora-admin-permission-table td{color:#a9a5b8}
+.nexora-admin-permission-table .allowed{color:#68dfb0;font-size:15px;font-weight:900}
+.nexora-admin-permission-table .restricted{color:#666477;font-size:14px}
+.nexora-admin-permission-security-note{display:flex;align-items:center;gap:12px;margin-top:13px;padding:14px 16px;border:1px solid rgba(139,92,246,.2);border-radius:13px;background:linear-gradient(100deg,rgba(91,49,194,.16),rgba(27,25,43,.9))}
+.nexora-admin-permission-security-note>div{display:grid;width:37px;height:37px;flex:0 0 37px;place-items:center;border-radius:11px;background:rgba(139,92,246,.18);color:#b89aff}
+.nexora-admin-permission-security-note>span{display:flex;flex-direction:column;gap:4px}
+.nexora-admin-permission-security-note strong{color:#eee9fb;font-size:11px}
+.nexora-admin-permission-security-note small{color:#a6a2b9;font-size:10px;line-height:1.5}
+.nexora-admin-permission-staff-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.nexora-admin-permission-staff-list article{display:flex;align-items:center;gap:10px;min-width:0;padding:11px 2px;border-bottom:1px solid rgba(255,255,255,.055)}
+.nexora-admin-permission-staff-list article>span{display:flex;min-width:0;flex:1;flex-direction:column;gap:3px}
+.nexora-admin-permission-staff-list article strong{overflow:hidden;color:#f0edf8;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.nexora-admin-permission-staff-list article small{color:#8f8ba1;font-size:9px}
+.nexora-admin-permission-staff-list article>b{padding:4px 7px;border-radius:6px;background:rgba(139,92,246,.13);color:#c3a9ff;font-size:9px;text-transform:uppercase}
+.nexora-admin-permission-staff-list article>b.role-moderator{background:rgba(70,140,210,.13);color:#91c8f2}
+.nexora-admin-permission-staff-list article>b.role-owner{background:rgba(180,120,255,.16);color:#d5b8ff}
+.nexora-admin-permission-empty{grid-column:1/-1;color:#9692a7;font-size:11px}
+@media(max-width:1050px){.nexora-admin-permission-role-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.nexora-admin-permission-staff-list{grid-template-columns:1fr}.nexora-admin-permission-matrix,.nexora-admin-permission-staff{padding:12px}}
