@@ -444,6 +444,7 @@ export default function App() {
   const [editAboutMe, setEditAboutMe] = useState('')
   const [editCustomStatus, setEditCustomStatus] = useState('')
   const [editFavoriteGames, setEditFavoriteGames] = useState('')
+  const [editFeaturedGame, setEditFeaturedGame] = useState('')
   const [editFavoriteActivities, setEditFavoriteActivities] = useState('')
   const [editShowcaseOrder, setEditShowcaseOrder] = useState(['about', 'games', 'activities'])
   const [securityPasswordCurrent, setSecurityPasswordCurrent] = useState('')
@@ -5027,6 +5028,7 @@ export default function App() {
     setEditAboutMe(profile?.about_me || '')
     setEditCustomStatus(profile?.custom_status || '')
     setEditFavoriteGames((profile?.profile_showcase?.games || []).join(', '))
+    setEditFeaturedGame(profile?.profile_showcase?.featured_game || '')
     setEditFavoriteActivities((profile?.profile_showcase?.activities || []).join(', '))
     setEditShowcaseOrder(profile?.profile_showcase?.section_order || ['about', 'games', 'activities'])
     setEditAvatarDecoration(profile?.avatar_decoration || 'none')
@@ -5121,6 +5123,7 @@ export default function App() {
         custom_status: editCustomStatus.trim(),
         profile_showcase: {
           games: editFavoriteGames.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
+          featured_game: editFeaturedGame,
           activities: editFavoriteActivities.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
           section_order: editShowcaseOrder,
           accent_color: editProfileAccent,
@@ -5248,6 +5251,7 @@ export default function App() {
     setEditAboutMe(profile?.about_me || '')
     setEditCustomStatus(profile?.custom_status || '')
     setEditFavoriteGames((profile?.profile_showcase?.games || []).join(', '))
+    setEditFeaturedGame(profile?.profile_showcase?.featured_game || '')
     setEditFavoriteActivities((profile?.profile_showcase?.activities || []).join(', '))
     setEditShowcaseOrder(profile?.profile_showcase?.section_order || ['about', 'games', 'activities'])
     setEditAvatarDecoration(profile?.avatar_decoration || 'none')
@@ -6186,7 +6190,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <label>ABOUT ME<textarea value={editAboutMe} onChange={event => setEditAboutMe(event.target.value)} maxLength={190} rows={4} placeholder="Tell the community a little about yourself…"/></label>
               <section className="nexora-profile-showcase-editor">
                 <div className="nexora-decoration-picker-heading"><div><strong>Profile showcase</strong><small>Show people what you enjoy. Add up to five items in each list, separated by commas.</small></div><span>FREE</span></div>
-                <label>FAVORITE GAMES<input value={editFavoriteGames} onChange={event => setEditFavoriteGames(event.target.value)} maxLength={180} placeholder="Minecraft, Valorant, Roblox…"/></label>
+                <label>FAVORITE GAMES<input value={editFavoriteGames} onChange={event => { setEditFavoriteGames(event.target.value); const nextGames = event.target.value.split(',').map(game => game.trim()).filter(Boolean).slice(0, 5); if (editFeaturedGame && !nextGames.includes(editFeaturedGame)) setEditFeaturedGame('') }} maxLength={180} placeholder="Minecraft, Valorant, Roblox…"/></label>
+                <label>FEATURED GAME<select value={editFeaturedGame} onChange={event => setEditFeaturedGame(event.target.value)}><option value="">No featured game</option>{editFavoriteGames.split(',').map(game => game.trim()).filter(Boolean).slice(0, 5).map(game => <option key={game} value={game}>{game}</option>)}</select><small>Highlight one game from your favorites on your profile.</small></label>
                 <label>FAVORITE ACTIVITIES<input value={editFavoriteActivities} onChange={event => setEditFavoriteActivities(event.target.value)} maxLength={180} placeholder="Drawing, coding, music…"/></label>
                  <div className="nexora-showcase-badge-note"><Sparkles size={14}/> Badges are earned through XP or awarded by Nexora staff. You cannot assign your own badge.</div>
                 <div className="nexora-showcase-order"><strong>SECTION ORDER</strong><small>Choose the order shown on your profile.</small>
@@ -6216,7 +6221,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                       if (section === 'about') return <div className="nexora-profile-section" key="about"><h3>ABOUT ME</h3><p className="nexora-profile-about">{editAboutMe.trim() || 'Part of the Nexora community.'}</p></div>
                       if (section === 'games') {
                         const games = editFavoriteGames.split(',').map(game => game.trim()).filter(Boolean).slice(0, 5)
-                        return games.length > 0 ? <div className="nexora-profile-section" key="games"><h3>FAVORITE GAMES</h3><div className="nexora-profile-showcase-tags">{games.map(game => <span key={game}>{game}</span>)}</div></div> : null
+                        return games.length > 0 ? <div className="nexora-profile-section" key="games"><h3>FAVORITE GAMES</h3>{editFeaturedGame && games.includes(editFeaturedGame) && <div className="nexora-profile-featured-game"><span>★ FEATURED GAME</span><strong>{editFeaturedGame}</strong></div>}<div className="nexora-profile-showcase-tags">{games.map(game => <span key={game}>{game}</span>)}</div></div> : null
                       }
                       if (section === 'activities') {
                         const activities = editFavoriteActivities.split(',').map(activity => activity.trim()).filter(Boolean).slice(0, 5)
@@ -7211,7 +7216,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             )}
             {(selectedProfile.profile_showcase?.section_order || ['about', 'games', 'activities']).map(section => {
               if (section === 'about') return <div className="nexora-profile-section" key="about"><h3>ABOUT ME</h3><p className="nexora-profile-about">{selectedProfile.about_me || 'Part of the Nexora community.'}</p></div>
-              if (section === 'games' && (selectedProfile.profile_showcase?.games || []).length > 0) return <div className="nexora-profile-section" key="games"><h3>FAVORITE GAMES</h3><div className="nexora-profile-showcase-tags">{selectedProfile.profile_showcase.games.map(game => <span key={game}>{game}</span>)}</div></div>
+              if (section === 'games' && (selectedProfile.profile_showcase?.games || []).length > 0) return <div className="nexora-profile-section" key="games"><h3>FAVORITE GAMES</h3>{selectedProfile.profile_showcase?.featured_game && selectedProfile.profile_showcase.games.includes(selectedProfile.profile_showcase.featured_game) && <div className="nexora-profile-featured-game"><span>★ FEATURED GAME</span><strong>{selectedProfile.profile_showcase.featured_game}</strong></div>}<div className="nexora-profile-showcase-tags">{selectedProfile.profile_showcase.games.map(game => <span key={game}>{game}</span>)}</div></div>
               if (section === 'activities' && (selectedProfile.profile_showcase?.activities || []).length > 0) return <div className="nexora-profile-section" key="activities"><h3>FAVORITE ACTIVITIES</h3><div className="nexora-profile-showcase-tags">{selectedProfile.profile_showcase.activities.map(activity => <span key={activity}>{activity}</span>)}</div></div>
               return null
             })}
