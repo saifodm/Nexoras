@@ -23,7 +23,7 @@ const FORMATS = [
   { key: 'strike', label: 'Strikethrough', open: '~~', close: '~~', content: <s>S</s> }
 ]
 
-export default function FormattedComposerInput({ value, onValueChange, placeholder, maxLength, disabled = false, mentionMembers = [], enableSlashCommands = false }) {
+export default function FormattedComposerInput({ value, onValueChange, placeholder, maxLength, disabled = false, mentionMembers = [], enableSlashCommands = false, serverBots = null }) {
   const inputRef = useRef(null)
   const [selection, setSelection] = useState(null)
   const [mentionQuery, setMentionQuery] = useState(null)
@@ -35,7 +35,8 @@ export default function FormattedComposerInput({ value, onValueChange, placehold
     ? mentionMembers.filter(member => member?.id && ((member.display_name || '').toLowerCase().includes(mentionQuery.query.toLowerCase()) || String(member.user_tag || '').toLowerCase().includes(mentionQuery.query.toLowerCase()))).slice(0, 7)
     : []
 
-  const visibleBots = selectedBotId === 'all' ? SERVER_BOTS : SERVER_BOTS.filter(bot => bot.id === selectedBotId)
+  const commandBots = serverBots === null ? SERVER_BOTS : serverBots.map(bot => ({ id: bot.bot_key, name: bot.name, subtitle: bot.description, icon: bot.avatar_style === 'music' ? 'music' : 'bot', commands: Array.isArray(bot.commands) ? bot.commands : [] }))
+  const visibleBots = selectedBotId === 'all' ? commandBots : commandBots.filter(bot => bot.id === selectedBotId)
   const visibleCommands = visibleBots.flatMap(bot => bot.commands.filter(command => !slashQuery || `${command.name} ${command.description}`.toLowerCase().includes(slashQuery.query.toLowerCase())).map(command => ({ ...command, bot })))
 
   function updateSlashQuery(input, cursor) {
