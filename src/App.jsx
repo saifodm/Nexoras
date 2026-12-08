@@ -369,6 +369,7 @@ export default function App() {
   const [communities, setCommunities] = useState([])
   const [profileTagCommunities, setProfileTagCommunities] = useState([])
   const [profileTagCommunitiesLoading, setProfileTagCommunitiesLoading] = useState(false)
+  const [profileServerTagsByUser, setProfileServerTagsByUser] = useState({})
   const [activeCommunityId, setActiveCommunityId] = useState(null)
   const [communityMemberIds, setCommunityMemberIds] = useState([])
   const [communityModal, setCommunityModal] = useState(false)
@@ -1068,6 +1069,32 @@ export default function App() {
     loadProfileTagCommunities()
     return () => { cancelled = true }
   }, [session?.user?.id, communities])
+
+  useEffect(() => {
+    if (!session?.user?.id || !allMembers.length) { setProfileServerTagsByUser({}); return undefined }
+    let cancelled = false
+    async function loadMemberServerTags() {
+      const userIds = [...new Set(allMembers.filter(member => member?.profile_showcase?.selected_server_tag_community_id).map(member => member.id).filter(Boolean))]
+      if (!userIds.length) { setProfileServerTagsByUser({}); return }
+      const { data, error } = await supabase.rpc('nexora_get_profile_server_tags', { _user_ids: userIds })
+      if (cancelled) return
+      if (error) {
+        setProfileServerTagsByUser({})
+        if (error.code !== '42883') setNotice('Could not load profile server tags: ' + error.message)
+        return
+      }
+      setProfileServerTagsByUser(Object.fromEntries((data || []).map(row => [row.user_id, {
+        id: row.community_id,
+        name: row.community_name,
+        icon_url: row.icon_url,
+        server_tag: row.server_tag,
+        server_tag_icon_url: row.server_tag_icon_url,
+        is_public: row.is_public
+      }])))
+    }
+    loadMemberServerTags()
+    return () => { cancelled = true }
+  }, [session?.user?.id, allMembers])
 
   useEffect(() => {
     if (!session || !activeCommunityId || homeMode) { setChannels([]); setChannelCategories([]); setActiveChannel(null); setCommunityMemberIds([]); return }
@@ -3297,7 +3324,8 @@ export default function App() {
 
   function getProfileServerTag(member) {
     const communityId = member?.profile_showcase?.selected_server_tag_community_id
-    return communityId ? communities.find(item => item.id === communityId && item.server_tag) || null : null
+    if (!communityId) return null
+    return profileServerTagsByUser[member.id] || (member.id === session?.user?.id ? profileTagCommunities.find(item => item.id === communityId) || null : null)
   }
 
   async function joinCommunityFromProfileTag() {
