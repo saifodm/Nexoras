@@ -27,7 +27,7 @@ export default function NexoraSocialDiscovery({
   async function loadDiscovery() {
     setLoading(true)
     const [communityResult, profileResult, ownResult, mineResult] = await Promise.all([
-      supabase.from('communities').select('id,name,description,icon_url,banner_url,owner_id,created_at,is_discoverable,discovery_tags').eq('is_discoverable', true).order('created_at', { ascending: false }).limit(100),
+      supabase.rpc('nexora_get_discoverable_communities'),
       supabase.from('nexora_discovery_profiles').select('user_id,interests').eq('discoverable', true).limit(200),
       supabase.from('communities').select('id,name,description,icon_url,is_discoverable,discovery_tags').eq('owner_id', userId).order('created_at', { ascending: false }).limit(100),
       supabase.from('nexora_discovery_profiles').select('discoverable,interests').eq('user_id', userId).maybeSingle()
