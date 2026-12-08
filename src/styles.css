@@ -9171,3 +9171,79 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
 .nexora-admin-permission-empty{grid-column:1/-1;color:#9692a7;font-size:11px}
 @media(max-width:1050px){.nexora-admin-permission-role-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.nexora-admin-permission-staff-list{grid-template-columns:1fr}.nexora-admin-permission-matrix,.nexora-admin-permission-staff{padding:12px}}
+
+
+/* Nexora Admin Dashboard — visible purple palette refresh (admin view only) */
+.chat-panel:has(.nexora-admin-shell) {
+  background: #100d1c !important;
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-shell {
+  color: #fbf8ff;
+  background:
+    radial-gradient(ellipse at 78% 0%, rgba(137, 72, 255, .24), transparent 38%),
+    radial-gradient(ellipse at 0% 58%, rgba(91, 48, 190, .12), transparent 34%),
+    linear-gradient(135deg, #130e22 0%, #100d1b 54%, #17102a 100%);
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-hero {
+  border-color: rgba(174, 133, 255, .42);
+  background:
+    radial-gradient(ellipse at 84% 48%, rgba(147, 73, 255, .48), transparent 43%),
+    linear-gradient(112deg, #24133f 0%, #211538 48%, #321653 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 12px 38px rgba(74, 34, 142, .2);
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-hero-mark {
+  color: #e0caff;
+  border: 1px solid rgba(198, 161, 255, .28);
+  background: linear-gradient(145deg, rgba(174, 116, 255, .38), rgba(103, 55, 190, .2));
+  box-shadow: 0 0 36px rgba(155, 91, 255, .34);
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-hero-copy>span,
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-section-heading>div>span {
+  color: #c4a0ff;
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-hero-copy h1 em {
+  color: #bd8cff;
+  text-shadow: 0 0 24px rgba(174, 113, 255, .35);
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-nav,
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-activity-card,
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-staff-card,
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-metric {
+  border-color: rgba(167, 126, 238, .2);
+  background: linear-gradient(145deg, #211a32 0%, #1a1628 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 8px 24px rgba(5, 2, 14, .16);
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-nav button.active {
+  background: linear-gradient(105deg, #8548ed 0%, #6332c5 100%);
+  box-shadow: 0 6px 22px rgba(127, 69, 225, .34), inset 0 1px 0 rgba(255,255,255,.16);
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-nav button:not(:disabled):hover {
+  background-color: rgba(157, 111, 239, .14);
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-nav button.active:hover {
+  background: linear-gradient(105deg, #9559f4 0%, #7140d5 100%);
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-metric-icon.purple,
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-metric-icon.violet {
+  color: #d0adff;
+  background: rgba(151, 91, 245, .24);
+  box-shadow: 0 0 18px rgba(135, 75, 226, .12);
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-metric-icon.green {
+  background: rgba(16, 185, 129, .18);
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-metric-icon.amber {
+  background: rgba(245, 158, 11, .17);
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-card-heading>div {
+  color: #c19aff;
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-permission-banner {
+  border-color: rgba(169, 119, 255, .32);
+  background: linear-gradient(100deg, rgba(121, 67, 210, .25), rgba(37, 26, 57, .96));
+}
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-members .nexora-admin-members-top,
+.chat-panel:has(.nexora-admin-shell) .nexora-admin-members .nexora-admin-member-list {
+  border-color: rgba(167, 126, 238, .2);
+  background: #211a32;
+}
