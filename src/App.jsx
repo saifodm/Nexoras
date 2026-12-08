@@ -714,6 +714,7 @@ export default function App() {
   const [privacySettingsSaving, setPrivacySettingsSaving] = useState(false)
   const [friendSearch, setFriendSearch] = useState('')
   const [friendsTab, setFriendsTab] = useState('all')
+  const [friendsActivityFilter, setFriendsActivityFilter] = useState('all')
   const [dmConversations, setDmConversations] = useState([])
   const [closedDmIds, setClosedDmIds] = useState(() => new Set())
   const [dmUnreadCounts, setDmUnreadCounts] = useState({})
@@ -6810,6 +6811,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           <div className="nexora-friends-top"><div><span className="nexora-eyebrow">YOUR COMMUNITY</span><h1>Friends</h1><p>Add people and start private conversations.</p></div><div className="nexora-friends-count">{friends.length} friends</div></div>
           <div className="nexora-friends-tabs">
             <button className={friendsTab === 'all' ? 'active' : ''} onClick={() => setFriendsTab('all')}>All</button>
+            <button className={friendsTab === 'activity' ? 'active' : ''} onClick={() => setFriendsTab('activity')}>Activity{friends.filter(id => onlineIds.has(id)).length > 0 && <span>{friends.filter(id => onlineIds.has(id)).length}</span>}</button>
             <button className={friendsTab === 'pending' ? 'active' : ''} onClick={() => setFriendsTab('pending')}>Pending{friendRequests.length > 0 && <span>{friendRequests.length}</span>}</button>
           </div>
           {friendsTab === 'all' ? <>
@@ -6876,7 +6878,46 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               {!friends.length && <p className="nexora-friends-empty">No friends yet. Search for a member above to send your first request.</p>}
               {friends.length > 0 && friendListSearch.trim() && !friends.some(id => { const member = allMembers.find(item => item.id === id); return member && memberMatchesSearch(member, friendListSearch) }) && <p className="nexora-friends-empty">No friends match that search.</p>}
             </section>
-          </> : <section className="nexora-friend-section"><h3>Incoming requests <span>{friendRequests.filter(r => r.friend_id === session.user.id).length}</span></h3>
+          </> : friendsTab === 'activity' ? <section className="nexora-friends-activity-feed">
+            <div className="nexora-friends-activity-heading">
+              <div><span className="nexora-eyebrow">YOUR PEOPLE</span><h2>Friends Activity</h2><p>See what your friends are doing on Nexora right now.</p></div>
+              <span className="nexora-friends-activity-count">{friends.filter(id => onlineIds.has(id)).length} online</span>
+            </div>
+            <div className="nexora-friends-activity-filters" role="group" aria-label="Filter friends activity">
+              <button type="button" className={friendsActivityFilter === 'all' ? 'active' : ''} aria-pressed={friendsActivityFilter === 'all'} onClick={() => setFriendsActivityFilter('all')}>All activity</button>
+              <button type="button" className={friendsActivityFilter === 'playing' ? 'active' : ''} aria-pressed={friendsActivityFilter === 'playing'} onClick={() => setFriendsActivityFilter('playing')}>Playing</button>
+              <button type="button" className={friendsActivityFilter === 'status' ? 'active' : ''} aria-pressed={friendsActivityFilter === 'status'} onClick={() => setFriendsActivityFilter('status')}>Status updates</button>
+            </div>
+            {(() => {
+              const activityItems = friends.map(id => {
+                const member = allMembers.find(item => item.id === id);
+                const presence = onlineMembers.find(item => item.user_id === id);
+                if (!member || !onlineIds.has(id)) return null;
+                return { id, member, presence, game: presence?.game_activity || null, customStatus: member.custom_status?.trim() || '' };
+              }).filter(Boolean).filter(item => {
+                if (friendsActivityFilter === 'playing') return Boolean(item.game?.name);
+                if (friendsActivityFilter === 'status') return Boolean(item.customStatus);
+                return true;
+              }).sort((a, b) => Number(Boolean(b.game?.name)) - Number(Boolean(a.game?.name)) || getFriendDisplayName(a.member).localeCompare(getFriendDisplayName(b.member)));
+              return activityItems.length ? <div className="nexora-friends-activity-list">
+                {activityItems.map(item => <article className="nexora-friends-activity-item" key={item.id}>
+                  <button type="button" className="nexora-friends-activity-person" onClick={() => openMemberProfilePreview(item.member)} title={`View ${getFriendDisplayName(item.member)}'s profile`}>
+                    <span className="nexora-friends-activity-avatar"><Avatar name={getFriendDisplayName(item.member)} url={item.member.avatar_url}/><i/></span>
+                    <span><strong>{getFriendDisplayName(item.member)}</strong><small>{userTagLabel(item.member.user_tag)} · Online</small></span>
+                  </button>
+                  <div className="nexora-friends-activity-detail">
+                    {item.game?.name ? <><span className="nexora-friends-activity-type"><Gamepad2 size={13}/> PLAYING NOW</span><GameActivityCard activity={item.game}/></> : item.customStatus ? <><span className="nexora-friends-activity-type"><Activity size={13}/> CUSTOM STATUS</span><p>{item.customStatus}</p></> : <><span className="nexora-friends-activity-type"><Activity size={13}/> ONLINE</span><p>Available on Nexora</p></>}
+                  </div>
+                  <button type="button" className="nexora-friends-activity-message" onClick={() => openDirectMessage(item.id)}><MessageCircle size={15}/> Message</button>
+                </article>)}
+              </div> : <div className="nexora-friends-activity-empty">
+                <Activity size={30}/>
+                <strong>{friendsActivityFilter === 'playing' ? 'No friends are playing right now' : friendsActivityFilter === 'status' ? 'No friends have a custom status' : 'No friends are online right now'}</strong>
+                <span>Live activity appears here when your friends come online or start a supported game.</span>
+                {friendsActivityFilter !== 'all' && <button type="button" onClick={() => setFriendsActivityFilter('all')}>Show all activity</button>}
+              </div>;
+            })()}
+          </section> : <section className="nexora-friend-section"><h3>Incoming requests <span>{friendRequests.filter(r => r.friend_id === session.user.id).length}</span></h3>
             {friendRequests.filter(r => r.friend_id === session.user.id).map(request => { const member = allMembers.find(m => m.id === request.user_id); return <div className="nexora-friend-row" key={request.id}><Avatar name={member?.display_name} url={member?.avatar_url}/><div className="nexora-friend-person"><strong>{member?.display_name || 'Nexora member'}</strong><small>{userTagLabel(member?.user_tag)} · Wants to be your friend</small></div><button onClick={() => respondFriendRequest(request.id, 'accepted')}>Accept</button><button className="secondary" onClick={() => respondFriendRequest(request.id, 'declined')}>Decline</button></div>})}
             {!friendRequests.some(r => r.friend_id === session.user.id) && <p className="nexora-friends-empty">No incoming requests.</p>}
             <div className="nexora-pending-divider"/><h3>Sent requests <span>{friendRequests.filter(r => r.user_id === session.user.id).length}</span></h3>
