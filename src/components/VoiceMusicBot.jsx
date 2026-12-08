@@ -179,8 +179,8 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
       const rawUrl = args.join(' ').trim()
       let url
       try { url = new URL(rawUrl) } catch { setError('Use /play followed by a direct HTTPS audio URL.'); return }
-      if (url.protocol !== 'https:' || /(^|\.)(youtube\.com|youtu\.be)$/i.test(url.hostname)) {
-        setError('YouTube links are not supported. Use a direct HTTPS audio URL that you have permission to play.')
+      if (url.protocol !== 'https:' || /(^|\.)(youtube\.com|youtu\.be)$/i.test(url.hostname) || !/\.(mp3|m4a|aac|ogg|oga|wav|flac|webm)$/i.test(url.pathname)) {
+        setError('Use a direct HTTPS audio file URL (MP3, M4A, AAC, OGG, WAV, FLAC or WebM). YouTube and regular webpage links are not supported.')
         return
       }
       const track = { url: url.href, title: getTrackTitle(url.href) }
