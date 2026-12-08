@@ -5359,6 +5359,12 @@ export default function App() {
     supabase.rpc('nexora_claim_daily_xp').then(({ error }) => { if (!error) refreshMemberProgress() }).catch(() => {})
   }, [session?.user?.id])
 
+  // Refresh badge awards whenever a profile is opened so recently granted badges
+  // are visible immediately, even if the profile was already mounted.
+  useEffect(() => {
+    if (session?.user?.id && selectedProfile?.id) refreshMemberProgress()
+  }, [session?.user?.id, selectedProfile?.id])
+
   async function loadAdminAnalytics() {
     if (!session || !['owner', 'admin', 'moderator'].includes(userRole)) return
     setAdminAnalyticsLoading(true)
