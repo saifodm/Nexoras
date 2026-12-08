@@ -1996,13 +1996,13 @@ export default function App() {
   async function saveDmMessageEdit(message) {
     const content = dmEditDraft.trim()
     if (!content || !message || message.sender_id !== session.user.id) return
-    const { data, error } = await supabase.from('dm_messages')
-      .update({ content, edited_at: new Date().toISOString() })
+    const editedAt = new Date().toISOString()
+    const { error } = await supabase.from('dm_messages')
+      .update({ content, edited_at: editedAt })
       .eq('id', message.id)
-      .select('id, conversation_id, sender_id, content, created_at, edited_at, reply_to_id')
-      .single()
+      .eq('sender_id', session.user.id)
     if (error) { setNotice(`Could not edit message: ${error.message}`); return }
-    setDmMessages(previous => previous.map(item => item.id === message.id ? { ...item, ...data } : item))
+    setDmMessages(previous => previous.map(item => item.id === message.id ? { ...item, content, edited_at: editedAt } : item))
     setDmEditingId('')
     setDmEditDraft('')
   }
@@ -2252,14 +2252,12 @@ export default function App() {
   async function saveChannelMessageEdit(message) {
     const content = channelEditDraft.trim()
     if (!content || !message || message.user_id !== session.user.id) return
-    const { data, error } = await supabase.from('messages')
+    const { error } = await supabase.from('messages')
       .update({ content })
       .eq('id', message.id)
       .eq('user_id', session.user.id)
-      .select('id, channel_id, user_id, content, created_at, reply_to_id')
-      .single()
     if (error) { setNotice(`Could not edit message: ${error.message}`); return }
-    setMessages(previous => previous.map(item => item.id === message.id ? { ...item, ...data } : item))
+    setMessages(previous => previous.map(item => item.id === message.id ? { ...item, content } : item))
     setChannelEditingId('')
     setChannelEditDraft('')
   }
