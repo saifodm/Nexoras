@@ -6,7 +6,7 @@ const EMPTY_STATE = { current: null, queue: [], status: 'idle', offset: 0 }
 function getTrackTitle(url) {
   try {
     const name = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() || 'Audio stream')
-    return name.replace(/\\.(mp3|m4a|aac|ogg|oga|wav|flac|webm)$/i, '').replace(/[-_]+/g, ' ') || 'Audio stream'
+    return name.replace(/\.(mp3|m4a|aac|ogg|oga|wav|flac|webm)$/i, '').replace(/[-_]+/g, ' ') || 'Audio stream'
   } catch {
     return 'Audio stream'
   }
@@ -146,7 +146,7 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
       setError('Join this voice channel first. The music player cannot start outside your voice room.')
       return
     }
-    const [rawAction, ...args] = value.split(/\\s+/)
+    const [rawAction, ...args] = value.split(/\s+/)
     const action = rawAction.toLowerCase()
     const current = stateRef.current
     setError('')
@@ -155,7 +155,7 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
       const rawUrl = args.join(' ').trim()
       let url
       try { url = new URL(rawUrl) } catch { setError('Use /play followed by a direct HTTPS audio URL.'); return }
-      if (url.protocol !== 'https:' || /(^|\\.)((youtube\\.com)|(youtu\\.be)|(music\\.youtube\\.com)$/i.test(url.hostname)) {
+      if (url.protocol !== 'https:' || /(^|\.)(youtube\.com|youtu\.be)$/i.test(url.hostname)) {
         setError('YouTube links are not supported. Use a direct HTTPS audio URL that you have permission to play.')
         return
       }
