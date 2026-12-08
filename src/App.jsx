@@ -2009,8 +2009,16 @@ export default function App() {
 
   async function deleteDmMessage(message) {
     if (!message || message.sender_id !== session.user.id) return
-    const { error } = await supabase.from('dm_messages').delete().eq('id', message.id)
+    const { data: deletedRows, error } = await supabase.from('dm_messages')
+      .delete()
+      .eq('id', message.id)
+      .eq('sender_id', session.user.id)
+      .select('id')
     if (error) { setNotice(`Could not delete message: ${error.message}`); return }
+    if (!deletedRows?.some(row => row.id === message.id)) {
+      setNotice('Message was not deleted. Check your DM permissions or delete policy.')
+      return
+    }
     setDmMessages(previous => previous.filter(item => item.id !== message.id))
     setDmPins(previous => previous.filter(pin => pin.message_id !== message.id))
     if (dmReplyTo?.id === message.id) setDmReplyTo(null)
@@ -2264,8 +2272,16 @@ export default function App() {
 
   async function deleteChannelMessage(message) {
     if (!message || message.user_id !== session.user.id) return
-    const { error } = await supabase.from('messages').delete().eq('id', message.id).eq('user_id', session.user.id)
+    const { data: deletedRows, error } = await supabase.from('messages')
+      .delete()
+      .eq('id', message.id)
+      .eq('user_id', session.user.id)
+      .select('id')
     if (error) { setNotice(`Could not delete message: ${error.message}`); return }
+    if (!deletedRows?.some(row => row.id === message.id)) {
+      setNotice('Message was not deleted. Check your server permissions or message delete policy.')
+      return
+    }
     setMessages(previous => previous.filter(item => item.id !== message.id))
     if (channelReplyTo?.id === message.id) setChannelReplyTo(null)
     setChannelMessageMenu(null)
