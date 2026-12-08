@@ -8,7 +8,7 @@ function Avatar({ member }) {
 }
 
 export default function NexoraSocialDiscovery({
-  supabase, userId, profile, allMembers = [], friends = [], friendRequests = [],
+  supabase, userId, profile, allMembers = [], communitiesJoined = [], friends = [], friendRequests = [],
   blockedUserIds = [], onOpenProfile = () => {}, onSendFriendRequest = () => {},
   onJoinedCommunity = () => {}, onNotice = () => {}
 }) {
@@ -52,7 +52,7 @@ export default function NexoraSocialDiscovery({
 
   useEffect(() => { if (userId) loadDiscovery() }, [userId])
 
-  const joinedIds = useMemo(() => new Set(([]).concat()), [])
+  const joinedIds = useMemo(() => new Set(communitiesJoined.map(item => item.id)), [communitiesJoined])
   const filteredCommunities = useMemo(() => {
     const term = query.trim().toLowerCase()
     return communities.filter(item => !term || [item.name, item.description, ...(item.discovery_tags || [])].join(' ').toLowerCase().includes(term))
@@ -114,7 +114,7 @@ export default function NexoraSocialDiscovery({
     {loading ? <div className="nexora-discovery-empty"><RefreshCw size={20}/> Loading discovery…</div> : tab === 'communities' ? <>
       <div className="nexora-discovery-section-heading"><div><h2>Discover communities</h2><p>Only communities whose owners opted in appear here.</p></div><span>{filteredCommunities.length} FOUND</span></div>
       <div className="nexora-discovery-community-grid">{filteredCommunities.map(community => {
-        const alreadyJoined = (window.__nexoraJoinedCommunityIds || []).includes(community.id)
+        const alreadyJoined = joinedIds.has(community.id)
         return <article className="nexora-discovery-community-card" key={community.id}>
           <div className="nexora-discovery-community-banner" style={community.banner_url ? { backgroundImage: 'url("' + community.banner_url + '")' } : undefined}>
             <span className="nexora-discovery-community-icon">{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'N').slice(0,1).toUpperCase()}</span>
