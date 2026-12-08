@@ -1057,7 +1057,7 @@ export default function App() {
         return
       }
       const { data, error } = await supabase.from('communities')
-        .select('id, name, icon_url, server_tag, server_tag_icon_url, is_public')
+        .select('id, name, description, icon_url, banner_url, created_at, server_tag, server_tag_icon_url, is_public')
         .in('id', ids)
         .not('server_tag', 'is', null)
         .order('name', { ascending: true })
@@ -1087,6 +1087,11 @@ export default function App() {
         id: row.community_id,
         name: row.community_name,
         icon_url: row.icon_url,
+        description: row.community_description,
+        banner_url: row.banner_url,
+        created_at: row.community_created_at,
+        member_count: row.member_count,
+        featured: row.featured,
         server_tag: row.server_tag,
         server_tag_icon_url: row.server_tag_icon_url,
         is_public: row.is_public
@@ -8123,7 +8128,21 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </form>
       </div>
     )}
-    {profileServerTagPreview && <div className="nexora-server-tag-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setProfileServerTagPreview(null) }}><section className="nexora-server-tag-popover"><button type="button" className="nexora-server-tag-close" onClick={() => setProfileServerTagPreview(null)}>×</button><div className="nexora-server-tag-server-icon">{profileServerTagPreview.icon_url ? <img src={profileServerTagPreview.icon_url} alt=""/> : (profileServerTagPreview.name || 'S').slice(0,1)}</div><h3>{profileServerTagPreview.is_public === false ? 'Private Server' : profileServerTagPreview.name}</h3><span className="nexora-server-tag-code"><ServerTagGlyph name={SERVER_TAG_GLYPHS.some(icon => icon.value === profileServerTagPreview.server_tag_icon_url) ? profileServerTagPreview.server_tag_icon_url : 'nova'} size={14}/> {profileServerTagPreview.server_tag}</span>{profileServerTagPreview.is_public === false ? <p className="nexora-server-tag-private">Private Server</p> : <button type="button" onClick={joinCommunityFromProfileTag}>{communities.some(item => item.id === profileServerTagPreview.id) ? 'Open Server' : 'Join Server'}</button>}</section></div>}
+    {profileServerTagPreview && <div className="nexora-server-tag-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setProfileServerTagPreview(null) }}><section className="nexora-server-tag-popover nexora-profile-tag-preview-card" role="dialog" aria-modal="true" aria-label="Server tag preview">
+      <button type="button" className="nexora-server-tag-close" aria-label="Close preview" onClick={() => setProfileServerTagPreview(null)}>×</button>
+      {profileServerTagPreview.is_public === false ? <div className="nexora-profile-tag-private-view"><div className="nexora-server-tag-server-icon">🔒</div><h3>Private Server</h3><span className="nexora-server-tag-code"><ServerTagGlyph name={SERVER_TAG_GLYPHS.some(icon => icon.value === profileServerTagPreview.server_tag_icon_url) ? profileServerTagPreview.server_tag_icon_url : 'nova'} size={14}/> {profileServerTagPreview.server_tag}</span><p className="nexora-server-tag-private">Private Server</p></div> : <>
+        <div className="nexora-profile-tag-banner" style={profileServerTagPreview.banner_url ? { backgroundImage: 'url("' + profileServerTagPreview.banner_url + '")' } : undefined}>
+          <div className="nexora-profile-tag-large-icon">{profileServerTagPreview.icon_url ? <img src={profileServerTagPreview.icon_url} alt=""/> : (profileServerTagPreview.name || 'S').slice(0,1).toUpperCase()}</div>
+        </div>
+        <div className="nexora-profile-tag-content">
+          <div className="nexora-profile-tag-heading"><h3>{profileServerTagPreview.name}</h3>{profileServerTagPreview.featured && <span><Sparkles size={11}/> FEATURED</span>}</div>
+          <div className="nexora-profile-tag-stats"><span><span className="nexora-profile-tag-online-dot"/> Public Server</span><span><Users size={13}/>{Number(profileServerTagPreview.member_count || 0).toLocaleString()} Members</span><span>Est. {profileServerTagPreview.created_at ? new Date(profileServerTagPreview.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : 'Nexora'}</span></div>
+          <p className="nexora-profile-tag-description">{profileServerTagPreview.description || 'A Nexora community.'}</p>
+          <div className="nexora-profile-tag-code-row"><span className="nexora-server-tag-code"><ServerTagGlyph name={SERVER_TAG_GLYPHS.some(icon => icon.value === profileServerTagPreview.server_tag_icon_url) ? profileServerTagPreview.server_tag_icon_url : 'nova'} size={14}/> {profileServerTagPreview.server_tag}</span></div>
+          <button type="button" className="nexora-profile-tag-join" onClick={joinCommunityFromProfileTag}>{communities.some(item => item.id === profileServerTagPreview.id) ? 'Go to Server' : 'Go to Server'}</button>
+        </div>
+      </>}
+    </section></div>}
     {serverTagPreview && communityServerTag?.server_tag && <div className="nexora-server-tag-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setServerTagPreview(false) }}><section className="nexora-server-tag-popover"><button type="button" className="nexora-server-tag-close" onClick={() => setServerTagPreview(false)}>×</button><div className="nexora-server-tag-server-icon">{activeCommunity?.icon_url ? <img src={activeCommunity.icon_url} alt=""/> : (activeCommunity?.name || 'S').slice(0,1)}</div><h3>{activeCommunity?.name}</h3><span className="nexora-server-tag-code">{communityServerTag.server_tag}</span>{communityServerTag.is_public === false ? <p className="nexora-server-tag-private">Private Server</p> : <button type="button" onClick={joinCommunityFromServerTag}>Join Server</button>}</section></div>}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}
     {serverInviteModalOpen && activeCommunity && <div className="modal-backdrop nexora-server-invite-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setServerInviteModalOpen(false) }}>
