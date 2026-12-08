@@ -13,6 +13,7 @@ import VoiceMusicBot from './components/VoiceMusicBot'
 import PremiumMarketplace from './components/PremiumMarketplace'
 import PremiumMediaGallery from './components/PremiumMediaGallery'
 import NexoraAdminControlCenter from './components/NexoraAdminControlCenter'
+import NexoraSupportCenter from './components/NexoraSupportCenter'
 import FormattedComposerInput from './components/FormattedComposerInput'
 import { extractCommunityAssetArchive } from './utils/communityAssetArchive'
 import ChannelSettingsModal from './components/ChannelSettingsModal'
@@ -6261,9 +6262,10 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" className={userSettingsTab === 'voice' ? 'active' : ''} onClick={() => setUserSettingsTab('voice')}><Mic size={15}/> Voice &amp; Video</button>
               <button type="button" disabled><Zap size={15}/> Advanced <small>Coming soon</small></button>
             </div>
+            <div className="nexora-user-settings-group"><span>HELP & SUPPORT</span><button type="button" className={userSettingsTab === 'support' ? 'active' : ''} onClick={() => setUserSettingsTab('support')}><LifeBuoy size={15}/> Support Center</button></div>
             <div className="nexora-voice-settings-nav-note">Voice settings are saved on this device.</div>
           </aside>
-          {userSettingsTab === 'media-gallery' ? <PremiumMediaGallery supabase={supabase} userId={session.user.id} isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax}/> : userSettingsTab === 'marketplace' ? <PremiumMarketplace isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax} appearanceSettings={appearanceSettings} updateAppearance={updateAppearance} onNotice={setNotice}/> : userSettingsTab === 'appearance' ? <section className="nexora-voice-settings-content nexora-appearance-settings-content">
+          {userSettingsTab === 'support' ? <NexoraSupportCenter supabase={supabase} userId={session.user.id} userRole={userRole} onNotice={setNotice}/> : userSettingsTab === 'media-gallery' ? <PremiumMediaGallery supabase={supabase} userId={session.user.id} isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax}/> : userSettingsTab === 'marketplace' ? <PremiumMarketplace isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax} appearanceSettings={appearanceSettings} updateAppearance={updateAppearance} onNotice={setNotice}/> : userSettingsTab === 'appearance' ? <section className="nexora-voice-settings-content nexora-appearance-settings-content">
             <div className="nexora-voice-settings-heading"><span>APP SETTINGS</span><h1>Appearance</h1><p>Make Nexora feel like yours. Your choices are saved on this device.</p></div>
             <section className="nexora-audio-card nexora-appearance-card">
               <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Sparkles size={19}/></span><div><h2>Choose a theme</h2><p>Switch the overall look of the Nexora desktop app.</p></div></div>
@@ -6946,6 +6948,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <aside className="nexora-admin-nav">
               <span className="nexora-admin-nav-label">MANAGEMENT</span>
               <button className={adminTab === 'control' ? 'active' : ''} onClick={() => setAdminTab('control')}><Activity size={17}/> Control Center</button>
+              <button className={adminTab === 'support' ? 'active' : ''} onClick={() => setAdminTab('support')}><LifeBuoy size={17}/> Support & Features</button>
               <button className={adminTab === 'overview' ? 'active' : ''} onClick={() => setAdminTab('overview')}><Activity size={17}/> Overview</button>
               <button className={adminTab === 'communities' ? 'active' : ''} onClick={() => setAdminTab('communities')}><MessageCircle size={17}/> Communities</button>
               <button className={adminTab === 'members' ? 'active' : ''} onClick={() => setAdminTab('members')}><Users size={17}/> Members</button>
@@ -6964,7 +6967,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </aside>
 
             <main className="nexora-admin-main">
-              {adminTab === 'control' ? <NexoraAdminControlCenter supabase={supabase} allMembers={allMembers} onlineCount={onlineCount} adminRoles={adminRoles} adminAnalytics={adminAnalytics}/> : adminTab === 'overview' ? <>
+              {adminTab === 'support' ? <NexoraSupportCenter supabase={supabase} userId={session?.user?.id} userRole={userRole} isAdminView onNotice={setNotice}/> :              {adminTab === 'control' ? <NexoraAdminControlCenter supabase={supabase} allMembers={allMembers} onlineCount={onlineCount} adminRoles={adminRoles} adminAnalytics={adminAnalytics}/> : adminTab === 'overview' ? <>
                 <div className="nexora-admin-section-heading">
                   <div><span>OVERVIEW</span><h2>Dashboard</h2><p>Here's what's happening across Nexora.</p></div>
                   <div className="nexora-admin-live-pill"><i/> Live overview</div>
