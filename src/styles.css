@@ -8932,3 +8932,13 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
 .nexora-bot-profile-commands code { flex:0 0 auto; color:var(--nx-accent,#9b91ff); font-size:12px; font-weight:750; }
 .nexora-bot-profile-commands span { color:var(--nx-muted,#b5bac1); font-size:11px; line-height:1.45; }
 .nexora-bot-profile-note { margin:16px 0 0; padding:10px 12px; border-radius:8px; color:var(--nx-muted,#b5bac1); background:var(--nx-surface-1,rgba(255,255,255,.035)); font-size:11px; line-height:1.5; }
+
+.nexora-server-roster-bot .nexora-server-roster-avatar > .nexora-server-bot-avatar {
+  width:34px; height:34px; flex:0 0 34px; border-radius:11px;
+}
+.nexora-server-roster-bot .nexora-server-roster-identity strong {
+  display:flex; align-items:center; gap:6px;
+}
+.nexora-server-roster-bot .nexora-server-roster-identity small {
+  color:var(--nx-muted,#aeb2b9); font-size:10px;
+}
