@@ -3,11 +3,34 @@ alter table public.communities
   add column if not exists is_discoverable boolean not null default false,
   add column if not exists discovery_tags text[] not null default '{}';
 
-alter table public.communities enable row level security;
-drop policy if exists "Authenticated users can discover public Nexora communities" on public.communities;
-create policy "Authenticated users can discover public Nexora communities"
-  on public.communities for select to authenticated
-  using (is_discoverable = true);
+-- Expose only curated public community fields through a narrow RPC. Do not
+-- broaden the communities table SELECT policy because the app's server rail
+-- reads that table as the user's joined-community list.
+create or replace function public.nexora_get_discoverable_communities()
+returns table (
+  id uuid,
+  name text,
+  description text,
+  icon_url text,
+  banner_url text,
+  owner_id uuid,
+  created_at timestamptz,
+  discovery_tags text[]
+)
+language sql
+security definer
+set search_path = public
+as $
+  select c.id, c.name, c.description, c.icon_url, c.banner_url,
+         c.owner_id, c.created_at, c.discovery_tags
+  from public.communities c
+  where c.is_discoverable = true
+  order by c.created_at desc
+  limit 100;
+$;
+
+revoke all on function public.nexora_get_discoverable_communities() from public;
+grant execute on function public.nexora_get_discoverable_communities() to authenticated;
 
 create table if not exists public.nexora_discovery_profiles (
   user_id uuid primary key references public.profiles(id) on delete cascade,
