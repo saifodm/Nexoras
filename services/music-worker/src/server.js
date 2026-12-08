@@ -150,16 +150,42 @@ function stopAudio(room, reason = 'requested') {
   if (room.audioTimer) clearInterval(room.audioTimer)
   room.audioTimer = null
   room.audioFinished = false
-  room.audioBuffer = Buffer.alloc(0)
+  room.audioChunks = []
+  room.audioBufferBytes = 0
+  room.audioChunkOffset = 0
 }
 
 const AUDIO_FRAME_BYTES = 480 * 2 * 2
 const AUDIO_FRAME_INTERVAL_MS = 10
+const AUDIO_BUFFER_HIGH_WATER_BYTES = 384000
+const AUDIO_BUFFER_LOW_WATER_BYTES = 96000
+
+function takeAudioFrame(room) {
+  if (room.audioBufferBytes < AUDIO_FRAME_BYTES) return null
+
+  const frame = Buffer.allocUnsafe(AUDIO_FRAME_BYTES)
+  let written = 0
+  while (written < AUDIO_FRAME_BYTES && room.audioChunks.length) {
+    const chunk = room.audioChunks[0]
+    const available = chunk.length - room.audioChunkOffset
+    const take = Math.min(available, AUDIO_FRAME_BYTES - written)
+    chunk.copy(frame, written, room.audioChunkOffset, room.audioChunkOffset + take)
+    written += take
+    room.audioChunkOffset += take
+    room.audioBufferBytes -= take
+
+    if (room.audioChunkOffset >= chunk.length) {
+      room.audioChunks.shift()
+      room.audioChunkOffset = 0
+    }
+  }
+
+  return written === AUDIO_FRAME_BYTES ? frame : null
+}
 
 function sendNextAudioFrame(room) {
-  if (room.audioBuffer.length >= AUDIO_FRAME_BYTES) {
-    const frame = room.audioBuffer.subarray(0, AUDIO_FRAME_BYTES)
-    room.audioBuffer = room.audioBuffer.subarray(AUDIO_FRAME_BYTES)
+  const frame = takeAudioFrame(room)
+  if (frame) {
     const samples = new Int16Array(AUDIO_FRAME_BYTES / 2)
     for (let i = 0; i < samples.length; i++) samples[i] = frame.readInt16LE(i * 2)
     for (const peer of room.peers.values()) {
@@ -175,6 +201,10 @@ function sendNextAudioFrame(room) {
         log('Audio frame error', room.id, error.message)
       }
     }
+
+    if (room.ffmpeg?.stdout?.isPaused() && room.audioBufferBytes <= AUDIO_BUFFER_LOW_WATER_BYTES) {
+      room.ffmpeg.stdout.resume()
+    }
     return
   }
 
@@ -182,14 +212,25 @@ function sendNextAudioFrame(room) {
     if (room.audioTimer) clearInterval(room.audioTimer)
     room.audioTimer = null
     room.audioFinished = false
-    room.audioBuffer = Buffer.alloc(0)
+    room.audioChunks = []
+    room.audioBufferBytes = 0
+    room.audioChunkOffset = 0
     log('Audio playback frames drained', room.id)
     advanceQueue(room).catch(error => log('Queue advance failed', room.id, error.message))
   }
 }
 
 function feedAudio(room, chunk) {
-  room.audioBuffer = Buffer.concat([room.audioBuffer, chunk])
+  room.audioChunks.push(chunk)
+  room.audioBufferBytes += chunk.length
+
+  // Keep the worker's decoded-audio queue bounded. Buffer.concat() on every
+  // FFmpeg chunk repeatedly copied the entire backlog and caused avoidable CPU
+  // work while long tracks were being decoded.
+  if (room.audioBufferBytes >= AUDIO_BUFFER_HIGH_WATER_BYTES) {
+    room.ffmpeg?.stdout?.pause()
+  }
+
   if (!room.audioTimer) {
     room.audioTimer = setInterval(
       () => sendNextAudioFrame(room),
@@ -388,7 +429,7 @@ async function joinRoom(roomId, communityId) {
   const channel = supabase.channel('nexora-voice:' + roomId, {
     config: { private: true, presence: { key: BOT_USER_ID }, broadcast: { self: false } }
   })
-  const room = { id: roomId, communityId, channel, peers: new Map(), ffmpeg: null, ffmpegController: null, audioBuffer: Buffer.alloc(0), audioTimer: null, audioFinished: false, botTracked: false, presenceSyncRunning: false }
+  const room = { id: roomId, communityId, channel, peers: new Map(), ffmpeg: null, ffmpegController: null, audioChunks: [], audioBufferBytes: 0, audioChunkOffset: 0, audioTimer: null, audioFinished: false, botTracked: false, presenceSyncRunning: false }
   rooms.set(roomId, room)
   channel.on('broadcast', { event: 'webrtc-signal' }, ({ payload }) => handleSignal(room, payload))
   channel.on('broadcast', { event: 'music-command' }, ({ payload }) => {
