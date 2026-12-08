@@ -5,7 +5,7 @@ const METRICS = [
   { key: 'profiles', label: 'Registered members', icon: Users },
   { key: 'communities', label: 'Communities', icon: MessageCircle },
   { key: 'messages', label: 'Messages', icon: Activity },
-  { key: 'memberships', label: 'Premium memberships', icon: Crown }
+  { key: 'memberships', label: 'Membership records', icon: Crown }
 ]
 
 function StatCard({ metric, value, loading }) {
