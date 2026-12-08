@@ -150,6 +150,39 @@ function Avatar({ name, url, className = '', decoration = 'none', seed = '' }) {
   )
 }
 
+
+const PROFILE_GAME_ARTWORK = {
+  valorant: 'https://raw.githubusercontent.com/klimentsii/games-icons/main/icons/valorant.svg',
+  fortnite: 'https://raw.githubusercontent.com/klimentsii/games-icons/main/icons/fortnite.svg',
+  minecraft: 'https://raw.githubusercontent.com/klimentsii/games-icons/main/icons/minecraft.svg',
+  roblox: 'https://raw.githubusercontent.com/klimentsii/games-icons/main/icons/roblox.svg',
+  'league of legends': 'https://raw.githubusercontent.com/klimentsii/games-icons/main/icons/lol.svg',
+  'among us': 'https://raw.githubusercontent.com/klimentsii/games-icons/main/icons/among-us.svg',
+  'clash royale': 'https://raw.githubusercontent.com/klimentsii/games-icons/main/icons/clash-royale.svg',
+  'world of warcraft': 'https://raw.githubusercontent.com/klimentsii/games-icons/main/icons/wow.svg'
+}
+
+function getProfileGameArtwork(game) {
+  const normalized = String(game || '').trim().toLowerCase().replace(/\s+/g, ' ')
+  return PROFILE_GAME_ARTWORK[normalized] || ''
+}
+
+function ProfileGameCard({ game, featured = false }) {
+  const [imageFailed, setImageFailed] = useState(false)
+  const artwork = getProfileGameArtwork(game)
+  return (
+    <div className={`nexora-profile-game-card ${featured ? 'is-featured' : ''}`}>
+      <div className="nexora-profile-game-art">
+        {artwork && !imageFailed
+          ? <img src={artwork} alt="" loading="lazy" onError={() => setImageFailed(true)} />
+          : <Gamepad2 size={featured ? 30 : 22}/>}
+      </div>
+      <strong>{game}</strong>
+      {featured && <span>FEATURED GAME</span>}
+    </div>
+  )
+}
+
 function GameActivityCard({ activity }) {
   const [now, setNow] = useState(Date.now())
   const [failedArtworkUrl, setFailedArtworkUrl] = useState('')
@@ -6221,7 +6254,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                       if (section === 'about') return <div className="nexora-profile-section" key="about"><h3>ABOUT ME</h3><p className="nexora-profile-about">{editAboutMe.trim() || 'Part of the Nexora community.'}</p></div>
                       if (section === 'games') {
                         const games = editFavoriteGames.split(',').map(game => game.trim()).filter(Boolean).slice(0, 5)
-                        return games.length > 0 ? <div className="nexora-profile-section" key="games"><h3>FAVORITE GAMES</h3>{editFeaturedGame && games.includes(editFeaturedGame) && <div className="nexora-profile-featured-game"><span>★ FEATURED GAME</span><strong>{editFeaturedGame}</strong></div>}<div className="nexora-profile-showcase-tags">{games.map(game => <span key={game}>{game}</span>)}</div></div> : null
+                        return games.length > 0 ? <div className="nexora-profile-section" key="games"><h3>FAVORITE GAMES</h3><div className="nexora-profile-game-grid">{editFeaturedGame && games.includes(editFeaturedGame) && <ProfileGameCard game={editFeaturedGame} featured/>}{games.filter(game => game !== editFeaturedGame).map(game => <ProfileGameCard key={game} game={game}/>)}</div></div> : null
                       }
                       if (section === 'activities') {
                         const activities = editFavoriteActivities.split(',').map(activity => activity.trim()).filter(Boolean).slice(0, 5)
@@ -7216,7 +7249,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             )}
             {(selectedProfile.profile_showcase?.section_order || ['about', 'games', 'activities']).map(section => {
               if (section === 'about') return <div className="nexora-profile-section" key="about"><h3>ABOUT ME</h3><p className="nexora-profile-about">{selectedProfile.about_me || 'Part of the Nexora community.'}</p></div>
-              if (section === 'games' && (selectedProfile.profile_showcase?.games || []).length > 0) return <div className="nexora-profile-section" key="games"><h3>FAVORITE GAMES</h3>{selectedProfile.profile_showcase?.featured_game && selectedProfile.profile_showcase.games.includes(selectedProfile.profile_showcase.featured_game) && <div className="nexora-profile-featured-game"><span>★ FEATURED GAME</span><strong>{selectedProfile.profile_showcase.featured_game}</strong></div>}<div className="nexora-profile-showcase-tags">{selectedProfile.profile_showcase.games.map(game => <span key={game}>{game}</span>)}</div></div>
+              if (section === 'games' && (selectedProfile.profile_showcase?.games || []).length > 0) return <div className="nexora-profile-section" key="games"><h3>FAVORITE GAMES</h3><div className="nexora-profile-game-grid">{selectedProfile.profile_showcase?.featured_game && selectedProfile.profile_showcase.games.includes(selectedProfile.profile_showcase.featured_game) && <ProfileGameCard game={selectedProfile.profile_showcase.featured_game} featured/>}{selectedProfile.profile_showcase.games.filter(game => game !== selectedProfile.profile_showcase?.featured_game).map(game => <ProfileGameCard key={game} game={game}/>)}</div></div>
               if (section === 'activities' && (selectedProfile.profile_showcase?.activities || []).length > 0) return <div className="nexora-profile-section" key="activities"><h3>FAVORITE ACTIVITIES</h3><div className="nexora-profile-showcase-tags">{selectedProfile.profile_showcase.activities.map(activity => <span key={activity}>{activity}</span>)}</div></div>
               return null
             })}
