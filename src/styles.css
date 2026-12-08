@@ -7929,3 +7929,21 @@ body { font-size: 13px; }
   .nexora-profile-card .nexora-profile-main,
   .nexora-profile-card .nexora-profile-section { animation: none !important; }
 }
+
+/* Rich Presence — surface live game activity in member lists */
+.nexora-roster-game-activity {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: #a99af5;
+  font-size: 10px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nexora-activity-card > div > small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
