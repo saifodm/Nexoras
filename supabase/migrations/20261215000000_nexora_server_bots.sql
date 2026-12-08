@@ -37,6 +37,8 @@ CREATE INDEX IF NOT EXISTS community_bots_community_idx
 
 ALTER TABLE public.nexora_bot_catalog ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.community_bots ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.nexora_bot_catalog TO authenticated;
+GRANT SELECT ON public.community_bots TO authenticated;
 
 DROP POLICY IF EXISTS "Authenticated users can view official bot catalog" ON public.nexora_bot_catalog;
 CREATE POLICY "Authenticated users can view official bot catalog"
