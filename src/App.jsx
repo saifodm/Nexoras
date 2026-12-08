@@ -12,6 +12,7 @@ import ScreenSharePanel from './components/ScreenSharePanel'
 import VoiceMusicBot from './components/VoiceMusicBot'
 import PremiumMarketplace from './components/PremiumMarketplace'
 import PremiumMediaGallery from './components/PremiumMediaGallery'
+import NexoraAdminControlCenter from './components/NexoraAdminControlCenter'
 import FormattedComposerInput from './components/FormattedComposerInput'
 import { extractCommunityAssetArchive } from './utils/communityAssetArchive'
 import ChannelSettingsModal from './components/ChannelSettingsModal'
@@ -6944,6 +6945,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           <div className="nexora-admin-workspace">
             <aside className="nexora-admin-nav">
               <span className="nexora-admin-nav-label">MANAGEMENT</span>
+              <button className={adminTab === 'control' ? 'active' : ''} onClick={() => setAdminTab('control')}><Activity size={17}/> Control Center</button>
               <button className={adminTab === 'overview' ? 'active' : ''} onClick={() => setAdminTab('overview')}><Activity size={17}/> Overview</button>
               <button className={adminTab === 'communities' ? 'active' : ''} onClick={() => setAdminTab('communities')}><MessageCircle size={17}/> Communities</button>
               <button className={adminTab === 'members' ? 'active' : ''} onClick={() => setAdminTab('members')}><Users size={17}/> Members</button>
@@ -6962,7 +6964,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </aside>
 
             <main className="nexora-admin-main">
-              {adminTab === 'overview' ? <>
+              {adminTab === 'control' ? <NexoraAdminControlCenter supabase={supabase} allMembers={allMembers} onlineCount={onlineCount} adminRoles={adminRoles} adminAnalytics={adminAnalytics}/> : adminTab === 'overview' ? <>
                 <div className="nexora-admin-section-heading">
                   <div><span>OVERVIEW</span><h2>Dashboard</h2><p>Here's what's happening across Nexora.</p></div>
                   <div className="nexora-admin-live-pill"><i/> Live overview</div>
