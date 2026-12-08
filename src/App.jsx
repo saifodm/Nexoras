@@ -6251,6 +6251,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         userId={session.user.id}
         profile={profile}
         allMembers={allMembers}
+        communitiesJoined={communities}
         friends={friends}
         friendRequests={friendRequests}
         blockedUserIds={blockedUsers.map(item => item.blocked_user_id)}
