@@ -8670,3 +8670,86 @@ html[data-nexora-theme] #root > .app-shell :is(
 html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
   outline-color: var(--nx-accent) !important;
 }
+
+
+/* Nexora shared voice-room music player */
+.nexora-music-bot {
+  margin: 0 0 12px;
+  padding: 14px;
+  border: 1px solid var(--nx-border, rgba(255,255,255,.09));
+  border-radius: 12px;
+  background: var(--nx-surface-2, rgba(255,255,255,.035));
+  color: var(--nx-text, inherit);
+}
+.nexora-music-bot-heading,
+.nexora-music-now-playing,
+.nexora-music-queue > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nexora-music-bot-heading > div,
+.nexora-music-now-playing > div:nth-child(2) { min-width: 0; flex: 1; }
+.nexora-music-bot-icon,
+.nexora-music-art {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--nx-accent, #9b8cff);
+  background: color-mix(in srgb, var(--nx-accent, #9b8cff) 14%, transparent);
+}
+.nexora-music-bot-heading strong,
+.nexora-music-now-playing strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
+.nexora-music-bot-heading small,
+.nexora-music-now-playing small,
+.nexora-music-now-playing span { display: block; color: var(--nx-muted, #9696a5); font-size: 11px; }
+.nexora-music-live,
+.nexora-music-idle {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  padding: 4px 7px;
+  border-radius: 20px;
+  background: rgba(130,130,150,.13);
+  color: var(--nx-muted, #9696a5);
+}
+.nexora-music-live { color: #48d597; background: rgba(72,213,151,.12); }
+.nexora-music-connect-note { padding: 12px 0 2px; color: var(--nx-muted, #9696a5); font-size: 12px; }
+.nexora-music-now-playing { margin-top: 14px; }
+.nexora-music-controls { display: flex; gap: 4px; }
+.nexora-music-controls button {
+  width: 29px; height: 29px; display: grid; place-items: center;
+  border: 1px solid var(--nx-border, rgba(255,255,255,.1));
+  border-radius: 8px; color: var(--nx-text, inherit);
+  background: var(--nx-surface, rgba(255,255,255,.04)); cursor: pointer;
+}
+.nexora-music-controls button:hover { color: var(--nx-accent, #9b8cff); border-color: var(--nx-accent, #9b8cff); }
+.nexora-music-enable {
+  width: 100%; margin-top: 12px; padding: 8px 10px; border: 0; border-radius: 8px;
+  color: white; background: var(--nx-accent, #7968df); font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.nexora-music-command { display: flex; gap: 6px; margin-top: 12px; }
+.nexora-music-command input {
+  min-width: 0; flex: 1; height: 34px; padding: 0 9px;
+  border: 1px solid var(--nx-border, rgba(255,255,255,.1)); border-radius: 8px;
+  color: var(--nx-text, inherit); background: var(--nx-surface, rgba(0,0,0,.14)); font-size: 11px;
+}
+.nexora-music-command button {
+  padding: 0 11px; border: 0; border-radius: 8px; color: white;
+  background: var(--nx-accent, #7968df); font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.nexora-music-command button:disabled { opacity: .45; cursor: not-allowed; }
+.nexora-music-command-hints { margin-top: 7px; color: var(--nx-muted, #9292a2); font-size: 10px; line-height: 1.5; }
+.nexora-music-queue { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--nx-border, rgba(255,255,255,.08)); }
+.nexora-music-queue > div { color: var(--nx-muted, #a5a5b3); font-size: 11px; font-weight: 700; }
+.nexora-music-queue > div span { margin-left: auto; }
+.nexora-music-queue p { margin: 7px 0 0; color: var(--nx-text, inherit); font-size: 11px; overflow-wrap: anywhere; }
+.nexora-music-error { display: flex; align-items: flex-start; gap: 6px; margin-top: 9px; color: #f0a36f; font-size: 11px; line-height: 1.4; }
+.nexora-voice-chat-panel .nexora-music-bot { flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .nexora-music-bot { padding: 11px; }
+  .nexora-music-controls { gap: 2px; }
+}
