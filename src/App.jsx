@@ -6006,7 +6006,7 @@ export default function App() {
     if (!activeCommunityId) { setCommunityServerTag(null); return }
     let cancelled = false
     supabase.from('communities').select('server_tag,server_tag_icon_url,is_public').eq('id', activeCommunityId).maybeSingle().then(({ data }) => {
-      if (!cancelled) { setCommunityServerTag(data || null); setServerTagDraft(data?.server_tag || ''); setServerTagIconDraft(data?.server_tag_icon_url || '⭐') }
+      if (!cancelled) { setCommunityServerTag(data || null); setServerTagDraft(data?.server_tag || ''); setServerTagIconDraft(['⭐', '👑', '🛡️', '⚡', '🎮'].includes(data?.server_tag_icon_url) ? data.server_tag_icon_url : '⭐') }
     })
     return () => { cancelled = true }
   }, [activeCommunityId])
