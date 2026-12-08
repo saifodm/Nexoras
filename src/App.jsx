@@ -6950,7 +6950,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button className={adminTab === 'badges' ? 'active' : ''} onClick={() => setAdminTab('badges')}><Sparkles size={17}/> Badges &amp; XP</button>
               <div className="nexora-admin-nav-divider"/>
               <span className="nexora-admin-nav-label">ADMIN TOOLS</span>
-              <button className="nexora-admin-nav-disabled" type="button" disabled><ShieldCheck size={17}/> Roles &amp; Permissions <small>Coming soon</small></button>
+              <button className={adminTab === 'permissions' ? 'active' : ''} onClick={() => setAdminTab('permissions')}><ShieldCheck size={17}/> Roles &amp; Permissions</button>
               <button className={adminTab === 'moderation' ? 'active' : ''} onClick={() => setAdminTab('moderation')}><Gavel size={17}/> Moderation</button>
               <button className={adminTab === 'audit' ? 'active' : ''} onClick={() => setAdminTab('audit')}><ClipboardList size={17}/> Audit Logs</button>
               {['owner', 'admin'].includes(userRole) && <button className={adminTab === 'bot' ? 'active' : ''} onClick={() => { setAdminTab('bot'); loadBotCampaigns() }}><MessageCircle size={17}/> Nexora Bot</button>}
@@ -7053,6 +7053,50 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   })}
                   {!allMembers.some(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(roleSearch.toLowerCase())) && <p className="nexora-friends-empty">No members found.</p>}
                 </div>
+              </section> : adminTab === 'permissions' ? <section className="nexora-admin-permissions-page">
+                <div className="nexora-admin-section-heading"><div><span>ACCESS CONTROL</span><h2>Roles &amp; Permissions</h2><p>Understand platform access levels and who can perform sensitive actions.</p></div><button type="button" className="nexora-admin-refresh" onClick={() => setAdminTab('members')}><Users size={15}/> Manage members</button></div>
+                <div className="nexora-admin-permission-role-grid">
+                  {[
+                    {key:'owner',title:'Owner',description:'Full platform ownership and final authority',tone:'owner'},
+                    {key:'admin',title:'Admin',description:'Platform operations and staff tools',tone:'admin'},
+                    {key:'moderator',title:'Moderator',description:'Community safety and report review',tone:'moderator'},
+                    {key:'member',title:'Member',description:'Standard Nexora account access',tone:'member'}
+                  ].map(role => <article className={`nexora-admin-permission-role ${role.tone}`} key={role.key}>
+                    <div className="nexora-admin-permission-role-top"><span><ShieldCheck size={17}/></span><b>{role.key.toUpperCase()}</b></div>
+                    <strong>{role.title}</strong><p>{role.description}</p>
+                    <small>{allMembers.filter(member => (adminRoles.find(item => item.user_id === member.id)?.role || (member.id === session.user.id ? userRole : 'member')) === role.key).length.toLocaleString()} assigned accounts</small>
+                  </article>)}
+                </div>
+                <section className="nexora-admin-permission-matrix">
+                  <div className="nexora-admin-card-heading"><div><ShieldCheck size={19}/><strong>Platform permission matrix</strong></div><span>CURRENT ACCESS RULES</span></div>
+                  <div className="nexora-admin-permission-table-wrap"><table className="nexora-admin-permission-table">
+                    <thead><tr><th>Capability</th><th>Owner</th><th>Admin</th><th>Moderator</th><th>Member</th></tr></thead>
+                    <tbody>
+                      {[
+                        ['Open admin dashboard',1,1,1,0],
+                        ['Inspect communities',1,1,1,0],
+                        ['Review and resolve reports',1,1,1,0],
+                        ['View global audit logs',1,1,1,0],
+                        ['Issue or revoke global moderation',1,1,0,0],
+                        ['Manage official badges',1,1,0,0],
+                        ['Send Nexora Bot announcements',1,1,0,0],
+                        ['Change platform staff roles',1,0,0,0]
+                      ].map(([label,...access]) => <tr key={label}><td>{label}</td>{access.map((allowed,index)=><td key={index}><span className={allowed ? 'allowed' : 'restricted'}>{allowed ? '✓' : '—'}</span></td>)}</tr>)}
+                    </tbody>
+                  </table></div>
+                </section>
+                <div className="nexora-admin-permission-security-note"><div><ShieldCheck size={20}/></div><span><strong>Protected role changes</strong><small>Only the Owner can change platform roles. The Owner account cannot be demoted through member management. These rules are enforced by the existing role-management flow, not just by hiding controls.</small></span></div>
+                <section className="nexora-admin-permission-staff">
+                  <div className="nexora-admin-card-heading"><div><Users size={19}/><strong>Platform staff</strong></div><span>{adminRoles.filter(item => ['owner','admin','moderator'].includes(item.role)).length} STAFF ACCOUNTS</span></div>
+                  <div className="nexora-admin-permission-staff-list">
+                    {adminRoles.filter(item => ['owner','admin','moderator'].includes(item.role)).map(item => {
+                      const person = allMembers.find(member => member.id === item.user_id)
+                      if (!person) return null
+                      return <article key={item.user_id}><Avatar name={person.display_name || 'Nexora user'} url={person.avatar_url}/><span><strong>{person.display_name || 'Nexora user'}</strong><small>#{person.user_tag || '----'}</small></span><b className={`role-${item.role}`}>{item.role}</b></article>
+                    })}
+                    {!adminRoles.some(item => ['owner','admin','moderator'].includes(item.role)) && <p className="nexora-admin-permission-empty">No staff roles are assigned yet.</p>}
+                  </div>
+                </section>
               </section> : adminTab === 'badges' ? <section className="nexora-admin-badges-page">
                 <div className="nexora-admin-section-heading"><div><span>COMMUNITY REWARDS</span><h2>Badges &amp; XP</h2><p>Members earn XP automatically. Staff can also award or revoke profile badges.</p></div><button type="button" className="nexora-admin-refresh" onClick={refreshMemberProgress}><RefreshCw size={15}/> Refresh</button></div>
                 <div className="nexora-admin-badge-grant-card"><div><strong>Award a badge</strong><small>Only Nexora Owner and Admin accounts can manage official badges.</small></div><select value={badgeTargetUserId} onChange={event => setBadgeTargetUserId(event.target.value)}><option value="">Choose a member…</option>{allMembers.map(member => <option key={member.id} value={member.id}>{member.display_name || 'Nexora user'} · #{member.user_tag || '----'}</option>)}</select><select value={badgeToGrant} onChange={event => setBadgeToGrant(event.target.value)}><option value="gamer">Gamer</option><option value="creator">Creator</option><option value="artist">Artist</option><option value="developer">Developer</option><option value="community-builder">Community Builder</option></select><button type="button" disabled={!badgeTargetUserId || badgeActionBusy || !['owner','admin'].includes(userRole)} onClick={() => manageGlobalBadge(badgeTargetUserId, badgeToGrant, true)}>{badgeActionBusy ? 'Saving…' : 'Grant badge'}</button></div>
