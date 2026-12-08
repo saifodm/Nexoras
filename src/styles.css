@@ -8339,3 +8339,168 @@ html[data-nexora-theme] .app-shell .nexora-user-settings-group>button.active {
   .nexora-theme-grid, .nexora-appearance-custom-grid { grid-template-columns: 1fr; }
   .nexora-appearance-locked, .nexora-appearance-footer { align-items: flex-start; flex-direction: column; }
 }
+
+
+
+/* Nexora Full-App Appearance System — shared surfaces across every workspace and overlay. */
+html[data-nexora-theme] .app-shell {
+  --nx-app-bg: #0b0c13;
+  --nx-rail-bg: #090a10;
+  --nx-sidebar-bg: #11121b;
+  --nx-panel-bg: #0e0f17;
+  --nx-surface: #171823;
+  --nx-surface-raised: #20212d;
+  --nx-surface-hover: #292a3a;
+  --nx-input-bg: #10111a;
+  --nx-border: rgba(255,255,255,.085);
+  --nx-border-strong: rgba(255,255,255,.14);
+  --nx-text: #eeeef6;
+  --nx-muted: #9293a8;
+  --nx-accent: var(--nexora-user-accent, #8b7cff);
+  color: var(--nx-text);
+  background: var(--nexora-user-background, var(--nx-app-bg));
+}
+html[data-nexora-theme="dark"] .app-shell {
+  --nx-app-bg: #0b0c13; --nx-rail-bg: #090a10; --nx-sidebar-bg: #11121b;
+  --nx-panel-bg: #0e0f17; --nx-surface: #171823; --nx-surface-raised: #20212d;
+  --nx-surface-hover: #292a3a; --nx-input-bg: #10111a; --nx-border: rgba(255,255,255,.085);
+  --nx-border-strong: rgba(255,255,255,.14); --nx-text: #eeeef6; --nx-muted: #9293a8;
+}
+html[data-nexora-theme="midnight"] .app-shell {
+  --nx-app-bg: #0e1624; --nx-rail-bg: #0a1220; --nx-sidebar-bg: #0c1727;
+  --nx-panel-bg: #101b2c; --nx-surface: #17243a; --nx-surface-raised: #1c2d47;
+  --nx-surface-hover: #263a57; --nx-input-bg: #101a2a; --nx-border: rgba(130,170,225,.14);
+  --nx-border-strong: rgba(130,170,225,.23); --nx-text: #edf4ff; --nx-muted: #9aacc4;
+  --nx-accent: var(--nexora-user-accent, #69a9ff);
+}
+html[data-nexora-theme="amoled"] .app-shell {
+  --nx-app-bg: #030304; --nx-rail-bg: #000; --nx-sidebar-bg: #050506;
+  --nx-panel-bg: #08080a; --nx-surface: #101012; --nx-surface-raised: #171719;
+  --nx-surface-hover: #222225; --nx-input-bg: #080809; --nx-border: rgba(255,255,255,.075);
+  --nx-border-strong: rgba(255,255,255,.13); --nx-text: #f5f5f7; --nx-muted: #a0a0aa;
+  --nx-accent: var(--nexora-user-accent, #a78bfa);
+}
+html[data-nexora-theme="lavender"] .app-shell {
+  --nx-app-bg: #1b1626; --nx-rail-bg: #171221; --nx-sidebar-bg: #191422;
+  --nx-panel-bg: #211b30; --nx-surface: #302542; --nx-surface-raised: #382b49;
+  --nx-surface-hover: #46365b; --nx-input-bg: #211a2d; --nx-border: rgba(196,167,255,.13);
+  --nx-border-strong: rgba(196,167,255,.22); --nx-text: #f5efff; --nx-muted: #b7a9c9;
+  --nx-accent: var(--nexora-user-accent, #c4a7ff);
+}
+
+/* Main Discord-style columns and their persistent headers/footers. */
+html[data-nexora-theme] .app-shell .server-rail { background: var(--nx-rail-bg); border-color: var(--nx-border); }
+html[data-nexora-theme] .app-shell .channel-sidebar,
+html[data-nexora-theme] .app-shell .member-sidebar { background: var(--nx-sidebar-bg); border-color: var(--nx-border); }
+html[data-nexora-theme] .app-shell .chat-panel { background: var(--nx-panel-bg); }
+html[data-nexora-theme] .app-shell .workspace-switch,
+html[data-nexora-theme] .app-shell .chat-header,
+html[data-nexora-theme] .app-shell .user-panel { border-color: var(--nx-border); }
+html[data-nexora-theme] .app-shell .sidebar-search,
+html[data-nexora-theme] .app-shell .composer,
+html[data-nexora-theme] .app-shell .community-summary,
+html[data-nexora-theme] .app-shell .nexora-friends-activity-count { background-color: var(--nx-surface); border-color: var(--nx-border); }
+html[data-nexora-theme] .app-shell .channel-link:hover,
+html[data-nexora-theme] .app-shell .server-icon:not(.selected):hover,
+html[data-nexora-theme] .app-shell .header-actions button:hover { background-color: var(--nx-surface-hover); }
+html[data-nexora-theme] .app-shell .channel-link.active,
+html[data-nexora-theme] .app-shell .server-icon.selected { background-color: color-mix(in srgb, var(--nx-accent) 24%, var(--nx-surface)); color: var(--nx-text); }
+html[data-nexora-theme] .app-shell .server-icon.selected { box-shadow: inset 3px 0 var(--nx-accent); outline-color: var(--nx-accent); }
+
+/* App-wide cards, dialogs, popouts, dropdowns, settings surfaces and activity panels. */
+html[data-nexora-theme] .app-shell :is(
+  .modal, .nexora-profile-card, .nexora-editor-card, .nexora-audio-card,
+  .nexora-membership-center, .nexora-activity-card, .nexora-game-activity-card,
+  .nexora-friends-activity-item, .nexora-friends-activity-empty,
+  .nexora-profile-open-card, .profile-open-card, .nexora-select-menu,
+  .nexora-context-menu, .nexora-popout, .nexora-settings-card,
+  .nexora-settings-section, .nexora-voice-settings-nav,
+  .nexora-voice-settings-content, .nexora-appearance-card,
+  .nexora-custom-status-editor, .nexora-profile-game-card,
+  .nexora-profile-featured-game, .nexora-community-card,
+  .community-card, .community-summary, .nexora-panel-card
+) {
+  border-color: var(--nx-border);
+}
+html[data-nexora-theme] .app-shell :is(
+  .modal, .nexora-profile-card, .nexora-editor-card, .nexora-audio-card,
+  .nexora-activity-card, .nexora-game-activity-card, .nexora-friends-activity-item,
+  .profile-open-card, .nexora-select-menu, .nexora-context-menu, .nexora-popout,
+  .nexora-settings-card, .nexora-settings-section, .nexora-voice-settings-nav,
+  .nexora-voice-settings-content, .nexora-appearance-card, .nexora-panel-card
+) { background-color: var(--nx-surface); color: var(--nx-text); }
+html[data-nexora-theme] .app-shell :is(
+  .nexora-profile-card, .nexora-editor-card, .modal, .nexora-select-menu,
+  .nexora-context-menu, .nexora-popout
+) { box-shadow: 0 20px 70px rgba(0,0,0,.42); }
+html[data-nexora-theme] .app-shell :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  textarea, select, .nexora-select-trigger
+) { background-color: var(--nx-input-bg); border-color: var(--nx-border-strong); color: var(--nx-text); }
+html[data-nexora-theme] .app-shell :is(input,textarea,select)::placeholder { color: var(--nx-muted); }
+html[data-nexora-theme] .app-shell :is(
+  .nexora-user-settings-group>button.active, .nexora-settings-nav button.active,
+  .nexora-select-option.selected, .nexora-theme-option.is-selected
+) {
+  border-color: color-mix(in srgb, var(--nx-accent) 58%, var(--nx-border));
+  background-color: color-mix(in srgb, var(--nx-accent) 19%, var(--nx-surface));
+  color: var(--nx-text);
+}
+html[data-nexora-theme] .app-shell :is(
+  .nexora-profile-edit, .create-button, .auth-submit, .nexora-appearance-apply,
+  .nexora-primary-button, .send-button
+) { border-color: var(--nx-accent); }
+html[data-nexora-theme] .app-shell :is(
+  .nexora-profile-edit, .create-button, .auth-submit, .nexora-primary-button
+) { background-color: var(--nx-accent); }
+html[data-nexora-theme] .app-shell :is(
+  .nexora-profile-divider, .nexora-friends-activity-filters,
+  .nexora-profile-section, .nexora-audio-card
+) { border-color: var(--nx-border); }
+html[data-nexora-theme] .app-shell :is(
+  .nexora-profile-identity h2, .nexora-profile-section h3,
+  .nexora-profile-about, .nexora-profile-status-line,
+  .nexora-friends-activity-heading h2, .nexora-friends-activity-person strong,
+  .nexora-friends-activity-empty strong, .nexora-theme-option strong
+) { color: var(--nx-text); }
+html[data-nexora-theme] .app-shell :is(
+  .nexora-profile-identity p, .nexora-profile-section small,
+  .nexora-friends-activity-heading p, .nexora-friends-activity-person small,
+  .nexora-friends-activity-empty span, .nexora-theme-option small
+) { color: var(--nx-muted); }
+html[data-nexora-theme] .app-shell :is(
+  .nexora-friends-activity-filters button.active,
+  .nexora-friends-activity-message, .nexora-friends-activity-empty button,
+  .nexora-profile-game-art
+) { background-color: color-mix(in srgb, var(--nx-accent) 17%, var(--nx-surface)); }
+html[data-nexora-theme] .app-shell :is(
+  .nexora-roster-game-activity, .nexora-friends-activity-type,
+  .nexora-theme-selected, .nexora-appearance-plusmax-tag
+) { color: var(--nx-accent); }
+html[data-nexora-theme] .app-shell :is(
+  .nexora-friends-activity-item:hover, .nexora-theme-option:hover,
+  .nexora-profile-game-card:hover
+) { border-color: color-mix(in srgb, var(--nx-accent) 52%, var(--nx-border)); }
+html[data-nexora-theme] .app-shell .nexora-profile-card,
+html[data-nexora-theme] .app-shell .nexora-editor-card { background-color: var(--nx-surface-raised); }
+html[data-nexora-theme] .app-shell .nexora-profile-avatar-wrap { background-color: var(--nx-surface-raised); }
+html[data-nexora-theme] .app-shell .nexora-profile-status { border-color: var(--nx-surface-raised); }
+html[data-nexora-theme] .app-shell .nexora-profile-game-card { background-color: var(--nx-surface); }
+html[data-nexora-theme] .app-shell .nexora-appearance-locked,
+html[data-nexora-theme] .app-shell .nexora-custom-status-editor { background-color: color-mix(in srgb, var(--nx-accent) 8%, var(--nx-surface)); }
+html[data-nexora-theme] .app-shell :is(.nexora-theme-option,.nexora-appearance-custom-grid>label) {
+  background-color: color-mix(in srgb, var(--nx-surface) 92%, transparent);
+}
+html[data-nexora-theme] .app-shell :is(.nexora-theme-option.is-selected,.nexora-user-settings-group>button.active) {
+  box-shadow: inset 3px 0 var(--nx-accent);
+}
+html[data-nexora-theme] .app-shell :is(button,a):focus-visible,
+html[data-nexora-theme] .app-shell :is(input,textarea,select):focus-visible {
+  outline-color: var(--nx-accent);
+}
+html[data-nexora-theme] .app-shell .online-dot { border-color: var(--nx-sidebar-bg); }
+
+/* Keep authentication/loading screens visually aligned with the selected app theme. */
+html[data-nexora-theme] :is(.auth-screen,.setup-screen,.loading-screen) {
+  background: var(--nx-app-bg, #090a10);
+}
