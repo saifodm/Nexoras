@@ -9435,18 +9435,25 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
 .nexora-discovery-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .nexora-discovery-section-heading h2,.nexora-discovery-preferences h2{margin:0 0 5px;font-size:17px;color:#f5f0ff}
 .nexora-discovery-section-heading>span{font-size:9px;letter-spacing:1px;color:#a89abf}
-.nexora-discovery-community-grid,.nexora-discovery-people-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px}
-.nexora-discovery-community-card,.nexora-discovery-person-card{min-width:0;overflow:hidden;border:1px solid #3c304f;border-radius:14px;background:linear-gradient(145deg,#241c34,#191523);box-shadow:0 8px 26px rgba(0,0,0,.13)}
-.nexora-discovery-community-banner{height:92px;background:linear-gradient(120deg,#34234d,#1b263b);background-size:cover;background-position:center;position:relative}
-.nexora-discovery-community-icon{position:absolute;left:15px;bottom:-22px;width:54px;height:54px;display:grid;place-items:center;overflow:hidden;border:3px solid #21192f;border-radius:15px;background:#59417a;color:white;font-size:21px;font-weight:800}
+.nexora-discovery-community-grid,.nexora-discovery-people-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+.nexora-discovery-community-card,.nexora-discovery-person-card{min-width:0;overflow:hidden;border:1px solid #414247;border-radius:13px;background:#292a2e;box-shadow:0 8px 26px rgba(0,0,0,.18)}
+.nexora-discovery-community-banner{height:114px;background:linear-gradient(120deg,#553b57,#263344);background-size:cover;background-position:center;position:relative}
+.nexora-discovery-community-icon{position:absolute;left:15px;bottom:-22px;width:68px;height:68px;display:grid;place-items:center;overflow:hidden;border:3px solid #292a2e;border-radius:21px;background:#59417a;color:white;font-size:25px;font-weight:800}
 .nexora-discovery-community-icon img{width:100%;height:100%;object-fit:cover}
-.nexora-discovery-public{position:absolute;right:11px;top:10px;display:flex;align-items:center;gap:5px;padding:5px 7px;border-radius:7px;background:rgba(13,11,20,.75);color:#cdbbff;font-size:9px;font-weight:800}
-.nexora-discovery-community-copy{padding:31px 15px 15px}
-.nexora-discovery-community-copy h3{margin:0 0 6px;font-size:15px;color:#fff}
-.nexora-discovery-community-copy p,.nexora-discovery-person-card>p{min-height:34px;margin:0;color:#aaa0bb;font-size:11px;line-height:1.5}
+.nexora-discovery-public{position:absolute;right:11px;top:10px;display:flex;align-items:center;gap:5px;padding:5px 7px;border-radius:7px;background:rgba(13,11,20,.75);color:#e5e5e8;font-size:9px;font-weight:800}
+.nexora-discovery-community-copy{padding:31px 15px 14px}
+.nexora-discovery-community-title-row{display:flex;align-items:center;gap:7px;min-width:0;margin:0 0 5px}
+.nexora-discovery-community-copy h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;font-size:14px;color:#fff}
+.nexora-discovery-community-level{display:inline-flex;align-items:center;gap:4px;flex:none;padding:3px 6px;border-radius:6px;background:#3c3150;color:#e3d2ff;font-size:8px;font-weight:800}
+.nexora-discovery-community-stats{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;margin:0 0 10px;color:#aeb0b6;font-size:10px}
+.nexora-discovery-community-stats span{display:inline-flex;align-items:center;gap:5px}
+.nexora-discovery-community-copy p,.nexora-discovery-person-card>p{min-height:48px;margin:0;color:#c0c0c4;font-size:11px;line-height:1.5}
+.nexora-discovery-community-details{display:flex;flex-wrap:wrap;gap:6px;margin:11px 0 13px}
+.nexora-discovery-community-details span{padding:4px 7px;border-radius:6px;background:#37383d;color:#d0d0d4;font-size:9px}
 .nexora-discovery-tags{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .nexora-discovery-tags span{padding:5px 7px;border-radius:7px;background:#302542;color:#cbb6f3;font-size:9px}
-.nexora-discovery-community-copy>button,.nexora-discovery-add{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;border:1px solid #6b50a0;border-radius:8px;padding:9px;background:#67479b;color:#fff;font-size:11px;font-weight:700;cursor:pointer}
+.nexora-discovery-community-copy>button,.nexora-discovery-add{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;border:1px solid #087d49;border-radius:8px;padding:10px;background:#078548;color:#fff;font-size:11px;font-weight:800;cursor:pointer}
+.nexora-discovery-community-copy>button:disabled{background:#087d49}
 .nexora-discovery-community-copy>button:disabled,.nexora-discovery-add:disabled{opacity:.55;cursor:not-allowed}
 .nexora-discovery-person-card{padding:14px}
 .nexora-discovery-person-main{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:#fff;text-align:left;cursor:pointer}
