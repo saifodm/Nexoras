@@ -81,8 +81,23 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
       if (cancelled || payload?.room_id !== roomId || payload?.user_id === userId || !payload?.state) return
       applyState(payload.state)
     })
+    channel.on('broadcast', { event: 'music-sync-request' }, ({ payload }) => {
+      if (cancelled || payload?.room_id !== roomId || payload?.user_id === userId) return
+      channel.send({
+        type: 'broadcast',
+        event: 'music-state',
+        payload: { room_id: roomId, user_id: userId, state: stateRef.current }
+      }).catch(() => {})
+    })
     channel.subscribe(status => {
       if (cancelled) return
+      if (status === 'SUBSCRIBED') {
+        channel.send({
+          type: 'broadcast',
+          event: 'music-sync-request',
+          payload: { room_id: roomId, user_id: userId }
+        }).catch(() => {})
+      }
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setError('Music sync could not connect to this voice room.')
     })
     return () => {
@@ -98,6 +113,12 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
     audio.volume = 0.72
     audioRef.current = audio
     const updateTime = () => setElapsed(audio.currentTime || 0)
+    const handleMetadata = () => {
+      const current = stateRef.current
+      if (current.current) {
+        try { audio.currentTime = getPlaybackOffset(current) } catch {}
+      }
+    }
     const handleEnded = () => {
       const current = stateRef.current
       if (!current.queue.length) {
@@ -113,10 +134,12 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
       })
     }
     audio.addEventListener('timeupdate', updateTime)
+    audio.addEventListener('loadedmetadata', handleMetadata)
     audio.addEventListener('ended', handleEnded)
     return () => {
       audio.pause()
       audio.removeEventListener('timeupdate', updateTime)
+      audio.removeEventListener('loadedmetadata', handleMetadata)
       audio.removeEventListener('ended', handleEnded)
       audio.removeAttribute('src')
       audio.load()
