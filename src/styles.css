@@ -9506,3 +9506,9 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
 .nexora-server-tag-code{display:inline-block;padding:4px 8px;border-radius:5px;background:#4a3970;font-size:10px;font-weight:900;letter-spacing:1px}
 .nexora-server-tag-popover>button:last-child{margin-top:16px;width:100%;border:0;border-radius:8px;padding:10px;background:#67479b;color:white;font-weight:800;cursor:pointer}
 .nexora-server-tag-private{margin:16px 0 0;padding:10px;border-radius:8px;background:#302542;color:#d9c9ed;font-size:12px;font-weight:800}
+
+.nexora-server-tag-privacy{display:flex!important;flex-direction:row!important;align-items:center;justify-content:space-between;padding:12px;border:1px solid #403451;border-radius:9px;background:#171321}
+.nexora-server-tag-privacy span{display:flex;flex-direction:column;gap:4px}
+.nexora-server-tag-privacy strong{font-size:11px;letter-spacing:0}
+.nexora-server-tag-privacy small{font-size:10px;font-weight:400;letter-spacing:0;color:#a89ebc}
+.nexora-server-tag-privacy input{width:18px;height:18px;accent-color:#9271c6}
