@@ -6652,8 +6652,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" className="disconnect-control" title="Disconnect" onClick={leaveVoiceRoom}><PhoneOff size={19}/></button>
             </div>}
           </div>
-          <VoiceMusicBot supabase={supabase} roomId={activeVoiceChannelId} userId={session?.user?.id} isJoined={joinedVoiceChannelId === activeVoiceChannelId} voiceConnected={voicePresenceStatus === 'connected'} deafened={voiceDeafened}/>
           <aside className="nexora-voice-chat-panel">
+            <VoiceMusicBot supabase={supabase} roomId={activeVoiceChannelId} userId={session?.user?.id} isJoined={joinedVoiceChannelId === activeVoiceChannelId} voiceConnected={voicePresenceStatus === 'connected'} deafened={voiceDeafened}/>
             <div className="nexora-voice-chat-heading">
               <div><MessageSquare size={17}/><strong>Room Chat</strong></div>
               <span>{voiceChatMessages.length}</span>
