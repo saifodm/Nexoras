@@ -152,7 +152,7 @@ function stopAudio(room, reason = 'requested') {
 
 function feedAudio(room, chunk) {
   room.audioBuffer = Buffer.concat([room.audioBuffer, chunk])
-  const frameBytes = 960 * 2 * 2
+  const frameBytes = 480 * 2 * 2
   while (room.audioBuffer.length >= frameBytes) {
     const frame = room.audioBuffer.subarray(0, frameBytes)
     room.audioBuffer = room.audioBuffer.subarray(frameBytes)
@@ -165,7 +165,7 @@ function feedAudio(room, chunk) {
           sampleRate: 48000,
           bitsPerSample: 16,
           channelCount: 2,
-          numberOfFrames: 960
+          numberOfFrames: 480
         })
       } catch (error) {
         log('Audio frame error', room.id, error.message)
