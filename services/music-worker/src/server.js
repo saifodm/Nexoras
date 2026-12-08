@@ -333,7 +333,7 @@ async function executeCommand(room, payload) {
   if (!isInRoom) return
 
   const [action, ...args] = command.split(/\s+/)
-  const state = getState(room.id)
+  let state = getState(room.id)
   if (action === '/play') {
     let track
     try {
@@ -347,12 +347,24 @@ async function executeCommand(room, payload) {
       })
       return
     }
+
+    // Voice presence alone never activates the bot. A valid /play request does.
+    room.botActive = true
+    await trackMusicBot(room)
+    const activeHumans = [...new Set(Object.entries(room.channel.presenceState()).flatMap(([key, entries]) =>
+      (entries || []).map(entry => entry.user_id || key).filter(id => id && id !== BOT_USER_ID)
+    ))]
+    await Promise.all(activeHumans.map(id => startOffer(room, id)))
+    state = getState(room.id)
+
     if (!state.current || state.status === 'idle') {
       roomStates.set(room.id, { current: { ...track, startedAt: Date.now() }, queue: state.queue, status: 'playing', offset: 0 })
       playTrack(room, track)
     } else {
       roomStates.set(room.id, { ...state, queue: [...state.queue, track].slice(0, 50) })
     }
+  } else if (!room.botActive) {
+    return
   } else if (action === '/pause') {
     if (room.ffmpeg && state.status === 'playing') {
       room.ffmpeg.stdout.pause()
@@ -370,12 +382,40 @@ async function executeCommand(room, payload) {
   } else if (action === '/stop') {
     stopAudio(room, 'stop-command')
     roomStates.set(room.id, idleState())
+    room.botActive = false
+    for (const id of [...room.peers.keys()]) closePeer(room, id)
+    if (room.botTracked) {
+      room.botTracked = false
+      await room.channel.untrack()
+      log('Left voice room after /stop', room.id)
+    }
   } else if (action === '/queue') {
     // The current state broadcast is the queue response shown by the voice panel.
   } else {
     return
   }
   await publishState(room)
+}
+
+async function trackMusicBot(room) {
+  if (room.botTracked) return
+  room.botTracked = true
+  try {
+    await room.channel.track({
+      user_id: BOT_USER_ID,
+      display_name: BOT_NAME,
+      avatar_url: null,
+      joined_at: new Date().toISOString(),
+      mic_muted: false,
+      deafened: false,
+      is_speaking: false,
+      is_bot: true
+    })
+    log('Joined voice room on music command', room.id)
+  } catch (error) {
+    room.botTracked = false
+    throw error
+  }
 }
 
 async function syncRoomPresence(room) {
@@ -387,36 +427,21 @@ async function syncRoomPresence(room) {
       (entries || []).map(entry => entry.user_id || key).filter(id => id && id !== BOT_USER_ID)
     ))
 
-    if (humanIds.size > 0) {
-      if (!room.botTracked) {
-        room.botTracked = true
-        try {
-          await room.channel.track({
-            user_id: BOT_USER_ID,
-            display_name: BOT_NAME,
-            avatar_url: null,
-            joined_at: new Date().toISOString(),
-            mic_muted: false,
-            deafened: false,
-            is_speaking: false,
-            is_bot: true
-          })
-          log('Joined active voice room', room.id)
-        } catch (error) {
-          room.botTracked = false
-          throw error
-        }
-      }
+    if (humanIds.size > 0 && room.botActive) {
+      await trackMusicBot(room)
       for (const id of humanIds) startOffer(room, id).catch(error => log('Peer offer failed', room.id, error.message))
       for (const id of room.peers.keys()) if (!humanIds.has(id)) closePeer(room, id)
     } else {
       for (const id of [...room.peers.keys()]) closePeer(room, id)
       if (room.botTracked) {
         room.botTracked = false
+        await room.channel.untrack()
+        log('Left voice room after music session', room.id)
+      }
+      if (humanIds.size === 0) {
+        room.botActive = false
         stopAudio(room, 'last-human-left')
         roomStates.delete(room.id)
-        await room.channel.untrack()
-        log('Left idle voice room', room.id)
       }
     }
   } finally {
@@ -429,7 +454,7 @@ async function joinRoom(roomId, communityId) {
   const channel = supabase.channel('nexora-voice:' + roomId, {
     config: { private: true, presence: { key: BOT_USER_ID }, broadcast: { self: false } }
   })
-  const room = { id: roomId, communityId, channel, peers: new Map(), ffmpeg: null, ffmpegController: null, audioChunks: [], audioBufferBytes: 0, audioChunkOffset: 0, audioTimer: null, audioFinished: false, botTracked: false, presenceSyncRunning: false }
+  const room = { id: roomId, communityId, channel, peers: new Map(), ffmpeg: null, ffmpegController: null, audioChunks: [], audioBufferBytes: 0, audioChunkOffset: 0, audioTimer: null, audioFinished: false, botTracked: false, botActive: false, presenceSyncRunning: false }
   rooms.set(roomId, room)
   channel.on('broadcast', { event: 'webrtc-signal' }, ({ payload }) => handleSignal(room, payload))
   channel.on('broadcast', { event: 'music-command' }, ({ payload }) => {
