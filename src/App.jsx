@@ -15,6 +15,7 @@ import PremiumMediaGallery from './components/PremiumMediaGallery'
 import NexoraAdminControlCenter from './components/NexoraAdminControlCenter'
 import NexoraSupportCenter from './components/NexoraSupportCenter'
 import NexoraAdminOperations from './components/NexoraAdminOperations'
+import NexoraSocialDiscovery from './components/NexoraSocialDiscovery'
 import useNexoraPlatformFlags from './hooks/useNexoraPlatformFlags'
 import FormattedComposerInput from './components/FormattedComposerInput'
 import { extractCommunityAssetArchive } from './utils/communityAssetArchive'
@@ -6115,7 +6116,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         })}
       </div>}
       <div className="rail-divider"/>
-      {communities.map((community, index) => <button key={community.id} className={`server-icon ${!homeMode && activeCommunityId === community.id ? 'selected' : ''}`} title={community.name} onClick={() => { setHomeMode(false); setActiveCommunityId(community.id); setMainView('channels') }}>{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'N').slice(0, 1).toUpperCase()}</button>)}<button className="add-server" title={platformFeatureFlags.new_community_creation === false ? 'Join a community' : 'Add a community'} onClick={() => { setCommunityMode(platformFeatureFlags.new_community_creation === false ? 'join' : 'create'); setCommunityModal(true) }}><Plus size={20}/></button><button className="explore" title="Explore communities" onClick={() => setNotice('Community discovery is coming soon')}><MessageCircle size={19}/></button>
+      {communities.map((community, index) => <button key={community.id} className={`server-icon ${!homeMode && activeCommunityId === community.id ? 'selected' : ''}`} title={community.name} onClick={() => { setHomeMode(false); setActiveCommunityId(community.id); setMainView('channels') }}>{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'N').slice(0, 1).toUpperCase()}</button>)}<button className="add-server" title={platformFeatureFlags.new_community_creation === false ? 'Join a community' : 'Add a community'} onClick={() => { setCommunityMode(platformFeatureFlags.new_community_creation === false ? 'join' : 'create'); setCommunityModal(true) }}><Plus size={20}/></button><button className={`explore ${mainView === 'discover' ? 'active' : ''}`} title="Explore communities and people" onClick={() => { setHomeMode(true); setMainView('discover'); setActiveDm(null) }}><Compass size={19}/></button>
       <div className="rail-bottom"><button onClick={() => setNotice('Nexora support is coming soon')}><CircleHelp size={18}/></button></div>
     </aside>
     <aside className="channel-sidebar" onContextMenu={event => { if (homeMode || !activeCommunity || event.target.closest(".nexora-sidebar-channel-row, .nexora-sidebar-category-heading, .sidebar-section, .nexora-sidebar-voice-members, button")) return; event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 274)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 190)); setChannelContextMenu({ kind: "sidebar", x, y }) }}>
@@ -6245,7 +6246,24 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </div>
     </aside>
     <section className={`chat-panel ${mainView === 'voice-settings' ? 'nexora-chat-panel-voice-settings' : ''}`}>
-      {mainView === 'voice-settings' ? <>
+      {mainView === 'discover' ? <NexoraSocialDiscovery
+        supabase={supabase}
+        userId={session.user.id}
+        profile={profile}
+        allMembers={allMembers}
+        friends={friends}
+        friendRequests={friendRequests}
+        blockedUserIds={blockedUsers.map(item => item.blocked_user_id)}
+        onOpenProfile={openMemberProfilePreview}
+        onSendFriendRequest={sendFriendRequest}
+        onNotice={setNotice}
+        onJoinedCommunity={community => {
+          setCommunities(current => current.some(item => item.id === community.id) ? current : [...current, community])
+          setActiveCommunityId(community.id)
+          setHomeMode(false)
+          setMainView('channels')
+        }}
+      /> : mainView === 'voice-settings' ? <>
         <header className="chat-header nexora-user-settings-header"><div className="channel-heading"><Settings size={20}/><strong>User Settings</strong><span className="header-separator"/><span className="channel-description">Personal preferences</span></div><button type="button" className="nexora-settings-close" aria-label="Close settings" title="Close settings" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl(''); setMainView(joinedVoiceChannelId ? 'voice-room' : 'channels') }}><X size={19}/></button></header>
         <div className="nexora-voice-settings-page">
           <aside className="nexora-voice-settings-nav nexora-user-settings-nav">
