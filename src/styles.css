@@ -9512,3 +9512,10 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
 .nexora-server-tag-privacy strong{font-size:11px;letter-spacing:0}
 .nexora-server-tag-privacy small{font-size:10px;font-weight:400;letter-spacing:0;color:#a89ebc}
 .nexora-server-tag-privacy input{width:18px;height:18px;accent-color:#9271c6}
+
+.nexora-server-tag-icon-picker{display:flex;flex-direction:column;gap:10px}
+.nexora-server-tag-icon-picker>strong{font-size:10px;letter-spacing:1px;color:#b8abc9}
+.nexora-server-tag-icon-picker>div{display:flex;flex-wrap:wrap;gap:9px}
+.nexora-server-tag-icon-picker button{min-width:68px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 12px;border:1px solid #403451;border-radius:10px;background:#171321;color:#fff;font-size:21px;cursor:pointer}
+.nexora-server-tag-icon-picker button.active{border-color:#a783e5;background:#38294f;box-shadow:0 0 0 2px #9271c633}
+.nexora-server-tag-icon-picker button small{font-size:10px;color:#b8abc9}
