@@ -32,7 +32,7 @@ as $tag$
 declare v_tag text:=upper(trim(coalesce(_tag,'')));
 begin
  if auth.uid() is null then raise exception 'Sign in to manage your server tag.'; end if;
- if not exists(select 1 from public.communities c where c.id=_community_id and c.owner_id=auth.uid()) then raise exception 'Only this server owner can manage its server tag.'; end if;
+ if not exists(select 1 from public.communities c where c.id=_community_id and c.owner_id=auth.uid()) and not exists(select 1 from public.nexora_user_roles r where r.user_id=auth.uid() and r.role='owner') then raise exception 'Only this server owner or Nexora Owner can manage its server tag.'; end if;
  if (select count(*) from public.nexora_elevate_active_boosts b where b.community_id=_community_id)<14 then raise exception 'Server Tags require Elevate Level 3 (14 active boosts).'; end if;
  if v_tag !~ '^[A-Z0-9]{4}$' then raise exception 'Server tags must contain exactly four letters or numbers.'; end if;
  if exists(select 1 from public.communities c where upper(c.server_tag)=v_tag and c.id<>_community_id) then raise exception 'That server tag is already in use.'; end if;
