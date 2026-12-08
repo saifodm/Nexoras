@@ -2256,7 +2256,25 @@ export default function App() {
     const { data: insertedMessage, error } = await supabase.from('messages').insert(payload).select('id').maybeSingle()
     if (error) setNotice(`Message not sent: ${error.message}`)
     else if (!insertedMessage?.id) setNotice('AutoMod blocked that message. Check the server rules before trying again.')
-    else { setChannelReplyTo(null); handleChannelDraftChange(''); refreshMemberProgress() }
+    else {
+      setChannelReplyTo(null)
+      handleChannelDraftChange('')
+      refreshMemberProgress()
+      if (/^\/(play|pause|resume|skip|stop|queue)\b/i.test(content)) {
+        const musicInstalled = communityBots.some(bot => bot.bot_key === 'nexora-music')
+        const voiceChannel = voicePresenceChannelRef.current
+        if (!joinedVoiceChannelId || !voiceChannel || voicePresenceStatus !== 'connected' || !musicInstalled) {
+          setNotice('To use Nexora Music, install the bot and join a voice room in this community first.')
+        } else {
+          const { error: commandError } = await voiceChannel.send({
+            type: 'broadcast',
+            event: 'music-command',
+            payload: { community_id: activeCommunityId, user_id: session.user.id, command: content }
+          })
+          if (commandError) setNotice(`Music command could not reach the bot: ${commandError.message}`)
+        }
+      }
+    }
     setBusy(false)
   }
 
