@@ -20,6 +20,8 @@ export default function NexoraSocialDiscovery({
   const [mySettings, setMySettings] = useState({ discoverable: false, interests: [] })
   const [interestDraft, setInterestDraft] = useState('')
   const [communityTags, setCommunityTags] = useState({})
+  const [category, setCategory] = useState('all')
+  const [sort, setSort] = useState('featured')
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [joiningId, setJoiningId] = useState('')
@@ -29,7 +31,7 @@ export default function NexoraSocialDiscovery({
     const [communityResult, profileResult, ownResult, mineResult] = await Promise.all([
       supabase.rpc('nexora_get_discoverable_communities'),
       supabase.from('nexora_discovery_profiles').select('user_id,interests').eq('discoverable', true).limit(200),
-      supabase.from('communities').select('id,name,description,icon_url,is_discoverable,discovery_tags').eq('owner_id', userId).order('created_at', { ascending: false }).limit(100),
+      supabase.from('communities').select('id,name,description,icon_url,is_discoverable,discovery_tags,discovery_category').eq('owner_id', userId).order('created_at', { ascending: false }).limit(100),
       supabase.from('nexora_discovery_profiles').select('discoverable,interests').eq('user_id', userId).maybeSingle()
     ])
     if (communityResult.error) onNotice('Could not load discoverable communities: ' + communityResult.error.message)
@@ -53,10 +55,12 @@ export default function NexoraSocialDiscovery({
   useEffect(() => { if (userId) loadDiscovery() }, [userId])
 
   const joinedIds = useMemo(() => new Set(communitiesJoined.map(item => item.id)), [communitiesJoined])
+  const categories = ['Gaming', 'Art & Design', 'Music', 'Technology', 'Education', 'Community', 'Entertainment', 'Other']
   const filteredCommunities = useMemo(() => {
     const term = query.trim().toLowerCase()
-    return communities.filter(item => !term || [item.name, item.description, ...(item.discovery_tags || [])].join(' ').toLowerCase().includes(term))
-  }, [communities, query])
+    const rows = communities.filter(item => (category === 'all' || (item.discovery_category || 'Other') === category) && (!term || [item.name, item.description, item.discovery_category, ...(item.discovery_tags || [])].join(' ').toLowerCase().includes(term)))
+    return rows.sort((a,b) => sort === 'members' ? (b.member_count || 0) - (a.member_count || 0) : sort === 'newest' ? new Date(b.created_at || 0) - new Date(a.created_at || 0) : Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || (b.member_count || 0) - (a.member_count || 0))
+  }, [communities, query, category, sort])
   const profileMap = useMemo(() => new Map(allMembers.map(member => [member.id, member])), [allMembers])
   const friendSet = useMemo(() => new Set(friends), [friends])
   const pendingSet = useMemo(() => new Set(friendRequests.flatMap(request => [request.user_id, request.friend_id])), [friendRequests])
@@ -83,7 +87,7 @@ export default function NexoraSocialDiscovery({
   async function toggleCommunityDiscovery(community) {
     const nextEnabled = !community.is_discoverable
     const tags = cleanTags(communityTags[community.id] || (community.discovery_tags || []).join(', '))
-    const { data, error } = await supabase.rpc('nexora_set_community_discoverability', { _community_id: community.id, _enabled: nextEnabled, _tags: tags })
+    const { data, error } = await supabase.rpc('nexora_set_community_discoverability_v2', { _community_id: community.id, _enabled: nextEnabled, _tags: tags, _category: community.discovery_category || 'Other' })
     if (error || data !== true) { onNotice('Could not update community discovery: ' + (error?.message || 'The database did not confirm the change.')); return }
     setOwnedCommunities(current => current.map(item => item.id === community.id ? { ...item, is_discoverable: nextEnabled, discovery_tags: tags } : item))
     onNotice(nextEnabled ? 'Your community is now discoverable.' : 'Your community was removed from discovery.')
@@ -112,15 +116,16 @@ export default function NexoraSocialDiscovery({
     </div>
     {tab !== 'profile' && <label className="nexora-discovery-search"><Search size={17}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={tab === 'communities' ? 'Search communities and interests…' : 'Search people and interests…'}/></label>}
     {loading ? <div className="nexora-discovery-empty"><RefreshCw size={20}/> Loading discovery…</div> : tab === 'communities' ? <>
-      <div className="nexora-discovery-section-heading"><div><h2>Discover communities</h2><p>Only communities whose owners opted in appear here.</p></div><span>{filteredCommunities.length} FOUND</span></div>
+      <div className="nexora-discovery-section-heading"><div><h2>Discover communities</h2><p>Explore featured servers, popular communities and categories.</p></div><span>{filteredCommunities.length} FOUND</span></div>
+      <div className="nexora-discovery-filters"><div>{['all', ...categories].map(item => <button type="button" key={item} className={category === item ? 'active' : ''} onClick={() => setCategory(item)}>{item === 'all' ? 'All communities' : item}</button>)}</div><select aria-label="Sort communities" value={sort} onChange={event => setSort(event.target.value)}><option value="featured">Featured</option><option value="members">Most members</option><option value="newest">Newest</option></select></div>
       <div className="nexora-discovery-community-grid">{filteredCommunities.map(community => {
         const alreadyJoined = joinedIds.has(community.id)
         return <article className="nexora-discovery-community-card" key={community.id}>
           <div className="nexora-discovery-community-banner" style={community.banner_url ? { backgroundImage: 'url("' + community.banner_url + '")' } : undefined}>
             <span className="nexora-discovery-community-icon">{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'N').slice(0,1).toUpperCase()}</span>
-            <span className="nexora-discovery-public"><Globe2 size={12}/> PUBLIC</span>
+            <span className="nexora-discovery-public"><Globe2 size={12}/> PUBLIC</span>{community.featured && <span className="nexora-discovery-featured"><Sparkles size={11}/> FEATURED</span>}
           </div>
-          <div className="nexora-discovery-community-copy"><h3>{community.name}</h3><p>{community.description || 'A Nexora community.'}</p>
+          <div className="nexora-discovery-community-copy"><div className="nexora-discovery-community-meta"><span>{community.discovery_category || 'Community'}</span><small>{Number(community.member_count || 0).toLocaleString()} members</small></div><h3>{community.name}</h3><p>{community.description || 'A Nexora community.'}</p>
             <div className="nexora-discovery-tags">{(community.discovery_tags || []).map(tag => <span key={tag}>#{tag}</span>)}</div>
             <button type="button" disabled={alreadyJoined || joiningId === community.id} onClick={() => joinCommunity(community)}>{alreadyJoined ? <><Check size={15}/> Joined</> : joiningId === community.id ? 'Joining…' : <>Join community <ArrowRight size={15}/></>}</button>
           </div>
@@ -144,7 +149,7 @@ export default function NexoraSocialDiscovery({
       <div className="nexora-discovery-privacy-note"><Lock size={16}/><span>Discovery is opt-in. You can hide your profile at any time. Blocking and friend-request protections still apply.</span></div>
       <section className="nexora-discovery-owned">
         <div className="nexora-discovery-section-heading"><div><h2>Your communities</h2><p>Community owners can choose which communities appear in public discovery.</p></div></div>
-        {ownedCommunities.map(community => <article key={community.id}><div><strong>{community.name}</strong><small>{community.is_discoverable ? 'Listed publicly in discovery' : 'Not listed'}</small><input value={communityTags[community.id] || ''} onChange={event => setCommunityTags(current => ({ ...current, [community.id]: event.target.value }))} placeholder="Tags: gaming, art, music"/></div><button type="button" onClick={() => toggleCommunityDiscovery(community)}>{community.is_discoverable ? 'Remove from discovery' : 'Make discoverable'}</button></article>)}
+        {ownedCommunities.map(community => <article key={community.id}><div><strong>{community.name}</strong><small>{community.is_discoverable ? 'Listed publicly in discovery' : 'Not listed'}</small><input value={communityTags[community.id] || ''} onChange={event => setCommunityTags(current => ({ ...current, [community.id]: event.target.value }))} placeholder="Tags: gaming, art, music"/><select value={community.discovery_category || 'Other'} onChange={event => setOwnedCommunities(current => current.map(item => item.id === community.id ? { ...item, discovery_category: event.target.value } : item))}>{['Gaming', 'Art & Design', 'Music', 'Technology', 'Education', 'Community', 'Entertainment', 'Other'].map(value => <option key={value} value={value}>{value}</option>)}</select></div><button type="button" onClick={() => toggleCommunityDiscovery(community)}>{community.is_discoverable ? 'Remove from discovery' : 'Make discoverable'}</button></article>)}
         {!ownedCommunities.length && <p className="nexora-discovery-muted">You do not own any communities yet.</p>}
       </section>
     </>}

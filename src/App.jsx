@@ -529,6 +529,11 @@ export default function App() {
   const [elevateAdminTargetUserId, setElevateAdminTargetUserId] = useState('')
   const [elevateAdminBusy, setElevateAdminBusy] = useState(false)
   const [elevateTransferDestinationId, setElevateTransferDestinationId] = useState('')
+  const [communityServerTag, setCommunityServerTag] = useState(null)
+  const [serverTagDraft, setServerTagDraft] = useState('')
+  const [serverTagIconDraft, setServerTagIconDraft] = useState('')
+  const [serverTagPreview, setServerTagPreview] = useState(false)
+  const [serverTagSaving, setServerTagSaving] = useState(false)
   const [bannerAdjust, setBannerAdjust] = useState({ x: 50, y: 50, zoom: 1 })
   const [bannerDraftFile, setBannerDraftFile] = useState(null)
   const [bannerDraftUrl, setBannerDraftUrl] = useState('')
@@ -3234,6 +3239,24 @@ export default function App() {
     if (error) setNotice(error.message)
   }
 
+  async function joinCommunityFromServerTag() {
+    if (!communityServerTag?.server_tag) return
+    const { data, error } = await supabase.rpc('nexora_join_community_by_server_tag', { _tag: communityServerTag.server_tag })
+    if (error) { setNotice(error.message === 'Private Server' ? 'Private Server' : 'Could not join server: ' + error.message); return }
+    const { data: joined, error: loadError } = await supabase.from('communities').select('*').eq('id', data).maybeSingle()
+    if (loadError || !joined) { setNotice('You joined the server. Reopen Nexora to refresh your server list.'); setServerTagPreview(false); return }
+    setCommunities(current => current.some(item => item.id === joined.id) ? current : [...current, joined])
+    setActiveCommunityId(joined.id); setHomeMode(false); setMainView('channels'); setServerTagPreview(false); setNotice('You joined ' + joined.name + '.')
+  }
+  async function saveCommunityServerTag() {
+    if (!activeCommunityId || !isCommunityOwnerOrGlobalOwner || serverTagSaving) return
+    setServerTagSaving(true)
+    const { error } = await supabase.rpc('nexora_set_community_server_tag', { _community_id: activeCommunityId, _tag: serverTagDraft, _icon_url: serverTagIconDraft })
+    setServerTagSaving(false)
+    if (error) { setNotice('Could not save server tag: ' + error.message); return }
+    setCommunityServerTag({ server_tag: serverTagDraft.toUpperCase(), server_tag_icon_url: serverTagIconDraft })
+    setNotice('Server tag saved.')
+  }
   async function refreshElevateBoosts() {
     const { data, error } = await supabase.from('nexora_elevate_active_boosts')
       .select('id, user_id, source, community_id, granted_by, last_transferred_at, transfer_available_at, created_at')
@@ -5979,6 +6002,15 @@ export default function App() {
     }
   }
 
+  useEffect(() => {
+    if (!activeCommunityId) { setCommunityServerTag(null); return }
+    let cancelled = false
+    supabase.from('communities').select('server_tag,server_tag_icon_url,is_public').eq('id', activeCommunityId).maybeSingle().then(({ data }) => {
+      if (!cancelled) { setCommunityServerTag(data || null); setServerTagDraft(data?.server_tag || ''); setServerTagIconDraft(data?.server_tag_icon_url || '') }
+    })
+    return () => { cancelled = true }
+  }, [activeCommunityId])
+
   const onlineCount = onlineMembers.length
   const onlineIds = new Set(onlineMembers.map(member => member.user_id))
   const getMemberPresenceStatus = userId => {
@@ -6693,9 +6725,22 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </> : mainView === 'server-settings' ? <>
         <header className="chat-header"><div className="channel-heading"><Settings size={20}/><strong>Server Settings</strong><span className="header-separator"/><span className="channel-description">{activeCommunity?.name || 'Community'}</span></div><button type="button" className="nexora-settings-back" onClick={() => setMainView('channels')}>Back to server</button></header>
         <div className="nexora-server-settings">
-          <aside className="nexora-settings-nav"><span className="nexora-settings-nav-title">{activeCommunity?.name || 'SERVER'}</span>{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'overview' ? 'active' : ''} onClick={() => setServerSettingsTab('overview')}><Info size={16}/> Overview</button><button className={serverSettingsTab === 'members' ? 'active' : ''} onClick={() => setServerSettingsTab('members')}><Users size={16}/> Members</button></>}{canManageCommunityRoles && <button className={serverSettingsTab === 'roles' ? 'active' : ''} onClick={() => { setServerSettingsTab('roles'); setCommunityRoleEditorOpen(false); loadCommunityRoles() }}><ShieldCheck size={16}/> Roles</button>}{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'channels' ? 'active' : ''} onClick={() => setServerSettingsTab('channels')}><Hash size={16}/> Channels</button><button className={serverSettingsTab === 'invites' ? 'active' : ''} onClick={() => { setServerSettingsTab('invites'); loadCommunityInvites() }}><UserPlus size={16}/> Invites</button><button className={serverSettingsTab === 'moderation' ? 'active' : ''} onClick={() => { setServerSettingsTab('moderation'); loadCommunityBans() }}><Gavel size={16}/> Moderation</button></>}{canManageAutomod && <button className={serverSettingsTab === 'automod' ? 'active' : ''} onClick={() => { setServerSettingsTab('automod'); loadCommunityAutomod() }}><ShieldAlert size={16}/> AutoMod</button>}{canViewAuditLog && <button className={serverSettingsTab === 'audit-log' ? 'active' : ''} onClick={() => { setServerSettingsTab('audit-log'); setAuditFilter('all'); setAuditSearch('') }}><ClipboardList size={16}/> Audit Log</button>}</aside>
+          <aside className="nexora-settings-nav"><span className="nexora-settings-nav-title">{activeCommunity?.name || 'SERVER'}</span>{isCommunityOwnerOrGlobalOwner && <button className={serverSettingsTab === 'server-tag' ? 'active' : ''} onClick={() => setServerSettingsTab('server-tag')}><Zap size={16}/> Server Tag</button>}{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'overview' ? 'active' : ''} onClick={() => setServerSettingsTab('overview')}><Info size={16}/> Overview</button><button className={serverSettingsTab === 'members' ? 'active' : ''} onClick={() => setServerSettingsTab('members')}><Users size={16}/> Members</button></>}{canManageCommunityRoles && <button className={serverSettingsTab === 'roles' ? 'active' : ''} onClick={() => { setServerSettingsTab('roles'); setCommunityRoleEditorOpen(false); loadCommunityRoles() }}><ShieldCheck size={16}/> Roles</button>}{(isCommunityOwnerOrGlobalOwner || userRole === 'admin') && <><button className={serverSettingsTab === 'channels' ? 'active' : ''} onClick={() => setServerSettingsTab('channels')}><Hash size={16}/> Channels</button><button className={serverSettingsTab === 'invites' ? 'active' : ''} onClick={() => { setServerSettingsTab('invites'); loadCommunityInvites() }}><UserPlus size={16}/> Invites</button><button className={serverSettingsTab === 'moderation' ? 'active' : ''} onClick={() => { setServerSettingsTab('moderation'); loadCommunityBans() }}><Gavel size={16}/> Moderation</button></>}{canManageAutomod && <button className={serverSettingsTab === 'automod' ? 'active' : ''} onClick={() => { setServerSettingsTab('automod'); loadCommunityAutomod() }}><ShieldAlert size={16}/> AutoMod</button>}{canViewAuditLog && <button className={serverSettingsTab === 'audit-log' ? 'active' : ''} onClick={() => { setServerSettingsTab('audit-log'); setAuditFilter('all'); setAuditSearch('') }}><ClipboardList size={16}/> Audit Log</button>}</aside>
           <section className="nexora-settings-content">
-            {serverSettingsTab === 'channels' ? <>
+            {serverSettingsTab === 'server-tag' ? <>
+              <div className="nexora-settings-heading"><span>NEXORA ELEVATE</span><h1>Server Tag</h1><p>Four-character server tags are unlocked at Level 3 (14 active boosts).</p></div>
+              <section className="nexora-server-tag-settings">
+                <div className="nexora-server-tag-level"><strong>LEVEL {elevateLevel}</strong><span>{elevateBoostCount}/14 boosts</span></div>
+                {elevateLevel >= 3 ? <form onSubmit={event => { event.preventDefault(); saveCommunityServerTag() }}>
+                  <label className="nexora-server-tag-privacy"><span><strong>Public server</strong><small>Turn this off to show “Private Server” when someone clicks the tag.</small></span><input type="checkbox" checked={communityServerTag?.is_public !== false} onChange={async event => { const { error } = await supabase.rpc('nexora_set_community_publicity', { _community_id: activeCommunityId, _is_public: event.target.checked }); if (error) setNotice('Could not update server privacy: ' + error.message); else setCommunityServerTag(current => ({ ...(current || {}), is_public: event.target.checked })); }}/></label>
+                  <label>FOUR-CHARACTER TAG<input value={serverTagDraft} onChange={event => setServerTagDraft(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0,4))} maxLength={4} minLength={4} placeholder="NEXO" required/></label>
+                  <label>CUSTOM ICON URL<input type="url" value={serverTagIconDraft} onChange={event => setServerTagIconDraft(event.target.value)} placeholder="https://…"/></label>
+                  <div className="nexora-server-tag-preview"><span>{serverTagIconDraft ? <img src={serverTagIconDraft} alt=""/> : null}{serverTagDraft || 'TAG'}</span><strong>{profile?.display_name || 'Your name'}</strong></div>
+                  <div className="nexora-settings-footer"><span>Tags must be unique across Nexora.</span><button type="submit" disabled={serverTagSaving || serverTagDraft.length !== 4}>{serverTagSaving ? 'Saving…' : 'Save Server Tag'}</button></div>
+                  {communityServerTag?.server_tag && <button type="button" className="nexora-server-tag-remove" onClick={async () => { const { error } = await supabase.rpc('nexora_clear_community_server_tag', { _community_id: activeCommunityId }); if (error) setNotice(error.message); else { setCommunityServerTag(null); setServerTagDraft(''); setServerTagIconDraft(''); setNotice('Server tag removed.') } }}>Remove tag</button>}
+                </form> : <div className="nexora-server-tag-locked"><strong>Reach Level 3 to unlock Server Tags</strong><p>Your server needs 14 active boosts.</p><button type="button" onClick={() => setMainView('elevate')}>View Elevate progress</button></div>}
+              </section>
+            </> : serverSettingsTab === 'channels' ? <>
             <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Channels</h1><p>Create, organize, and edit this community's text channels and voice rooms.</p></div>
             <form className="nexora-channel-settings-create" onSubmit={createChannel}>
               <input value={newChannel} onChange={event => setNewChannel(event.target.value)} placeholder="New channel name" maxLength={40} required />
@@ -6794,7 +6839,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   const canManage = (activeCommunity?.owner_id === session.user.id || userRole === 'owner') && !isOwner && member.id !== session.user.id
                   return <div className="nexora-server-member-row" key={member.id}>
                     <button type="button" className="nexora-member-profile-trigger nexora-server-member-avatar" onClick={event => openMemberProfilePreview(member, event, true)} onContextMenu={event => openMemberContextMenu(member, event, true)} title={`View ${member.display_name || 'member'}'s profile · right-click for actions`}><Avatar name={member.display_name} url={member.avatar_url}/><i className={isOnline ? 'online' : ''}/></button>
-                    <div className="nexora-server-member-info"><strong>{member.display_name || 'Nexora user'} {member.id === session.user.id ? <small>(You)</small> : null}</strong><span>{userTagLabel(member.user_tag)}</span></div>
+                    <div className="nexora-server-member-info"><strong>{communityServerTag?.server_tag && <button type="button" className="nexora-member-server-tag" onClick={() => setServerTagPreview(true)} title={activeCommunity?.name || 'Server tag'}>{communityServerTag.server_tag_icon_url ? <img src={communityServerTag.server_tag_icon_url} alt=""/> : null}{communityServerTag.server_tag}</button>} {member.display_name || 'Nexora user'} {member.id === session.user.id ? <small>(You)</small> : null}</strong><span>{userTagLabel(member.user_tag)}</span></div>
                     <span className={`nexora-server-member-status ${isOnline ? 'online' : ''}`}>{isOnline ? 'Online' : 'Offline'}</span>
                     {isOwner ? <span className="nexora-server-owner-pill"><Crown size={13}/> Owner</span> : <span className="nexora-server-member-pill">Member</span>}
                     {canManage && <div className="nexora-server-member-actions"><button type="button" onClick={() => moderateCommunityMember(member.id, 'kick')} title={`Kick ${member.display_name || 'member'}`}>Kick</button><button type="button" className="ban" onClick={() => moderateCommunityMember(member.id, 'ban')} title={`Ban ${member.display_name || 'member'}`}>Ban</button></div>}
@@ -7963,6 +8008,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </form>
       </div>
     )}
+    {serverTagPreview && communityServerTag?.server_tag && <div className="nexora-server-tag-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setServerTagPreview(false) }}><section className="nexora-server-tag-popover"><button type="button" className="nexora-server-tag-close" onClick={() => setServerTagPreview(false)}>×</button><div className="nexora-server-tag-server-icon">{activeCommunity?.icon_url ? <img src={activeCommunity.icon_url} alt=""/> : (activeCommunity?.name || 'S').slice(0,1)}</div><h3>{activeCommunity?.name}</h3><span className="nexora-server-tag-code">{communityServerTag.server_tag}</span>{communityServerTag.is_public === false ? <p className="nexora-server-tag-private">Private Server</p> : <button type="button" onClick={joinCommunityFromServerTag}>Join Server</button>}</section></div>}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}
     {serverInviteModalOpen && activeCommunity && <div className="modal-backdrop nexora-server-invite-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setServerInviteModalOpen(false) }}>
       <section className="nexora-server-invite-modal" role="dialog" aria-modal="true" aria-labelledby="nexora-server-invite-title">
