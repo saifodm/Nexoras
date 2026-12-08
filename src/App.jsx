@@ -2261,10 +2261,14 @@ export default function App() {
       handleChannelDraftChange('')
       refreshMemberProgress()
       if (/^\/(play|pause|resume|skip|stop|queue)\b/i.test(content)) {
-        const musicInstalled = communityBots.some(bot => bot.bot_key === 'nexora-music')
+        const musicInstalled = communityBots.some(bot => bot.bot_key === 'nexora-music' && bot.community_id === activeCommunityId)
         const voiceChannel = voicePresenceChannelRef.current
-        if (!joinedVoiceChannelId || !voiceChannel || voicePresenceStatus !== 'connected' || !musicInstalled) {
-          setNotice('To use Nexora Music, install the bot and join a voice room in this community first.')
+        if (!musicInstalled) {
+          setNotice('Nexora Music is not detected in the currently selected community. Open Server Settings → Members and confirm it is installed, then retry.')
+        } else if (!joinedVoiceChannelId) {
+          setNotice('Join a voice room in this community before using music commands.')
+        } else if (!voiceChannel || voicePresenceStatus !== 'connected') {
+          setNotice('Your voice room is still connecting. Wait a moment, then try the music command again.')
         } else {
           const { error: commandError } = await voiceChannel.send({
             type: 'broadcast',
