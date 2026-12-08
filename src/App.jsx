@@ -6967,7 +6967,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </aside>
 
             <main className="nexora-admin-main">
-              {adminTab === 'support' ? <NexoraSupportCenter supabase={supabase} userId={session?.user?.id} userRole={userRole} isAdminView onNotice={setNotice}/> :              {adminTab === 'control' ? <NexoraAdminControlCenter supabase={supabase} allMembers={allMembers} onlineCount={onlineCount} adminRoles={adminRoles} adminAnalytics={adminAnalytics}/> : adminTab === 'overview' ? <>
+              {adminTab === 'support' ? <NexoraSupportCenter supabase={supabase} userId={session?.user?.id} userRole={userRole} isAdminView onNotice={setNotice}/> : adminTab === 'control' ? <NexoraAdminControlCenter supabase={supabase} allMembers={allMembers} onlineCount={onlineCount} adminRoles={adminRoles} adminAnalytics={adminAnalytics}/> : adminTab === 'overview' ? <>
                 <div className="nexora-admin-section-heading">
                   <div><span>OVERVIEW</span><h2>Dashboard</h2><p>Here's what's happening across Nexora.</p></div>
                   <div className="nexora-admin-live-pill"><i/> Live overview</div>
