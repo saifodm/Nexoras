@@ -8153,3 +8153,61 @@ body { font-size: 13px; }
   .nexora-profile-game-card.is-featured strong { font-size: 13px; }
   .nexora-profile-game-card.is-featured>span { font-size: 7px; }
 }
+
+
+/* Profile About Me and custom status polish */
+.nexora-profile-about-field textarea {
+  min-height: 112px;
+  resize: vertical;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.nexora-profile-about-field > small {
+  display: block;
+  margin-top: 6px;
+  color: #858197;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+.nexora-custom-status-editor {
+  margin: 15px 0;
+  padding: 13px;
+  border: 1px solid rgba(255,255,255,.075);
+  border-radius: 11px;
+  background: rgba(255,255,255,.025);
+}
+.nexora-custom-status-editor .nexora-decoration-picker-heading { margin-bottom: 12px; }
+.nexora-custom-status-editor .nexora-decoration-picker-heading > span {
+  color: #a99bd4;
+  font-size: 10px;
+  font-weight: 750;
+}
+.nexora-custom-status-controls {
+  display: grid;
+  grid-template-columns: minmax(100px, .34fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.nexora-custom-status-controls label { min-width: 0; }
+.nexora-custom-status-controls select,
+.nexora-custom-status-controls input {
+  width: 100%;
+  min-width: 0;
+}
+.nexora-custom-status-controls select { min-height: 39px; }
+.nexora-custom-status-emoji {
+  display: inline-block;
+  margin-right: 7px;
+  vertical-align: -1px;
+  font-size: 1.12em;
+}
+.nexora-profile-editor-custom-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.nexora-profile-custom-status { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .nexora-custom-status-controls { grid-template-columns: 1fr; }
+}
