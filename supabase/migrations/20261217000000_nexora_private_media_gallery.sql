@@ -21,7 +21,15 @@ create policy "Users can view their own media albums"
 drop policy if exists "Users can create their own media albums" on public.nexora_media_albums;
 create policy "Users can create their own media albums"
   on public.nexora_media_albums for insert to authenticated
-  with check (user_id = auth.uid());
+  with check (
+    user_id = auth.uid()
+    and exists (
+      select 1 from public.nexora_memberships membership
+      where membership.user_id = auth.uid()
+        and membership.status = 'active'
+        and (membership.expires_at is null or membership.expires_at > now())
+    )
+  );
 
 drop policy if exists "Users can rename their own media albums" on public.nexora_media_albums;
 create policy "Users can rename their own media albums"
@@ -72,6 +80,16 @@ create policy "Users can upload their own gallery media"
       select 1 from public.nexora_media_albums album
       where album.id::text = (storage.foldername(name))[2]
         and album.user_id = auth.uid()
+    )
+    and exists (
+      select 1 from public.nexora_memberships membership
+      where membership.user_id = auth.uid()
+        and membership.status = 'active'
+        and (membership.expires_at is null or membership.expires_at > now())
+        and (
+          membership.plan = 'plus_max'
+          or coalesce((metadata ->> 'size')::bigint, 0) <= 26214400
+        )
     )
   );
 
