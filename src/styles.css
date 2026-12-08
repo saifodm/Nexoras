@@ -8211,3 +8211,131 @@ body { font-size: 13px; }
 @media (max-width: 520px) {
   .nexora-custom-status-controls { grid-template-columns: 1fr; }
 }
+
+
+/* Nexora Appearance — app-wide theme presets and Plus Max custom colors */
+html[data-nexora-theme="midnight"] .app-shell {
+  --nexora-theme-app-bg: #0e1624;
+  --nexora-theme-panel-bg: #111d2e;
+  --nexora-theme-nav-bg: #0c1421;
+  --nexora-theme-card-bg: #17243a;
+  --nexora-theme-border: rgba(130, 170, 225, .13);
+  --nexora-theme-highlight: #69a9ff;
+}
+html[data-nexora-theme="amoled"] .app-shell {
+  --nexora-theme-app-bg: #030304;
+  --nexora-theme-panel-bg: #08080a;
+  --nexora-theme-nav-bg: #050506;
+  --nexora-theme-card-bg: #111114;
+  --nexora-theme-border: rgba(255,255,255,.09);
+  --nexora-theme-highlight: #a78bfa;
+}
+html[data-nexora-theme="lavender"] .app-shell {
+  --nexora-theme-app-bg: #1b1626;
+  --nexora-theme-panel-bg: #211b30;
+  --nexora-theme-nav-bg: #191422;
+  --nexora-theme-card-bg: #302542;
+  --nexora-theme-border: rgba(196,167,255,.14);
+  --nexora-theme-highlight: #c4a7ff;
+}
+html[data-nexora-theme] .app-shell {
+  background-color: var(--nexora-user-background, var(--nexora-theme-app-bg, #171824));
+}
+html[data-nexora-theme="midnight"] .app-shell .chat-panel,
+html[data-nexora-theme="amoled"] .app-shell .chat-panel,
+html[data-nexora-theme="lavender"] .app-shell .chat-panel {
+  background-color: var(--nexora-theme-panel-bg);
+}
+html[data-nexora-theme="midnight"] .app-shell .nexora-voice-settings-nav,
+html[data-nexora-theme="amoled"] .app-shell .nexora-voice-settings-nav,
+html[data-nexora-theme="lavender"] .app-shell .nexora-voice-settings-nav {
+  background-color: var(--nexora-theme-nav-bg);
+  border-color: var(--nexora-theme-border);
+}
+html[data-nexora-theme="midnight"] .app-shell .nexora-audio-card,
+html[data-nexora-theme="amoled"] .app-shell .nexora-audio-card,
+html[data-nexora-theme="lavender"] .app-shell .nexora-audio-card {
+  background: var(--nexora-theme-card-bg);
+  border-color: var(--nexora-theme-border);
+}
+html[data-nexora-theme] .app-shell .nexora-user-settings-group>button.active {
+  background: color-mix(in srgb, var(--nexora-user-accent, var(--nexora-theme-highlight, #8b7cff)) 22%, transparent);
+  box-shadow: inset 2px 0 var(--nexora-user-accent, var(--nexora-theme-highlight, #8b7cff));
+}
+.nexora-appearance-settings-content { min-width: 0; }
+.nexora-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.nexora-theme-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 116px;
+  padding: 14px;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 12px;
+  color: #eeeaf8;
+  background: rgba(255,255,255,.025);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.nexora-theme-option:hover { border-color: rgba(167,139,250,.48); transform: translateY(-1px); }
+.nexora-theme-option.is-selected {
+  border-color: var(--nexora-user-accent, #9b83ff);
+  background: color-mix(in srgb, var(--nexora-user-accent, #9b83ff) 10%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--nexora-user-accent, #9b83ff) 22%, transparent);
+}
+.nexora-theme-swatch-row { display: flex; gap: 5px; }
+.nexora-theme-swatch-row i { width: 25px; height: 25px; border: 1px solid rgba(255,255,255,.12); border-radius: 7px; }
+.nexora-theme-option strong { font-size: 13px; }
+.nexora-theme-option small { color: #9290a5; font-size: 10px; }
+.nexora-theme-selected { display: inline-flex; align-items: center; gap: 4px; color: #c8b7ff; font-size: 10px; font-weight: 750; }
+.nexora-appearance-plusmax-tag {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 4px 7px;
+  border: 1px solid rgba(196,167,255,.24);
+  border-radius: 5px;
+  color: #d3bdff;
+  background: rgba(139,92,246,.13);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: .08em;
+}
+.nexora-appearance-custom-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.nexora-appearance-custom-grid>label { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid rgba(255,255,255,.08); border-radius: 10px; background: rgba(255,255,255,.025); }
+.nexora-appearance-custom-grid>label>span { color: #9692aa; font-size: 9px; font-weight: 850; letter-spacing: .1em; }
+.nexora-appearance-color-control { display: flex; align-items: center; gap: 10px; }
+.nexora-appearance-color-control input { width: 42px; height: 34px; padding: 2px; border: 1px solid rgba(255,255,255,.14); border-radius: 7px; background: #171824; cursor: pointer; }
+.nexora-appearance-color-control code { color: #eeeaf8; font-size: 11px; }
+.nexora-appearance-custom-grid small { color: #858298; font-size: 10px; }
+.nexora-appearance-apply {
+  margin-top: 15px;
+  padding: 10px 14px;
+  border: 1px solid var(--nexora-user-accent, #8b7cff);
+  border-radius: 8px;
+  color: #fff;
+  background: color-mix(in srgb, var(--nexora-user-accent, #8b7cff) 24%, #171824);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.nexora-appearance-apply.is-active { background: color-mix(in srgb, var(--nexora-user-accent, #8b7cff) 34%, #171824); }
+.nexora-appearance-locked { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; border: 1px solid rgba(196,167,255,.15); border-radius: 10px; background: rgba(139,92,246,.06); }
+.nexora-appearance-locked strong { color: #eeeaf8; font-size: 12px; }
+.nexora-appearance-locked p { margin: 5px 0 0; color: #9692aa; font-size: 11px; line-height: 1.5; }
+.nexora-appearance-locked>span { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; color: #c9b5ff; font-size: 10px; font-weight: 750; }
+.nexora-appearance-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 900px; margin: 4px auto 0; }
+.nexora-appearance-footer button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; color: #c8c3d6; background: rgba(255,255,255,.03); font: inherit; font-size: 10px; cursor: pointer; }
+.nexora-appearance-footer span { color: #777488; font-size: 10px; }
+@media(max-width:620px) {
+  .nexora-theme-grid, .nexora-appearance-custom-grid { grid-template-columns: 1fr; }
+  .nexora-appearance-locked, .nexora-appearance-footer { align-items: flex-start; flex-direction: column; }
+}
