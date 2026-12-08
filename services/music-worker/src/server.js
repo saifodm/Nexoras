@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import wrtc from '@roamhq/wrtc'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
+import { resolveDirectAudioTrack } from './providers/direct-audio.js'
 
 const require = createRequire(import.meta.url)
 const ffmpegPath = require('ffmpeg-static')
@@ -25,15 +26,6 @@ const roomStates = new Map()
 
 const idleState = () => ({ current: null, queue: [], status: 'idle', offset: 0 })
 const log = (...args) => console.log(new Date().toISOString(), ...args)
-
-function safeAudioUrl(raw) {
-  let url
-  try { url = new URL(String(raw || '')) } catch { return null }
-  if (url.protocol !== 'https:' || url.username || url.password) return null
-  if (/(^|\.)(youtube\.com|youtu\.be|googlevideo\.com)$/i.test(url.hostname)) return null
-  if (!/\.(mp3|m4a|aac|ogg|oga|wav|flac|webm)$/i.test(url.pathname)) return null
-  return url.href
-}
 
 function sendSignal(room, target, signal) {
   return room.channel.send({
@@ -226,12 +218,18 @@ async function executeCommand(room, payload) {
   const [action, ...args] = command.split(/\s+/)
   const state = getState(room.id)
   if (action === '/play') {
-    const url = safeAudioUrl(args.join(' '))
-    if (!url) {
-      log('Rejected unsupported audio URL', room.id, sender)
+    let track
+    try {
+      track = resolveDirectAudioTrack(args.join(' '))
+    } catch (error) {
+      log('Rejected music source', room.id, sender, error.message)
+      await room.channel.send({
+        type: 'broadcast',
+        event: 'music-error',
+        payload: { room_id: room.id, user_id: sender, message: error.message }
+      })
       return
     }
-    const track = { url, title: decodeURIComponent(new URL(url).pathname.split('/').pop() || 'Audio stream').replace(/\.(mp3|m4a|aac|ogg|oga|wav|flac|webm)$/i, '') }
     if (!state.current || state.status === 'idle') {
       roomStates.set(room.id, { current: { ...track, startedAt: Date.now() }, queue: state.queue, status: 'playing', offset: 0 })
       playTrack(room, track)
