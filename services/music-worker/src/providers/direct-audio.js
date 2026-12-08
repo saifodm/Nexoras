@@ -32,7 +32,3 @@ export function resolveDirectAudioTrack(raw) {
   }
   return { provider: 'direct-audio', url: url.href, title: titleFromUrl(url) }
 }
-
-export const musicProviders = Object.freeze([
-  Object.freeze({ id: 'direct-audio', resolve: resolveDirectAudioTrack })
-])
