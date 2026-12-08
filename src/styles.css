@@ -8753,3 +8753,126 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
   .nexora-music-bot { padding: 11px; }
   .nexora-music-controls { gap: 2px; }
 }
+
+
+/* Discord-style server bot slash-command picker */
+.nexora-slash-command-picker {
+  position: absolute;
+  z-index: 12500;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 10px);
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  max-height: min(440px, 62vh);
+  min-height: 270px;
+  overflow: hidden;
+  color: var(--nx-text, #f2f3f5);
+  background: var(--nx-panel, #2b2d31);
+  border: 1px solid var(--nx-border, rgba(255,255,255,.09));
+  border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(0,0,0,.42);
+}
+.nexora-slash-picker-sidebar {
+  min-width: 0;
+  padding: 14px 9px;
+  background: color-mix(in srgb, var(--nx-surface-2, #202225) 88%, transparent);
+  border-right: 1px solid var(--nx-border, rgba(255,255,255,.08));
+  overflow-y: auto;
+}
+.nexora-slash-picker-eyebrow {
+  padding: 2px 9px 10px;
+  color: var(--nx-muted, #aeb2b9);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .09em;
+}
+.nexora-slash-picker-sidebar button {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--nx-text, #f2f3f5);
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.nexora-slash-picker-sidebar button:hover,
+.nexora-slash-picker-sidebar button.active {
+  background: color-mix(in srgb, var(--nx-accent, #5865f2) 20%, transparent);
+}
+.nexora-slash-bot-avatar,
+.nexora-slash-command-avatar {
+  width: 31px;
+  height: 31px;
+  flex: 0 0 31px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  color: #fff;
+  background: #5865f2;
+}
+.nexora-slash-bot-avatar.music,
+.nexora-slash-command-avatar.music { background: linear-gradient(145deg, #5865f2, #9b59b6); }
+.nexora-slash-bot-avatar.bot,
+.nexora-slash-command-avatar.bot { background: linear-gradient(145deg, #159b87, #2374b8); }
+.nexora-slash-bot-avatar.all { color: var(--nx-muted, #b5bac1); background: var(--nx-surface-2, #3f4147); }
+.nexora-slash-picker-main { min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.nexora-slash-picker-heading {
+  min-height: 62px;
+  padding: 13px 17px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--nx-border, rgba(255,255,255,.08));
+}
+.nexora-slash-picker-heading strong { display: block; font-size: 13px; font-weight: 750; }
+.nexora-slash-picker-heading small { display: block; margin-top: 3px; color: var(--nx-muted, #aeb2b9); font-size: 11px; }
+.nexora-slash-search-icon { color: var(--nx-muted, #aeb2b9); }
+.nexora-slash-command-list { min-height: 0; padding: 7px; overflow-y: auto; }
+.nexora-slash-command-list > button {
+  width: 100%;
+  min-height: 57px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--nx-text, #f2f3f5);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.nexora-slash-command-list > button:hover,
+.nexora-slash-command-list > button.active {
+  background: color-mix(in srgb, var(--nx-accent, #5865f2) 18%, var(--nx-surface-2, #3f4147));
+}
+.nexora-slash-command-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.nexora-slash-command-copy strong { font-size: 13px; font-weight: 750; }
+.nexora-slash-command-copy strong small { color: var(--nx-muted, #aeb2b9); font-size: 10px; font-weight: 600; }
+.nexora-slash-command-copy > span { overflow: hidden; color: var(--nx-muted, #b5bac1); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.nexora-slash-command-list > button > svg { flex: 0 0 auto; color: var(--nx-muted, #aeb2b9); }
+.nexora-slash-command-empty { padding: 30px 12px; color: var(--nx-muted, #aeb2b9); text-align: center; font-size: 12px; }
+.nexora-slash-picker-footer {
+  display: flex;
+  gap: 14px;
+  padding: 9px 14px;
+  color: var(--nx-muted, #aeb2b9);
+  border-top: 1px solid var(--nx-border, rgba(255,255,255,.08));
+  font-size: 10px;
+}
+.nexora-slash-picker-footer span:first-of-type { margin-left: auto; }
+@media (max-width: 640px) {
+  .nexora-slash-command-picker { grid-template-columns: 135px minmax(0, 1fr); left: 4px; right: 4px; }
+  .nexora-slash-picker-sidebar button { gap: 6px; padding-inline: 5px; font-size: 10px; }
+  .nexora-slash-bot-avatar { width: 27px; height: 27px; flex-basis: 27px; }
+  .nexora-slash-command-copy > span { white-space: normal; }
+}
