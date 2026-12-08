@@ -25,7 +25,7 @@ Send these in a text channel while you are connected to a voice room in the same
 - \`/stop\`
 - \`/queue\`
 
-The first implementation accepts HTTPS direct audio file URLs ending in MP3, M4A, AAC, OGG, WAV, FLAC, or WebM. YouTube/watch-page URLs are deliberately rejected; this worker does not download or extract media from YouTube.
+The first provider adapter accepts HTTPS direct audio file URLs ending in MP3, M4A, AAC, OGG, WAV, FLAC, or WebM. Providers normalize tracks into a shared shape (`provider`, `url`, `title`), allowing separately licensed catalogues to be added later without changing queue and voice transport logic. YouTube/watch-page URLs are deliberately rejected; this worker does not download or extract media from YouTube. Run `npm test` to validate URL handling.
 
 ## Important deployment notes
 
