@@ -9526,3 +9526,18 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
 .nexora-server-tag-glyph{display:inline-block;flex:none;vertical-align:-3px;filter:drop-shadow(0 1px 3px #a77be955)}
 .nexora-server-tag-preview>span{display:inline-flex!important;align-items:center;gap:6px}
 .nexora-member-server-tag{display:inline-flex;align-items:center;gap:4px}
+
+
+/* Personal server-tag selection in profile settings */
+.nexora-profile-server-tag-editor{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid #3b3150;border-radius:14px;background:linear-gradient(145deg,#211a2d,#171521)}
+.nexora-profile-server-tag-editor>label{display:flex;flex-direction:column;gap:7px;color:#cfc4df;font-size:10px;font-weight:800;letter-spacing:.8px}
+.nexora-profile-server-tag-editor select{width:100%;min-height:42px;padding:0 12px;border:1px solid #514363;border-radius:9px;background:#11101a;color:#f5f0ff;font:inherit;font-size:13px;letter-spacing:0}
+.nexora-profile-server-tag-editor>small{color:#a99db8;font-size:11px;letter-spacing:0}
+.nexora-profile-server-tag-sample{display:flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid #443755;border-radius:10px;background:#15111e}
+.nexora-profile-server-tag-sample>strong{font-size:13px;color:#f5f0ff}
+.nexora-profile-server-tag-chip{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;padding:3px 7px;border:1px solid #70569a;border-radius:6px;background:linear-gradient(135deg,#38264f,#211a30);color:#e5d5ff;font-size:10px;font-weight:850;line-height:1.35;white-space:nowrap;cursor:pointer}
+.nexora-profile-server-tag-chip:hover{border-color:#b99af0;background:linear-gradient(135deg,#513477,#2a203b);color:#fff}
+.nexora-profile-identity h2 .nexora-profile-server-tag-chip{margin-right:5px;font-size:11px}
+.nexora-server-roster-identity .nexora-profile-server-tag-chip{margin-right:5px}
+.nexora-profile-server-tag-editor .nexora-decoration-picker-heading{margin:0}
+.nexora-profile-server-tag-editor .nexora-decoration-picker-heading>span{font-size:9px}
