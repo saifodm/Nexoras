@@ -4,13 +4,14 @@ import {
   Hash, Plus, Search, Bell, Users, Inbox, Headphones, Sparkles,
   CircleHelp, LogOut, LoaderCircle, MessageCircle, Eye, EyeOff, X,
   Check, ChevronDown, AlertCircle, Send, Smile, UserPlus, UserMinus, MessageSquare, ArrowLeft, ShieldCheck,
-  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, Star, Pin, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2, Lock, Bot, Music2, Palette
+  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, Star, Pin, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2, Lock, Bot, Music2, Palette, Image as ImageIcon
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import FormattedMessage from './components/FormattedMessage'
 import ScreenSharePanel from './components/ScreenSharePanel'
 import VoiceMusicBot from './components/VoiceMusicBot'
 import PremiumMarketplace from './components/PremiumMarketplace'
+import PremiumMediaGallery from './components/PremiumMediaGallery'
 import FormattedComposerInput from './components/FormattedComposerInput'
 import { extractCommunityAssetArchive } from './utils/communityAssetArchive'
 import ChannelSettingsModal from './components/ChannelSettingsModal'
@@ -6254,13 +6255,14 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" disabled><MessageSquare size={15}/> Chat &amp; Messages <small>Coming soon</small></button>
               <button type="button" className={userSettingsTab === 'appearance' ? 'active' : ''} onClick={() => setUserSettingsTab('appearance')}><Sparkles size={15}/> Appearance</button>
               <button type="button" className={userSettingsTab === 'marketplace' ? 'active' : ''} onClick={() => setUserSettingsTab('marketplace')}><Palette size={15}/> Theme Marketplace</button>
+              <button type="button" className={userSettingsTab === 'media-gallery' ? 'active' : ''} onClick={() => setUserSettingsTab('media-gallery')}><ImageIcon size={15}/> Cloud Media Gallery</button>
               <button type="button" disabled><Settings size={15}/> Accessibility <small>Coming soon</small></button>
               <button type="button" className={userSettingsTab === 'voice' ? 'active' : ''} onClick={() => setUserSettingsTab('voice')}><Mic size={15}/> Voice &amp; Video</button>
               <button type="button" disabled><Zap size={15}/> Advanced <small>Coming soon</small></button>
             </div>
             <div className="nexora-voice-settings-nav-note">Voice settings are saved on this device.</div>
           </aside>
-          {userSettingsTab === 'marketplace' ? <PremiumMarketplace isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax} appearanceSettings={appearanceSettings} updateAppearance={updateAppearance} onNotice={setNotice}/> : userSettingsTab === 'appearance' ? <section className="nexora-voice-settings-content nexora-appearance-settings-content">
+          {userSettingsTab === 'media-gallery' ? <PremiumMediaGallery supabase={supabase} userId={session.user.id} isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax}/> : userSettingsTab === 'marketplace' ? <PremiumMarketplace isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax} appearanceSettings={appearanceSettings} updateAppearance={updateAppearance} onNotice={setNotice}/> : userSettingsTab === 'appearance' ? <section className="nexora-voice-settings-content nexora-appearance-settings-content">
             <div className="nexora-voice-settings-heading"><span>APP SETTINGS</span><h1>Appearance</h1><p>Make Nexora feel like yours. Your choices are saved on this device.</p></div>
             <section className="nexora-audio-card nexora-appearance-card">
               <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Sparkles size={19}/></span><div><h2>Choose a theme</h2><p>Switch the overall look of the Nexora desktop app.</p></div></div>
