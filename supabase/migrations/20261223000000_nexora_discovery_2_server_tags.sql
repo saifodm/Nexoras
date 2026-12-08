@@ -46,7 +46,7 @@ create or replace function public.nexora_clear_community_server_tag(_community_i
 returns void language plpgsql security definer set search_path=public
 as $tag$
 begin
- if not exists(select 1 from public.communities c where c.id=_community_id and c.owner_id=auth.uid()) then raise exception 'Only this server owner can manage its server tag.'; end if;
+ if not exists(select 1 from public.communities c where c.id=_community_id and c.owner_id=auth.uid()) and not exists(select 1 from public.nexora_user_roles r where r.user_id=auth.uid() and r.role='owner') then raise exception 'Only this server owner or Nexora Owner can manage its server tag.'; end if;
  update public.communities set server_tag=null,server_tag_icon_url=null,updated_at=now() where id=_community_id;
 end;
 $tag$;
