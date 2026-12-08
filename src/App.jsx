@@ -2267,13 +2267,21 @@ export default function App() {
           setNotice('Nexora Music is not detected in the currently selected community. Open Server Settings → Members and confirm it is installed, then retry.')
         } else if (!joinedVoiceChannelId) {
           setNotice('Join a voice room in this community before using music commands.')
-        } else if (!voiceChannel || voicePresenceStatus !== 'connected') {
-          setNotice('Your voice room is still connecting. Wait a moment, then try the music command again.')
+        } else if (!voiceChannel) {
+          setNotice('Your voice connection is not ready yet. Leave and rejoin the voice room, then retry.')
         } else {
+          // The channel ref is assigned before subscribe() completes. Use the
+          // Realtime channel itself as the source of truth instead of React
+          // state, which can lag behind a successful SUBSCRIBED callback.
           const { error: commandError } = await voiceChannel.send({
             type: 'broadcast',
             event: 'music-command',
-            payload: { community_id: activeCommunityId, user_id: session.user.id, command: content }
+            payload: {
+              room_id: joinedVoiceChannelId,
+              community_id: activeCommunityId,
+              user_id: session.user.id,
+              command: content
+            }
           })
           if (commandError) setNotice(`Music command could not reach the bot: ${commandError.message}`)
         }
