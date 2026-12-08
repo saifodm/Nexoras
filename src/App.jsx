@@ -367,6 +367,8 @@ export default function App() {
   const [createCategoryBusy, setCreateCategoryBusy] = useState(false)
   const [createCategoryError, setCreateCategoryError] = useState('')
   const [communities, setCommunities] = useState([])
+  const [profileTagCommunities, setProfileTagCommunities] = useState([])
+  const [profileTagCommunitiesLoading, setProfileTagCommunitiesLoading] = useState(false)
   const [activeCommunityId, setActiveCommunityId] = useState(null)
   const [communityMemberIds, setCommunityMemberIds] = useState([])
   const [communityModal, setCommunityModal] = useState(false)
@@ -502,6 +504,7 @@ export default function App() {
   const [editProfileAccent, setEditProfileAccent] = useState('#8b7cff')
   const [profileSaving, setProfileSaving] = useState(false)
   const [editDisplayName, setEditDisplayName] = useState('')
+  const [editSelectedServerTagCommunityId, setEditSelectedServerTagCommunityId] = useState('')
   const [editAboutMe, setEditAboutMe] = useState('')
   const [editCustomStatus, setEditCustomStatus] = useState('')
   const [editCustomStatusEmoji, setEditCustomStatusEmoji] = useState('')
@@ -552,6 +555,7 @@ export default function App() {
   const [serverTagDraft, setServerTagDraft] = useState('')
   const [serverTagIconDraft, setServerTagIconDraft] = useState('nova')
   const [serverTagPreview, setServerTagPreview] = useState(false)
+  const [profileServerTagPreview, setProfileServerTagPreview] = useState(null)
   const [serverTagSaving, setServerTagSaving] = useState(false)
   const [bannerAdjust, setBannerAdjust] = useState({ x: 50, y: 50, zoom: 1 })
   const [bannerDraftFile, setBannerDraftFile] = useState(null)
@@ -973,7 +977,7 @@ export default function App() {
     async function load() {
       const [{ data: profileData, error: profileError }, { data: communityData, error: communityError }] = await Promise.all([
         supabase.from('profiles').select('id, public_id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, profile_effect, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status, profile_showcase').eq('id', session.user.id).maybeSingle(),
-        supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url').order('created_at', { ascending: true })
+        supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url, server_tag, server_tag_icon_url, is_public').order('created_at', { ascending: true })
       ])
       if (cancelled) return
       if (profileError) setNotice(`Could not load profile: ${profileError.message}`)
@@ -1031,6 +1035,39 @@ export default function App() {
     loadMutualProfileCommunities()
     return () => { cancelled = true }
   }, [selectedProfile?.id, session?.user?.id, communities])
+
+  useEffect(() => {
+    if (!session?.user?.id) { setProfileTagCommunities([]); return undefined }
+    let cancelled = false
+    async function loadProfileTagCommunities() {
+      setProfileTagCommunitiesLoading(true)
+      const { data: memberships, error: membershipError } = await supabase.from('community_members').select('community_id').eq('user_id', session.user.id)
+      if (cancelled) return
+      if (membershipError) {
+        setProfileTagCommunities([])
+        setProfileTagCommunitiesLoading(false)
+        setNotice('Could not load your server tags: ' + membershipError.message)
+        return
+      }
+      const ids = [...new Set((memberships || []).map(row => row.community_id).filter(Boolean))]
+      if (!ids.length) {
+        setProfileTagCommunities([])
+        setProfileTagCommunitiesLoading(false)
+        return
+      }
+      const { data, error } = await supabase.from('communities')
+        .select('id, name, icon_url, server_tag, server_tag_icon_url, is_public')
+        .in('id', ids)
+        .not('server_tag', 'is', null)
+        .order('name', { ascending: true })
+      if (cancelled) return
+      setProfileTagCommunities(error ? [] : data || [])
+      if (error) setNotice('Could not load available server tags: ' + error.message)
+      setProfileTagCommunitiesLoading(false)
+    }
+    loadProfileTagCommunities()
+    return () => { cancelled = true }
+  }, [session?.user?.id, communities])
 
   useEffect(() => {
     if (!session || !activeCommunityId || homeMode) { setChannels([]); setChannelCategories([]); setActiveChannel(null); setCommunityMemberIds([]); return }
@@ -3258,6 +3295,26 @@ export default function App() {
     if (error) setNotice(error.message)
   }
 
+  function getProfileServerTag(member) {
+    const communityId = member?.profile_showcase?.selected_server_tag_community_id
+    return communityId ? communities.find(item => item.id === communityId && item.server_tag) || null : null
+  }
+
+  async function joinCommunityFromProfileTag() {
+    const tagCommunity = profileServerTagPreview
+    if (!tagCommunity?.server_tag) return
+    if (communities.some(item => item.id === tagCommunity.id)) {
+      setActiveCommunityId(tagCommunity.id); setHomeMode(false); setMainView('channels'); setProfileServerTagPreview(null)
+      return
+    }
+    const { data, error } = await supabase.rpc('nexora_join_community_by_server_tag', { _tag: tagCommunity.server_tag })
+    if (error) { setNotice(error.message === 'Private Server' ? 'Private Server' : 'Could not join server: ' + error.message); return }
+    const { data: joined, error: loadError } = await supabase.from('communities').select('*').eq('id', data).maybeSingle()
+    if (loadError || !joined) { setNotice('You joined the server. Reopen Nexora to refresh your server list.'); setProfileServerTagPreview(null); return }
+    setCommunities(current => current.some(item => item.id === joined.id) ? current : [...current, joined])
+    setActiveCommunityId(joined.id); setHomeMode(false); setMainView('channels'); setProfileServerTagPreview(null); setNotice('You joined ' + joined.name + '.')
+  }
+
   async function joinCommunityFromServerTag() {
     if (!communityServerTag?.server_tag) return
     const { data, error } = await supabase.rpc('nexora_join_community_by_server_tag', { _tag: communityServerTag.server_tag })
@@ -5340,6 +5397,7 @@ export default function App() {
   }
   function openOwnProfileEditor() {
     setEditDisplayName(profile?.display_name || '')
+    setEditSelectedServerTagCommunityId(profile?.profile_showcase?.selected_server_tag_community_id || '')
     setEditAboutMe(profile?.about_me || '')
     setEditCustomStatus(profile?.custom_status || '')
     setEditCustomStatusEmoji(profile?.profile_showcase?.custom_status_emoji || '')
@@ -5444,7 +5502,8 @@ export default function App() {
           activities: editFavoriteActivities.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
           section_order: editShowcaseOrder,
           accent_color: platformFeatureFlags.premium_cosmetics === false ? '#8b7cff' : editProfileAccent,
-          animated_background: platformFeatureFlags.premium_cosmetics === false ? 'none' : editProfileBackground
+          animated_background: platformFeatureFlags.premium_cosmetics === false ? 'none' : editProfileBackground,
+          selected_server_tag_community_id: editSelectedServerTagCommunityId || null
         },
         avatar_decoration: platformFeatureFlags.premium_cosmetics === false ? 'none' : editAvatarDecoration,
         profile_theme: platformFeatureFlags.premium_cosmetics === false ? 'default' : editProfileTheme,
@@ -6584,6 +6643,15 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 <button type="button" className="nexora-editor-cancel" onClick={() => setBannerAdjust({ x: 50, y: 50, zoom: 1 })} disabled={!bannerPreviewImage}>Reset position</button>
               </div>
               <label>DISPLAY NAME<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={32} required/></label>
+              <section className="nexora-profile-server-tag-editor">
+                <div className="nexora-decoration-picker-heading"><div><strong>Server Tag</strong><small>Choose one tag from a server you're a member of. It appears before your name across Nexora.</small></div><span>PROFILE</span></div>
+                <label>YOUR SERVER TAG<select value={editSelectedServerTagCommunityId} onChange={event => setEditSelectedServerTagCommunityId(event.target.value)} disabled={profileTagCommunitiesLoading}>
+                  <option value="">No server tag</option>
+                  {profileTagCommunities.map(community => <option key={community.id} value={community.id}>{community.server_tag} · {community.name}</option>)}
+                </select></label>
+                {profileTagCommunitiesLoading ? <small>Loading your available server tags…</small> : profileTagCommunities.length === 0 ? <small>Join a server with an enabled Level 3 Server Tag to choose one here.</small> : <small>You can display one server tag at a time. Change or remove it whenever you like.</small>}
+                {editSelectedServerTagCommunityId && (() => { const selectedTag = profileTagCommunities.find(item => item.id === editSelectedServerTagCommunityId); return selectedTag ? <div className="nexora-profile-server-tag-sample"><span className="nexora-profile-server-tag-chip"><ServerTagGlyph name={SERVER_TAG_GLYPHS.some(icon => icon.value === selectedTag.server_tag_icon_url) ? selectedTag.server_tag_icon_url : 'nova'} size={14}/>{selectedTag.server_tag}</span><strong>{editDisplayName || profile?.display_name || 'Your name'}</strong></div> : null })()}
+              </section>
               <label className="nexora-profile-about-field">ABOUT ME<textarea value={editAboutMe} onChange={event => setEditAboutMe(event.target.value)} maxLength={190} rows={5} placeholder="Tell the community a little about yourself…"/><small>{editAboutMe.length}/190 characters · Line breaks are shown on your profile.</small></label>
               <section className="nexora-profile-showcase-editor">
                 <div className="nexora-decoration-picker-heading"><div><strong>Profile showcase</strong><small>Show people what you enjoy. Add up to five items in each list, separated by commas.</small></div><span>FREE</span></div>
@@ -6609,7 +6677,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                       <span className="nexora-profile-status is-online"/>
                     </div>
                     <div className="nexora-profile-identity">
-                      <h2>{editDisplayName || profile?.display_name || 'Your profile'}</h2>
+                      <h2>{editSelectedServerTagCommunityId && profileTagCommunities.find(item => item.id === editSelectedServerTagCommunityId) && <span className="nexora-profile-server-tag-chip">{(() => { const tag = profileTagCommunities.find(item => item.id === editSelectedServerTagCommunityId); return <><ServerTagGlyph name={SERVER_TAG_GLYPHS.some(icon => icon.value === tag.server_tag_icon_url) ? tag.server_tag_icon_url : 'nova'} size={14}/>{tag.server_tag}</> })()}</span>} {editDisplayName || profile?.display_name || 'Your profile'}</h2>
                       <p className="nexora-profile-user-tag">{renderMemberBadge(session.user.id)}{userTagLabel(profile?.user_tag)} · Nexora member</p>
                       {editCustomStatus.trim() && <p className="nexora-profile-editor-custom-status">{editCustomStatusEmoji && <span className="nexora-custom-status-emoji">{editCustomStatusEmoji}</span>}{editCustomStatus}</p>}
                     </div>
@@ -6858,7 +6926,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   const canManage = (activeCommunity?.owner_id === session.user.id || userRole === 'owner') && !isOwner && member.id !== session.user.id
                   return <div className="nexora-server-member-row" key={member.id}>
                     <button type="button" className="nexora-member-profile-trigger nexora-server-member-avatar" onClick={event => openMemberProfilePreview(member, event, true)} onContextMenu={event => openMemberContextMenu(member, event, true)} title={`View ${member.display_name || 'member'}'s profile · right-click for actions`}><Avatar name={member.display_name} url={member.avatar_url}/><i className={isOnline ? 'online' : ''}/></button>
-                    <div className="nexora-server-member-info"><strong>{communityServerTag?.server_tag && <button type="button" className="nexora-member-server-tag" onClick={() => setServerTagPreview(true)} title={activeCommunity?.name || 'Server tag'}><ServerTagGlyph name={SERVER_TAG_GLYPHS.some(icon => icon.value === communityServerTag.server_tag_icon_url) ? communityServerTag.server_tag_icon_url : 'nova'} size={13}/> {communityServerTag.server_tag}</button>} {member.display_name || 'Nexora user'} {member.id === session.user.id ? <small>(You)</small> : null}</strong><span>{userTagLabel(member.user_tag)}</span></div>
+                    <div className="nexora-server-member-info"><strong>{getProfileServerTag(member) && <button type="button" className="nexora-profile-server-tag-chip" onClick={() => setProfileServerTagPreview(getProfileServerTag(member))} title="View server tag">{(() => { const tag = getProfileServerTag(member); return <><ServerTagGlyph name={SERVER_TAG_GLYPHS.some(icon => icon.value === tag.server_tag_icon_url) ? tag.server_tag_icon_url : 'nova'} size={12}/>{tag.server_tag}</> })()}</button>} {member.display_name || 'Nexora user'} {member.id === session.user.id ? <small>(You)</small> : null}</strong><span>{userTagLabel(member.user_tag)}</span></div>
                     <span className={`nexora-server-member-status ${isOnline ? 'online' : ''}`}>{isOnline ? 'Online' : 'Offline'}</span>
                     {isOwner ? <span className="nexora-server-owner-pill"><Crown size={13}/> Owner</span> : <span className="nexora-server-member-pill">Member</span>}
                     {canManage && <div className="nexora-server-member-actions"><button type="button" onClick={() => moderateCommunityMember(member.id, 'kick')} title={`Kick ${member.display_name || 'member'}`}>Kick</button><button type="button" className="ban" onClick={() => moderateCommunityMember(member.id, 'ban')} title={`Ban ${member.display_name || 'member'}`}>Ban</button></div>}
@@ -7565,7 +7633,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               </span>
               <span className="nexora-server-roster-identity">
                 <strong style={bucket.role.isDefault ? undefined : { color: bucket.role.color || '#aeb3c2' }}>
-                  {member.display_name || 'Nexora user'}{member.id === session.user.id ? ' (You)' : ''}
+                  {getProfileServerTag(member) && <button type="button" className="nexora-profile-server-tag-chip" onClick={event => { event.stopPropagation(); setProfileServerTagPreview(getProfileServerTag(member)) }} title="View server tag">{(() => { const tag = getProfileServerTag(member); return <><ServerTagGlyph name={SERVER_TAG_GLYPHS.some(icon => icon.value === tag.server_tag_icon_url) ? tag.server_tag_icon_url : 'nova'} size={12}/>{tag.server_tag}</> })()}</button>} {member.display_name || 'Nexora user'}{member.id === session.user.id ? ' (You)' : ''}
                 </strong>
                 {statusGroup.key === 'online' && onlineMembers.find(presence => presence.user_id === member.id)?.game_activity?.name && <small className="nexora-roster-game-activity">Playing {onlineMembers.find(presence => presence.user_id === member.id).game_activity.name}</small>}
               </span>
@@ -7638,7 +7706,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <span className={`nexora-profile-status is-${getMemberPresenceStatus(selectedProfile.id)}`}/>
             </div>
             <div className="nexora-profile-identity">
-              <h2 style={selectedProfileServerContext && highestRoleForMember(selectedProfile.id) ? { color: highestRoleForMember(selectedProfile.id).color } : undefined}>{selectedProfile.display_name || 'Nexora user'}</h2>
+              <h2 style={selectedProfileServerContext && highestRoleForMember(selectedProfile.id) ? { color: highestRoleForMember(selectedProfile.id).color } : undefined}>{getProfileServerTag(selectedProfile) && <button type="button" className="nexora-profile-server-tag-chip" onClick={() => setProfileServerTagPreview(getProfileServerTag(selectedProfile))} title="View server tag">{(() => { const tag = getProfileServerTag(selectedProfile); return <><ServerTagGlyph name={SERVER_TAG_GLYPHS.some(icon => icon.value === tag.server_tag_icon_url) ? tag.server_tag_icon_url : 'nova'} size={14}/>{tag.server_tag}</> })()}</button>} {selectedProfile.display_name || 'Nexora user'}</h2>
               <p className="nexora-profile-user-tag">{renderMemberBadge(selectedProfile.id)}{userTagLabel(selectedProfile.user_tag)} · {selectedProfile.id === session.user.id ? session.user.email : 'Nexora member'}</p>
             {(() => { const progress = memberProgress.xp[selectedProfile.id] || { xp: 0, level: 1 }; const level = Math.max(1, Number(progress.level) || 1); const xp = Number(progress.xp) || 0; const levelStart = 100 * (level - 1) ** 2; const nextLevel = 100 * level ** 2; const percent = Math.max(0, Math.min(100, ((xp - levelStart) / Math.max(1, nextLevel - levelStart)) * 100)); return <div className="nexora-profile-xp-progress"><div><strong>LEVEL {level}</strong><span>{xp.toLocaleString()} XP</span></div><i><span style={{ width: `${percent}%` }}/></i><small>{Math.max(0, nextLevel - xp).toLocaleString()} XP to level {level + 1}</small></div> })()}
             </div>
@@ -8027,6 +8095,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </form>
       </div>
     )}
+    {profileServerTagPreview && <div className="nexora-server-tag-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setProfileServerTagPreview(null) }}><section className="nexora-server-tag-popover"><button type="button" className="nexora-server-tag-close" onClick={() => setProfileServerTagPreview(null)}>×</button><div className="nexora-server-tag-server-icon">{profileServerTagPreview.icon_url ? <img src={profileServerTagPreview.icon_url} alt=""/> : (profileServerTagPreview.name || 'S').slice(0,1)}</div><h3>{profileServerTagPreview.name}</h3><span className="nexora-server-tag-code"><ServerTagGlyph name={SERVER_TAG_GLYPHS.some(icon => icon.value === profileServerTagPreview.server_tag_icon_url) ? profileServerTagPreview.server_tag_icon_url : 'nova'} size={14}/> {profileServerTagPreview.server_tag}</span>{profileServerTagPreview.is_public === false ? <p className="nexora-server-tag-private">Private Server</p> : <button type="button" onClick={joinCommunityFromProfileTag}>{communities.some(item => item.id === profileServerTagPreview.id) ? 'Open Server' : 'Join Server'}</button>}</section></div>}
     {serverTagPreview && communityServerTag?.server_tag && <div className="nexora-server-tag-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setServerTagPreview(false) }}><section className="nexora-server-tag-popover"><button type="button" className="nexora-server-tag-close" onClick={() => setServerTagPreview(false)}>×</button><div className="nexora-server-tag-server-icon">{activeCommunity?.icon_url ? <img src={activeCommunity.icon_url} alt=""/> : (activeCommunity?.name || 'S').slice(0,1)}</div><h3>{activeCommunity?.name}</h3><span className="nexora-server-tag-code">{communityServerTag.server_tag}</span>{communityServerTag.is_public === false ? <p className="nexora-server-tag-private">Private Server</p> : <button type="button" onClick={joinCommunityFromServerTag}>Join Server</button>}</section></div>}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}
     {serverInviteModalOpen && activeCommunity && <div className="modal-backdrop nexora-server-invite-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setServerInviteModalOpen(false) }}>
