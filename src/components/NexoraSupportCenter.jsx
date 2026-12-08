@@ -93,7 +93,7 @@ export default function NexoraSupportCenter({ supabase, userId, userRole = 'memb
 
     {isAdminView && isStaff && <>
       <section className="nexora-support-panel">
-        <div className="nexora-support-panel-title"><ShieldCheck size={18}/><div><h3>Platform feature controls</h3><p>Stored platform rollout settings. A flag only affects app features once that feature is wired to read it.</p></div></div>
+        <div className="nexora-support-panel-title"><ShieldCheck size={18}/><div><h3>Platform feature controls</h3><p>Live rollout controls for shipped surfaces. Marketplace, Gallery, Cosmetics, Elevate and community creation are enforced in the app. Creator Tools remains reserved until its member-facing module ships.</p></div></div>
         <div className="nexora-support-flags">
           {DEFAULT_FLAGS.map(([key, title, description]) => {
             const flag = flags.find(item => item.flag_key === key)

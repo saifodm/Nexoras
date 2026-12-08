@@ -4,7 +4,7 @@ import {
   Hash, Plus, Search, Bell, Users, Inbox, Headphones, Sparkles,
   CircleHelp, LogOut, LoaderCircle, MessageCircle, Eye, EyeOff, X,
   Check, ChevronDown, AlertCircle, Send, Smile, UserPlus, UserMinus, MessageSquare, ArrowLeft, ShieldCheck,
-  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, Star, Pin, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2, Lock, Bot, Music2, Palette, Image as ImageIcon, LifeBuoy
+  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, Star, Pin, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2, Lock, Bot, Music2, Palette, Image as ImageIcon, LifeBuoy, TrendingUp
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import FormattedMessage from './components/FormattedMessage'
@@ -14,6 +14,8 @@ import PremiumMarketplace from './components/PremiumMarketplace'
 import PremiumMediaGallery from './components/PremiumMediaGallery'
 import NexoraAdminControlCenter from './components/NexoraAdminControlCenter'
 import NexoraSupportCenter from './components/NexoraSupportCenter'
+import NexoraAdminOperations from './components/NexoraAdminOperations'
+import useNexoraPlatformFlags from './hooks/useNexoraPlatformFlags'
 import FormattedComposerInput from './components/FormattedComposerInput'
 import { extractCommunityAssetArchive } from './utils/communityAssetArchive'
 import ChannelSettingsModal from './components/ChannelSettingsModal'
@@ -335,6 +337,7 @@ function SetupScreen() {
 
 export default function App() {
   const [session, setSession] = useState(null)
+  const platformFeatureFlags = useNexoraPlatformFlags(supabase, session?.user?.id)
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured)
   const [channels, setChannels] = useState([])
   const [channelCategories, setChannelCategories] = useState([])
@@ -579,6 +582,9 @@ export default function App() {
   const [profileRoleSaving, setProfileRoleSaving] = useState(false)
   const [profileRolePickerOpen, setProfileRolePickerOpen] = useState(false)
   const [mainView, setMainView] = useState('channels')
+  useEffect(() => {
+    if (platformFeatureFlags.nexora_elevate === false && mainView === 'elevate') setMainView('channels')
+  }, [platformFeatureFlags.nexora_elevate, mainView])
   const [userSettingsTab, setUserSettingsTab] = useState('account')
   const [notificationSettings, setNotificationSettings] = useState(() => {
     const defaults = { desktopNotifications: false, messageSounds: true, directMessages: true, serverMessages: true, friendRequests: true, mentions: true }
@@ -2417,6 +2423,7 @@ export default function App() {
 
   async function createCommunity(e) {
     e.preventDefault()
+    if (platformFeatureFlags.new_community_creation === false) { setNotice('Community creation is temporarily disabled by Nexora. You can still join with an invite.'); return }
     if (!communityName.trim() || communityBusy) return
     setCommunityBusy(true)
     const { data, error } = await supabase.rpc('create_community', { _name: communityName.trim() })
@@ -5393,12 +5400,12 @@ export default function App() {
           featured_game: editFeaturedGame,
           activities: editFavoriteActivities.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
           section_order: editShowcaseOrder,
-          accent_color: editProfileAccent,
-          animated_background: editProfileBackground
+          accent_color: platformFeatureFlags.premium_cosmetics === false ? '#8b7cff' : editProfileAccent,
+          animated_background: platformFeatureFlags.premium_cosmetics === false ? 'none' : editProfileBackground
         },
-        avatar_decoration: editAvatarDecoration,
-        profile_theme: editProfileTheme,
-        profile_effect: editProfileEffect,
+        avatar_decoration: platformFeatureFlags.premium_cosmetics === false ? 'none' : editAvatarDecoration,
+        profile_theme: platformFeatureFlags.premium_cosmetics === false ? 'default' : editProfileTheme,
+        profile_effect: platformFeatureFlags.premium_cosmetics === false ? 'none' : editProfileEffect,
         banner_url: bannerUrl,
         banner_position_x: bannerAdjust.x,
         banner_position_y: bannerAdjust.y,
@@ -6108,7 +6115,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         })}
       </div>}
       <div className="rail-divider"/>
-      {communities.map((community, index) => <button key={community.id} className={`server-icon ${!homeMode && activeCommunityId === community.id ? 'selected' : ''}`} title={community.name} onClick={() => { setHomeMode(false); setActiveCommunityId(community.id); setMainView('channels') }}>{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'N').slice(0, 1).toUpperCase()}</button>)}<button className="add-server" title="Add a community" onClick={() => { setCommunityMode('create'); setCommunityModal(true) }}><Plus size={20}/></button><button className="explore" title="Explore communities" onClick={() => setNotice('Community discovery is coming soon')}><MessageCircle size={19}/></button>
+      {communities.map((community, index) => <button key={community.id} className={`server-icon ${!homeMode && activeCommunityId === community.id ? 'selected' : ''}`} title={community.name} onClick={() => { setHomeMode(false); setActiveCommunityId(community.id); setMainView('channels') }}>{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'N').slice(0, 1).toUpperCase()}</button>)}<button className="add-server" title={platformFeatureFlags.new_community_creation === false ? 'Join a community' : 'Add a community'} onClick={() => { setCommunityMode(platformFeatureFlags.new_community_creation === false ? 'join' : 'create'); setCommunityModal(true) }}><Plus size={20}/></button><button className="explore" title="Explore communities" onClick={() => setNotice('Community discovery is coming soon')}><MessageCircle size={19}/></button>
       <div className="rail-bottom"><button onClick={() => setNotice('Nexora support is coming soon')}><CircleHelp size={18}/></button></div>
     </aside>
     <aside className="channel-sidebar" onContextMenu={event => { if (homeMode || !activeCommunity || event.target.closest(".nexora-sidebar-channel-row, .nexora-sidebar-category-heading, .sidebar-section, .nexora-sidebar-voice-members, button")) return; event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 274)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 190)); setChannelContextMenu({ kind: "sidebar", x, y }) }}>
@@ -6124,7 +6131,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         {communityMenuOpen && activeCommunity && <>
           <button className="community-menu-dismiss" aria-label="Close community menu" onClick={() => setCommunityMenuOpen(false)}/>
           <div className="community-context-menu">
-            <button type="button" onClick={() => { setMainView('elevate'); setCommunityMenuOpen(false) }}><Zap size={17}/> Nexora Elevate</button>
+            {platformFeatureFlags.nexora_elevate !== false && <button type="button" onClick={() => { setMainView('elevate'); setCommunityMenuOpen(false) }}><Zap size={17}/> Nexora Elevate</button>}
             <div className="community-menu-divider"/>
             {activeCommunity.owner_id === session.user.id ? <>
               <button type="button" onClick={() => createCommunityInvite()}><UserPlus size={17}/> Invite to Server</button>
@@ -6249,15 +6256,15 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" className={userSettingsTab === 'privacy' ? 'active' : ''} onClick={() => setUserSettingsTab('privacy')}><ShieldCheck size={15}/> Privacy &amp; Safety</button>
               <button type="button" className={userSettingsTab === 'security' ? 'active' : ''} onClick={() => setUserSettingsTab('security')}><ShieldAlert size={15}/> Security</button>
               <button type="button" className={userSettingsTab === 'premium' ? 'active' : ''} onClick={() => setUserSettingsTab('premium')}><Sparkles size={15}/> Nexora Plus</button>
-              <button type="button" className={userSettingsTab === 'elevate' ? 'active' : ''} onClick={() => setUserSettingsTab('elevate')}><Zap size={15}/> Nexora Elevate</button>
+              {platformFeatureFlags.nexora_elevate !== false && <button type="button" className={userSettingsTab === 'elevate' ? 'active' : ''} onClick={() => setUserSettingsTab('elevate')}><Zap size={15}/> Nexora Elevate</button>}
               <button type="button" disabled><ClipboardList size={15}/> Authorized Apps <small>Coming soon</small></button>
             </div>
             <div className="nexora-user-settings-group"><span>APP SETTINGS</span>
               <button type="button" className={userSettingsTab === 'notifications' ? 'active' : ''} onClick={() => setUserSettingsTab('notifications')}><Bell size={15}/> Notifications</button>
               <button type="button" disabled><MessageSquare size={15}/> Chat &amp; Messages <small>Coming soon</small></button>
               <button type="button" className={userSettingsTab === 'appearance' ? 'active' : ''} onClick={() => setUserSettingsTab('appearance')}><Sparkles size={15}/> Appearance</button>
-              <button type="button" className={userSettingsTab === 'marketplace' ? 'active' : ''} onClick={() => setUserSettingsTab('marketplace')}><Palette size={15}/> Theme Marketplace</button>
-              <button type="button" className={userSettingsTab === 'media-gallery' ? 'active' : ''} onClick={() => setUserSettingsTab('media-gallery')}><ImageIcon size={15}/> Cloud Media Gallery</button>
+              {platformFeatureFlags.theme_marketplace !== false && <button type="button" className={userSettingsTab === 'marketplace' ? 'active' : ''} onClick={() => setUserSettingsTab('marketplace')}><Palette size={15}/> Theme Marketplace</button>}
+              {platformFeatureFlags.cloud_media_gallery !== false && <button type="button" className={userSettingsTab === 'media-gallery' ? 'active' : ''} onClick={() => setUserSettingsTab('media-gallery')}><ImageIcon size={15}/> Cloud Media Gallery</button>}
               <button type="button" disabled><Settings size={15}/> Accessibility <small>Coming soon</small></button>
               <button type="button" className={userSettingsTab === 'voice' ? 'active' : ''} onClick={() => setUserSettingsTab('voice')}><Mic size={15}/> Voice &amp; Video</button>
               <button type="button" disabled><Zap size={15}/> Advanced <small>Coming soon</small></button>
@@ -6265,7 +6272,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <div className="nexora-user-settings-group"><span>HELP & SUPPORT</span><button type="button" className={userSettingsTab === 'support' ? 'active' : ''} onClick={() => setUserSettingsTab('support')}><LifeBuoy size={15}/> Support Center</button></div>
             <div className="nexora-voice-settings-nav-note">Voice settings are saved on this device.</div>
           </aside>
-          {userSettingsTab === 'support' ? <NexoraSupportCenter supabase={supabase} userId={session.user.id} userRole={userRole} onNotice={setNotice}/> : userSettingsTab === 'media-gallery' ? <PremiumMediaGallery supabase={supabase} userId={session.user.id} isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax}/> : userSettingsTab === 'marketplace' ? <PremiumMarketplace isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax} appearanceSettings={appearanceSettings} updateAppearance={updateAppearance} onNotice={setNotice}/> : userSettingsTab === 'appearance' ? <section className="nexora-voice-settings-content nexora-appearance-settings-content">
+          {userSettingsTab === 'support' ? <NexoraSupportCenter supabase={supabase} userId={session.user.id} userRole={userRole} onNotice={setNotice}/> : userSettingsTab === 'media-gallery' ? (platformFeatureFlags.cloud_media_gallery === false ? <div className="nexora-ops-empty">Cloud Media Gallery is temporarily unavailable.</div> : <PremiumMediaGallery supabase={supabase} userId={session.user.id} isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax}/>) : userSettingsTab === 'marketplace' ? (platformFeatureFlags.theme_marketplace === false ? <div className="nexora-ops-empty">Theme Marketplace is temporarily unavailable.</div> : <PremiumMarketplace isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax} appearanceSettings={appearanceSettings} updateAppearance={updateAppearance} onNotice={setNotice}/>) : userSettingsTab === 'appearance' ? <section className="nexora-voice-settings-content nexora-appearance-settings-content">
             <div className="nexora-voice-settings-heading"><span>APP SETTINGS</span><h1>Appearance</h1><p>Make Nexora feel like yours. Your choices are saved on this device.</p></div>
             <section className="nexora-audio-card nexora-appearance-card">
               <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Sparkles size={19}/></span><div><h2>Choose a theme</h2><p>Switch the overall look of the Nexora desktop app.</p></div></div>
@@ -6436,9 +6443,10 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             {profileEditorOpen ? <form className="nexora-editor-card nexora-settings-profile-editor" onSubmit={saveProfile}>
               <div className="nexora-settings-editor-top"><div className="nexora-editor-heading"><span>MY ACCOUNT</span><h2>Edit Profile</h2><p>Customize how your profile appears to other Nexora members.</p></div><button type="button" className="nexora-settings-editor-back" onClick={() => { setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl('') }}>Back to account</button></div>
               <div className="nexora-settings-editor-preview">
-                <Avatar name={editDisplayName || profile?.display_name || 'Nexora user'} url={profile?.avatar_url} className="nexora-account-avatar" decoration={editAvatarDecoration}/>
+                <Avatar name={editDisplayName || profile?.display_name || 'Nexora user'} url={profile?.avatar_url} className="nexora-account-avatar" decoration={platformFeatureFlags.premium_cosmetics === false ? 'none' : editAvatarDecoration}/>
                 <div><strong>{editDisplayName || 'Your display name'}</strong><span>{userTagLabel(profile?.user_tag)}</span><small>Profile preview</small></div>
               </div>
+              {platformFeatureFlags.premium_cosmetics !== false ? <>
               <section className="nexora-decoration-picker">
                 <div className="nexora-decoration-picker-heading"><div><strong>Avatar decorations</strong><small>Choose a frame and preview it on your profile picture.</small></div><span>{isNexoraPlusMax ? 'PLUS MAX' : isNexoraPlus ? 'PLUS' : 'FREE'}</span></div>
                 <div className="nexora-decoration-options">
@@ -6495,6 +6503,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 </div>
                 <label className="nexora-accent-picker">PROFILE ACCENT <input type="color" value={editProfileAccent} onChange={event => setEditProfileAccent(event.target.value)}/><small>Choose your profile highlight color</small></label>
               </section>
+              </> : <div className="nexora-ops-empty">Premium profile cosmetics are temporarily disabled by Nexora.</div>}
               <div className="nexora-editor-banner-row"><div><strong>Profile banner</strong><small>{bannerDraftFile ? 'New image preview — not uploaded yet' : profile?.banner_url ? 'Drag the image to reposition it' : 'Choose an image, then adjust its position'}</small></div><button type="button" className="nexora-editor-banner-button" onClick={() => bannerInputRef.current?.click()}>{bannerDraftFile || profile?.banner_url ? 'Choose another image' : 'Choose image'}</button></div>
               <div className={`nexora-banner-adjust-preview ${bannerPreviewImage ? 'has-image' : 'is-empty'}`} style={bannerPreviewStyle} onPointerDown={startBannerDrag} onPointerMove={moveBannerDrag} onPointerUp={stopBannerDrag} onPointerCancel={stopBannerDrag} title={bannerPreviewImage ? 'Drag to reposition your banner' : 'Choose a banner image first'}>
                 {!bannerPreviewImage && <span>Your banner preview will appear here</span>}
@@ -6519,14 +6528,14 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <section className="nexora-custom-status-editor"><div className="nexora-decoration-picker-heading"><div><strong>Custom status</strong><small>Add a short message and an optional emoji.</small></div><span>{editCustomStatus.length}/60</span></div><div className="nexora-custom-status-controls"><label>EMOJI<select value={editCustomStatusEmoji} onChange={event => setEditCustomStatusEmoji(event.target.value)} aria-label="Custom status emoji"><option value="">No emoji</option>{['🎮','🎧','🎵','🎨','💻','📚','☕','🔥','✨','🌙','🚀','💤','❤️','😊','🎯'].map(emoji => <option key={emoji} value={emoji}>{emoji}</option>)}</select></label><label>STATUS MESSAGE<input value={editCustomStatus} onChange={event => setEditCustomStatus(event.target.value)} maxLength={60} placeholder="What are you up to?"/></label></div></section>
               <section className="nexora-profile-editor-preview-section">
                 <div className="nexora-decoration-picker-heading"><div><strong>Full profile preview</strong><small>Everything updates here as you customize your profile.</small></div><span>LIVE</span></div>
-                <div className={`nexora-profile-card nexora-profile-editor-preview profile-theme-${editProfileTheme} profile-effect-${editProfileEffect} profile-background-${editProfileBackground}`} style={{ '--nexora-profile-accent': editProfileAccent }}>
+                <div className={`nexora-profile-card nexora-profile-editor-preview profile-theme-${platformFeatureFlags.premium_cosmetics === false ? 'default' : editProfileTheme} profile-effect-${platformFeatureFlags.premium_cosmetics === false ? 'none' : editProfileEffect} profile-background-${platformFeatureFlags.premium_cosmetics === false ? 'none' : editProfileBackground}`} style={{ '--nexora-profile-accent': platformFeatureFlags.premium_cosmetics === false ? '#8b7cff' : editProfileAccent }}>
                   <div className={`nexora-profile-banner ${bannerPreviewImage ? 'has-custom-banner' : ''}`} style={bannerPreviewStyle}>
                     <div className="nexora-profile-banner-glow"/>
                     {!bannerPreviewImage && <span className="nexora-profile-brand">NEXORA</span>}
                   </div>
                   <div className="nexora-profile-main">
                     <div className="nexora-profile-avatar-wrap">
-                      <Avatar name={editDisplayName || profile?.display_name || 'Your profile'} url={profile?.avatar_url} className="nexora-profile-avatar" decoration={editAvatarDecoration}/>
+                      <Avatar name={editDisplayName || profile?.display_name || 'Your profile'} url={profile?.avatar_url} className="nexora-profile-avatar" decoration={platformFeatureFlags.premium_cosmetics === false ? 'none' : editAvatarDecoration}/>
                       <span className="nexora-profile-status is-online"/>
                     </div>
                     <div className="nexora-profile-identity">
@@ -6948,6 +6957,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <aside className="nexora-admin-nav">
               <span className="nexora-admin-nav-label">MANAGEMENT</span>
               <button className={adminTab === 'control' ? 'active' : ''} onClick={() => setAdminTab('control')}><Activity size={17}/> Control Center</button>
+              <button className={adminTab === 'operations' ? 'active' : ''} onClick={() => setAdminTab('operations')}><TrendingUp size={17}/> Platform Operations</button>
               <button className={adminTab === 'support' ? 'active' : ''} onClick={() => setAdminTab('support')}><LifeBuoy size={17}/> Support & Features</button>
               <button className={adminTab === 'overview' ? 'active' : ''} onClick={() => setAdminTab('overview')}><Activity size={17}/> Overview</button>
               <button className={adminTab === 'communities' ? 'active' : ''} onClick={() => setAdminTab('communities')}><MessageCircle size={17}/> Communities</button>
@@ -6967,7 +6977,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </aside>
 
             <main className="nexora-admin-main">
-              {adminTab === 'support' ? <NexoraSupportCenter supabase={supabase} userId={session?.user?.id} userRole={userRole} isAdminView onNotice={setNotice}/> : adminTab === 'control' ? <NexoraAdminControlCenter supabase={supabase} allMembers={allMembers} onlineCount={onlineCount} adminRoles={adminRoles} adminAnalytics={adminAnalytics}/> : adminTab === 'overview' ? <>
+              {adminTab === 'operations' ? <NexoraAdminOperations supabase={supabase} userId={session?.user?.id} userRole={userRole} onNotice={setNotice} onOpenTab={setAdminTab}/> : adminTab === 'support' ? <NexoraSupportCenter supabase={supabase} userId={session?.user?.id} userRole={userRole} isAdminView onNotice={setNotice}/> : adminTab === 'control' ? <NexoraAdminControlCenter supabase={supabase} allMembers={allMembers} onlineCount={onlineCount} adminRoles={adminRoles} adminAnalytics={adminAnalytics}/> : adminTab === 'overview' ? <>
                 <div className="nexora-admin-section-heading">
                   <div><span>OVERVIEW</span><h2>Dashboard</h2><p>Here's what's happening across Nexora.</p></div>
                   <div className="nexora-admin-live-pill"><i/> Live overview</div>
@@ -7493,7 +7503,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
     </aside>}
     {dmPopupProfile && mainView === 'dm' && activeDm && (
       <div className="nexora-dm-member-preview-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setDmPopupProfile(null); setDmPopupAnchor(null); } }}>
-        <section className={`nexora-dm-member-preview profile-theme-${dmPopupProfile.profile_theme || 'default'} profile-effect-${dmPopupProfile.profile_effect || 'none'} profile-background-${dmPopupProfile.profile_showcase?.animated_background || 'none'}`} style={dmPopupAnchor ? { top: `${dmPopupAnchor.top}px`, left: `${dmPopupAnchor.left}px` } : undefined} role="dialog" aria-label="Member profile preview">
+        <section className={`nexora-dm-member-preview profile-theme-${platformFeatureFlags.premium_cosmetics === false ? 'default' : dmPopupProfile.profile_theme || 'default'} profile-effect-${platformFeatureFlags.premium_cosmetics === false ? 'none' : dmPopupProfile.profile_effect || 'none'} profile-background-${platformFeatureFlags.premium_cosmetics === false ? 'none' : dmPopupProfile.profile_showcase?.animated_background || 'none'}`} style={dmPopupAnchor ? { top: `${dmPopupAnchor.top}px`, left: `${dmPopupAnchor.left}px` } : undefined} role="dialog" aria-label="Member profile preview">
           <button type="button" className="nexora-profile-close" aria-label="Close profile" onClick={() => { setDmPopupProfile(null); setDmPopupAnchor(null); }}><X size={18}/></button>
           <div className={`nexora-profile-banner ${dmPopupProfile.banner_url ? 'has-custom-banner' : ''}`} style={dmPopupProfile.banner_url ? { backgroundImage: `url("${dmPopupProfile.banner_url}")`, backgroundPosition: `${dmPopupProfile.banner_position_x ?? 50}% ${dmPopupProfile.banner_position_y ?? 50}%`, backgroundSize: `${Number(dmPopupProfile.banner_zoom ?? 1) * 100}% auto` } : undefined}>{!dmPopupProfile.banner_url && <span className="nexora-profile-brand">NEXORA</span>}</div>
           <div className="nexora-dm-member-preview-main">
@@ -7511,8 +7521,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         if (event.target === event.currentTarget) closeSelectedProfilePreview()
       }}>
         <section
-          className={`nexora-profile-card profile-theme-${selectedProfile.profile_theme || 'default'} profile-effect-${selectedProfile.profile_effect || 'none'} profile-background-${selectedProfile.profile_showcase?.animated_background || 'none'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''} ${isDmDockedProfile ? 'nexora-dm-docked-profile-card' : ''}`}
-          style={{ '--nexora-profile-accent': selectedProfile.profile_showcase?.accent_color || '#8b7cff', ...(selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : {}) }}
+          className={`nexora-profile-card profile-theme-${platformFeatureFlags.premium_cosmetics === false ? 'default' : selectedProfile.profile_theme || 'default'} profile-effect-${platformFeatureFlags.premium_cosmetics === false ? 'none' : selectedProfile.profile_effect || 'none'} profile-background-${platformFeatureFlags.premium_cosmetics === false ? 'none' : selectedProfile.profile_showcase?.animated_background || 'none'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''} ${isDmDockedProfile ? 'nexora-dm-docked-profile-card' : ''}`}
+          style={{ '--nexora-profile-accent': platformFeatureFlags.premium_cosmetics === false ? '#8b7cff' : selectedProfile.profile_showcase?.accent_color || '#8b7cff', ...(selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : {}) }}
           role="dialog" aria-modal="true" aria-label="Member profile"
           onContextMenu={event => { if (selectedProfile.id !== session.user.id) openMemberContextMenu(selectedProfile, event) }}>
           {!isDmDockedProfile && (
@@ -7540,7 +7550,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 name={selectedProfile.display_name || 'Nexora user'}
                 url={selectedProfile.avatar_url}
                 className="nexora-profile-avatar"
-                decoration={selectedProfile.avatar_decoration}
+                decoration={platformFeatureFlags.premium_cosmetics === false ? 'none' : selectedProfile.avatar_decoration}
               />
               <span className={`nexora-profile-status is-${getMemberPresenceStatus(selectedProfile.id)}`}/>
             </div>
@@ -7985,7 +7995,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </section>
     </div>}
 
-    {communityModal && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setCommunityModal(false) }}><form className="modal nexora-community-modal" onSubmit={communityMode === 'create' ? createCommunity : joinCommunity}><button type="button" className="modal-close" onClick={() => setCommunityModal(false)}><X size={18}/></button><div className="modal-icon"><MessageCircle size={21}/></div><h2>{communityMode === 'create' ? 'Create a community' : 'Join a community'}</h2><p>{communityMode === 'create' ? 'Give your new community a name. You can invite people after creating it.' : 'Paste a Nexora invite link or invitation code to join.'}</p><div className="nexora-community-tabs"><button type="button" className={communityMode === 'create' ? 'active' : ''} onClick={() => setCommunityMode('create')}>Create</button><button type="button" className={communityMode === 'join' ? 'active' : ''} onClick={() => setCommunityMode('join')}>Join</button></div>{communityMode === 'create' ? <><label>COMMUNITY NAME</label><input autoFocus value={communityName} onChange={e => setCommunityName(e.target.value)} placeholder="e.g. Gaming Lounge" maxLength={50}/></> : <><label>INVITE LINK OR CODE</label><input autoFocus value={inviteInput} onChange={e => setInviteInput(e.target.value)} placeholder="nexora://invite/… or paste code"/></>}<div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setCommunityModal(false)}>Cancel</button><button type="submit" className="create-button" disabled={communityBusy || !(communityMode === 'create' ? communityName.trim().length >= 2 : inviteInput.trim())}>{communityBusy ? 'Please wait…' : communityMode === 'create' ? 'Create community' : 'Join community'}</button></div></form></div>}
+    {communityModal && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setCommunityModal(false) }}><form className="modal nexora-community-modal" onSubmit={communityMode === 'create' ? createCommunity : joinCommunity}><button type="button" className="modal-close" onClick={() => setCommunityModal(false)}><X size={18}/></button><div className="modal-icon"><MessageCircle size={21}/></div><h2>{communityMode === 'create' ? 'Create a community' : 'Join a community'}</h2><p>{communityMode === 'create' ? 'Give your new community a name. You can invite people after creating it.' : 'Paste a Nexora invite link or invitation code to join.'}</p><div className="nexora-community-tabs">{platformFeatureFlags.new_community_creation !== false && <button type="button" className={communityMode === 'create' ? 'active' : ''} onClick={() => setCommunityMode('create')}>Create</button>}<button type="button" className={communityMode === 'join' ? 'active' : ''} onClick={() => setCommunityMode('join')}>Join</button></div>{communityMode === 'create' ? <><label>COMMUNITY NAME</label><input autoFocus value={communityName} onChange={e => setCommunityName(e.target.value)} placeholder="e.g. Gaming Lounge" maxLength={50}/></> : <><label>INVITE LINK OR CODE</label><input autoFocus value={inviteInput} onChange={e => setInviteInput(e.target.value)} placeholder="nexora://invite/… or paste code"/></>}<div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setCommunityModal(false)}>Cancel</button><button type="submit" className="create-button" disabled={communityBusy || !(communityMode === 'create' ? communityName.trim().length >= 2 : inviteInput.trim())}>{communityBusy ? 'Please wait…' : communityMode === 'create' ? 'Create community' : 'Join community'}</button></div></form></div>}
     {modal && <div className="modal-backdrop" onMouseDown={e => {if(e.target === e.currentTarget){setModal(false);setNewChannelCategoryId(null)}}}><form className="modal nexora-channel-create-modal" onSubmit={createChannel}><button type="button" className="modal-close" onClick={() => { setModal(false); setNewChannelCategoryId(null) }}><X size={18}/></button><div className="modal-icon">{newChannelType === 'stage' ? <AudioLines size={21}/> : newChannelType === 'voice' ? <Headphones size={21}/> : <Hash size={21}/>}</div><h2>Create a {newChannelType === 'stage' ? 'stage channel' : newChannelType === 'voice' ? 'voice room' : 'text channel'}</h2><p>{newChannelType === 'stage' ? 'Create a moderated space with speakers, an audience and hand-raise requests.' : newChannelType === 'voice' ? 'Create a room where community members will be able to talk together.' : 'Add a text channel that community members can use to chat.'}</p>{newChannelCategoryId == null && <><label>CHANNEL TYPE</label><NexoraSelect ariaLabel="Channel type" value={newChannelType} onChange={setNewChannelType} options={[{ value: "text", label: "Text channel" }, { value: "voice", label: "Voice room" }, { value: "stage", label: "Stage channel" }]}/></>}<label>CHANNEL NAME</label><input autoFocus value={newChannel} onChange={e => setNewChannel(e.target.value)} placeholder={newChannelType === 'voice' ? 'e.g. Lounge' : 'e.g. announcements'} maxLength={40}/><div className="modal-actions"><button type="button" className="cancel-button" onClick={() => { setModal(false); setNewChannelCategoryId(null) }}>Cancel</button><button type="submit" className="create-button" disabled={!newChannel.trim()}><Plus size={16}/> Create</button></div></form></div>}
   </main>
 }
