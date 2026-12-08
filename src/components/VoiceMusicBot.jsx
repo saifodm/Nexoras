@@ -115,6 +115,7 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
         try { audio.currentTime = getPlaybackOffset(current) } catch {}
       }
     }
+    const handleAudioError = () => setError('This URL did not provide a playable audio stream. Use a direct audio file or stream URL.')
     const handleEnded = () => {
       const current = stateRef.current
       if (!current.queue.length) {
@@ -130,10 +131,12 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
       })
     }
     audio.addEventListener('loadedmetadata', handleMetadata)
+    audio.addEventListener('error', handleAudioError)
     audio.addEventListener('ended', handleEnded)
     return () => {
       audio.pause()
       audio.removeEventListener('loadedmetadata', handleMetadata)
+      audio.removeEventListener('error', handleAudioError)
       audio.removeEventListener('ended', handleEnded)
       audio.removeAttribute('src')
       audio.load()
@@ -142,8 +145,12 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
   }, [publishState])
 
   useEffect(() => {
-    if (audioRef.current) audioRef.current.muted = Boolean(deafened)
-  }, [deafened])
+    const audio = audioRef.current
+    if (!audio) return
+    audio.muted = Boolean(deafened)
+    if (!isJoined || !voiceConnected) audio.pause()
+    else if (stateRef.current.status === 'playing' && enabledRef.current) audio.play().catch(() => {})
+  }, [deafened, isJoined, voiceConnected])
 
   const enableAudio = async () => {
     enabledRef.current = true
