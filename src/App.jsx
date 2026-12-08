@@ -3239,6 +3239,15 @@ export default function App() {
     if (error) setNotice(error.message)
   }
 
+  async function joinCommunityFromServerTag() {
+    if (!communityServerTag?.server_tag) return
+    const { data, error } = await supabase.rpc('nexora_join_community_by_server_tag', { _tag: communityServerTag.server_tag })
+    if (error) { setNotice(error.message === 'Private Server' ? 'Private Server' : 'Could not join server: ' + error.message); return }
+    const { data: joined, error: loadError } = await supabase.from('communities').select('*').eq('id', data).maybeSingle()
+    if (loadError || !joined) { setNotice('You joined the server. Reopen Nexora to refresh your server list.'); setServerTagPreview(false); return }
+    setCommunities(current => current.some(item => item.id === joined.id) ? current : [...current, joined])
+    setActiveCommunityId(joined.id); setHomeMode(false); setMainView('channels'); setServerTagPreview(false); setNotice('You joined ' + joined.name + '.')
+  }
   async function saveCommunityServerTag() {
     if (!activeCommunityId || !isCommunityOwnerOrGlobalOwner || serverTagSaving) return
     setServerTagSaving(true)
@@ -7998,7 +8007,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         </form>
       </div>
     )}
-    {serverTagPreview && communityServerTag?.server_tag && <div className="nexora-server-tag-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setServerTagPreview(false) }}><section className="nexora-server-tag-popover"><button type="button" className="nexora-server-tag-close" onClick={() => setServerTagPreview(false)}>×</button><div className="nexora-server-tag-server-icon">{activeCommunity?.icon_url ? <img src={activeCommunity.icon_url} alt=""/> : (activeCommunity?.name || 'S').slice(0,1)}</div><h3>{activeCommunity?.name}</h3><span className="nexora-server-tag-code">{communityServerTag.server_tag}</span>{communityServerTag.is_public === false ? <p className="nexora-server-tag-private">Private Server</p> : <p className="nexora-server-tag-private">Public server · Join through its invite or discovery page</p>}</section></div>}
+    {serverTagPreview && communityServerTag?.server_tag && <div className="nexora-server-tag-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setServerTagPreview(false) }}><section className="nexora-server-tag-popover"><button type="button" className="nexora-server-tag-close" onClick={() => setServerTagPreview(false)}>×</button><div className="nexora-server-tag-server-icon">{activeCommunity?.icon_url ? <img src={activeCommunity.icon_url} alt=""/> : (activeCommunity?.name || 'S').slice(0,1)}</div><h3>{activeCommunity?.name}</h3><span className="nexora-server-tag-code">{communityServerTag.server_tag}</span>{communityServerTag.is_public === false ? <p className="nexora-server-tag-private">Private Server</p> : <button type="button" onClick={joinCommunityFromServerTag}>Join Server</button>}</section></div>}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}
     {serverInviteModalOpen && activeCommunity && <div className="modal-backdrop nexora-server-invite-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setServerInviteModalOpen(false) }}>
       <section className="nexora-server-invite-modal" role="dialog" aria-modal="true" aria-labelledby="nexora-server-invite-title">
