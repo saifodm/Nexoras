@@ -7247,7 +7247,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         <h4 className="nexora-server-roster-status-heading">BOTS — {communityBots.filter(bot => `${bot.name || ''} ${bot.bot_key || ''}`.toLowerCase().includes(serverRosterSearch.trim().toLowerCase())).length}</h4>
         <div className="nexora-server-roster-role-group">
           {communityBots.filter(bot => `${bot.name || ''} ${bot.bot_key || ''}`.toLowerCase().includes(serverRosterSearch.trim().toLowerCase())).map(bot => <button type="button" className="nexora-server-roster-member nexora-server-roster-bot" key={bot.bot_key} onClick={() => setSelectedBotProfile(bot)} title={`View ${bot.name} bot profile`}>
-            <span className="nexora-server-roster-avatar"><span className={`nexora-server-bot-avatar ${bot.avatar_style || 'assistant'}`}>{bot.avatar_style === 'music' ? <Music2 size={17}/> : <Bot size={17}/>}</span><i className="is-online"/></span>
+            <span className="nexora-server-roster-avatar"><span className={`nexora-server-bot-avatar ${bot.avatar_style || 'assistant'}`}>{bot.avatar_style === 'music' ? <Music2 size={17}/> : <Bot size={17}/>}</span><i className="is-offline"/></span>
             <span className="nexora-server-roster-identity"><strong>{bot.name || bot.bot_key} <em className="nexora-bot-badge">BOT</em></strong><small>Official Nexora bot</small></span>
           </button>)}
         </div>
