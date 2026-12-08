@@ -9473,3 +9473,36 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
 .nexora-discovery-privacy-note{display:flex;align-items:flex-start;gap:9px;padding:12px;border:1px solid #3d3451;border-radius:9px;color:#bba9d5;font-size:10px;line-height:1.5}
 .nexora-discovery-privacy-note svg{flex:0 0 auto}
 @media(max-width:700px){.nexora-discovery-header,.nexora-discovery-preferences,.nexora-discovery-owned article{flex-direction:column;align-items:stretch}.nexora-discovery-header h1{font-size:24px}}
+
+/* Discovery 2.0 and Level 3 server tags */
+.nexora-discovery-filters{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.nexora-discovery-filters>div{display:flex;gap:6px;flex-wrap:wrap}
+.nexora-discovery-filters button,.nexora-discovery-filters select{border:1px solid #403451;border-radius:8px;background:#1b1725;color:#cfc3e5;padding:8px 10px;font-size:10px;cursor:pointer}
+.nexora-discovery-filters button.active{background:#60448d;border-color:#9673c7;color:white}
+.nexora-discovery-filters select,.nexora-discovery-owned select{min-width:130px;border:1px solid #403451;border-radius:8px;background:#171321;color:#fff;padding:9px;font-size:11px}
+.nexora-discovery-community-meta{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;color:#c9b3ed;font-size:9px}
+.nexora-discovery-community-meta small{color:#a89ebc}
+.nexora-discovery-featured{position:absolute;left:11px;top:10px;display:flex;align-items:center;gap:4px;padding:5px 7px;border-radius:7px;background:#5a3d86;color:#fff;font-size:9px;font-weight:800}
+.nexora-member-server-tag{display:inline-flex;vertical-align:middle;align-items:center;gap:4px;margin-right:5px;border:1px solid #7660a7;border-radius:5px;background:#4a3970;color:#f4edff;padding:2px 5px;font-size:9px;font-weight:900;letter-spacing:.6px;cursor:pointer}
+.nexora-member-server-tag img{width:13px;height:13px;object-fit:cover;border-radius:3px}
+.nexora-server-tag-settings{max-width:640px;padding:20px;border:1px solid #403451;border-radius:14px;background:#211a30;color:#f2edff}
+.nexora-server-tag-level{display:flex;justify-content:space-between;margin-bottom:18px;color:#cdbbff;font-size:11px;font-weight:800}
+.nexora-server-tag-settings form{display:flex;flex-direction:column;gap:13px}
+.nexora-server-tag-settings label{display:flex;flex-direction:column;gap:7px;font-size:10px;font-weight:800;letter-spacing:.8px}
+.nexora-server-tag-settings input{padding:11px;border:1px solid #403451;border-radius:8px;background:#171321;color:white;font-size:12px}
+.nexora-server-tag-preview{display:flex;align-items:center;gap:9px;padding:14px;border-radius:9px;background:#171321}
+.nexora-server-tag-preview span{display:flex;align-items:center;gap:4px;padding:4px 7px;border-radius:5px;background:#4a3970;font-size:10px;font-weight:900}
+.nexora-server-tag-preview img{width:15px;height:15px;object-fit:cover;border-radius:3px}
+.nexora-server-tag-remove{align-self:flex-start;border:0;background:transparent;color:#e69a9a;cursor:pointer}
+.nexora-server-tag-locked{padding:16px;border:1px dashed #5b4779;border-radius:10px;color:#c8b9dd}
+.nexora-server-tag-locked p{font-size:11px;color:#a89ebc}
+.nexora-server-tag-locked button,.nexora-server-tag-settings form button{border:1px solid #7958a9;border-radius:8px;padding:10px 13px;background:#62458f;color:white;font-weight:800;cursor:pointer}
+.nexora-server-tag-backdrop{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:rgba(0,0,0,.62)}
+.nexora-server-tag-popover{position:relative;width:min(310px,calc(100vw - 32px));padding:24px;border:1px solid #57456f;border-radius:16px;background:#211a30;color:#fff;text-align:center;box-shadow:0 20px 70px #0008}
+.nexora-server-tag-close{position:absolute;right:10px;top:8px;border:0;background:transparent;color:#b9aaca;font-size:23px;cursor:pointer}
+.nexora-server-tag-server-icon{width:58px;height:58px;margin:0 auto 10px;overflow:hidden;border-radius:16px;background:#59417a;display:grid;place-items:center;font-size:22px}
+.nexora-server-tag-server-icon img{width:100%;height:100%;object-fit:cover}
+.nexora-server-tag-popover h3{margin:8px 0;font-size:17px}
+.nexora-server-tag-code{display:inline-block;padding:4px 8px;border-radius:5px;background:#4a3970;font-size:10px;font-weight:900;letter-spacing:1px}
+.nexora-server-tag-popover>button:last-child{margin-top:16px;width:100%;border:0;border-radius:8px;padding:10px;background:#67479b;color:white;font-weight:800;cursor:pointer}
+.nexora-server-tag-private{margin:16px 0 0;padding:10px;border-radius:8px;background:#302542;color:#d9c9ed;font-size:12px;font-weight:800}
