@@ -6733,7 +6733,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 {communityBots.filter(bot => `${bot.name || ''} ${bot.bot_key || ''}`.toLowerCase().includes(serverMemberSearch.trim().toLowerCase())).map(bot => <div className="nexora-server-member-row nexora-server-member-bot-row" key={bot.bot_key}>
                   <button type="button" className="nexora-server-bot-avatar-button" onClick={() => setSelectedBotProfile(bot)} title={`View ${bot.name} profile`}><span className={`nexora-server-bot-avatar ${bot.avatar_style || 'assistant'}`}>{bot.avatar_style === 'music' ? <Music2 size={19}/> : <Bot size={19}/>}</span></button>
                   <div className="nexora-server-member-info"><strong>{bot.name || bot.bot_key} <em className="nexora-bot-badge">BOT</em></strong><span>Official Nexora bot</span></div>
-                  <span className="nexora-server-member-pill">Bot</span>
+                  <span className="nexora-server-member-status nexora-server-bot-online" title="Nexora Music is online"><i className="nexora-presence-dot is-online"/><span>Online</span></span>
                 </div>)}
               </div>
               <p className="nexora-server-members-note">Membership changes apply only to {activeCommunity?.name || 'this community'}. The community owner cannot be removed.</p>
