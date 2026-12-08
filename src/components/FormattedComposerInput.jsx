@@ -40,7 +40,7 @@ export default function FormattedComposerInput({ value, onValueChange, placehold
 
   function updateSlashQuery(input, cursor) {
     if (!enableSlashCommands) { setSlashQuery(null); return }
-    const match = input.slice(0, cursor).match(/(^|\\s)\\/([^\\s/]*)$/)
+    const match = input.slice(0, cursor).match(/(^|\s)\/([^\s/]*)$/)
     if (!match) { setSlashQuery(null); setActiveCommandIndex(0); setSelectedBotId('all'); return }
     setSlashQuery({ start: cursor - match[0].length + match[1].length, end: cursor, query: match[2] })
     setActiveCommandIndex(0)
