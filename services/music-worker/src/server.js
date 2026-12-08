@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import wrtc from '@roamhq/wrtc'
 import { spawn } from 'node:child_process'
+import { Readable, Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { createRequire } from 'node:module'
 import { resolveMusicTrack } from './providers/index.js'
 
@@ -139,9 +141,11 @@ function stopAudio(room, reason = 'requested') {
   if (room.ffmpeg) {
     const process = room.ffmpeg
     log('Stopping FFmpeg', room.id, { pid: process.pid, reason })
+    room.ffmpegController?.abort()
     process.stdout?.removeAllListeners()
     process.kill('SIGKILL')
     room.ffmpeg = null
+    room.ffmpegController = null
   }
   room.audioBuffer = Buffer.alloc(0)
 }
@@ -172,17 +176,21 @@ function feedAudio(room, chunk) {
 
 function playTrack(room, track) {
   stopAudio(room, 'replaced-by-next-track')
+  // Fetch HTTPS audio with Node's TLS stack and pipe the bytes to FFmpeg.
+  // This avoids FFmpeg's own HTTPS input path, which can segfault with some
+  // ffmpeg-static builds when opening remote HTTPS media.
   const args = [
     '-nostdin', '-hide_banner', '-loglevel', 'error',
-    '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
-    '-i', track.url, '-vn', '-f', 's16le', '-acodec', 'pcm_s16le',
+    '-i', 'pipe:0', '-vn', '-f', 's16le', '-acodec', 'pcm_s16le',
     '-ar', '48000', '-ac', '2', 'pipe:1'
   ]
   const startedAt = Date.now()
   let audioBytes = 0
-  const process = spawn(ffmpegPath, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+  const controller = new AbortController()
+  const process = spawn(ffmpegPath, args, { stdio: ['pipe', 'pipe', 'pipe'] })
   room.ffmpeg = process
-  log('FFmpeg started', room.id, { pid: process.pid, title: track.title, provider: track.provider })
+  room.ffmpegController = controller
+  log('FFmpeg started', room.id, { pid: process.pid, title: track.title, provider: track.provider, input: 'node-fetch-pipe' })
   process.stdout.on('data', chunk => {
     audioBytes += chunk.length
     feedAudio(room, chunk)
@@ -204,8 +212,35 @@ function playTrack(room, track) {
     })
     if (!wasCurrentProcess) return
     room.ffmpeg = null
+    room.ffmpegController = null
     advanceQueue(room).catch(error => log('Queue advance failed', room.id, error.message))
   })
+
+  ;(async () => {
+    try {
+      const response = await fetch(track.url, { signal: controller.signal, redirect: 'follow' })
+      const finalUrl = new URL(response.url || track.url)
+      if (finalUrl.protocol !== 'https:' || !response.ok || !response.body) {
+        throw new Error('Audio source returned an invalid HTTPS response (HTTP ' + response.status + ').')
+      }
+      const declaredLength = Number(response.headers.get('content-length') || 0)
+      const maxBytes = 100 * 1024 * 1024
+      if (declaredLength > maxBytes) throw new Error('Audio file exceeds the 100 MB playback limit.')
+      let receivedBytes = 0
+      const limiter = new Transform({
+        transform(chunk, encoding, callback) {
+          receivedBytes += chunk.length
+          if (receivedBytes > maxBytes) callback(new Error('Audio file exceeds the 100 MB playback limit.'))
+          else callback(null, chunk)
+        }
+      })
+      await pipeline(Readable.fromWeb(response.body), limiter, process.stdin, { signal: controller.signal })
+    } catch (error) {
+      if (controller.signal.aborted) return
+      log('Audio source stream failed', room.id, { pid: process.pid, message: error.message })
+      try { process.kill('SIGKILL') } catch {}
+    }
+  })()
 }
 
 async function advanceQueue(room) {
