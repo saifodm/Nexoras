@@ -6256,7 +6256,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" className={userSettingsTab === 'privacy' ? 'active' : ''} onClick={() => setUserSettingsTab('privacy')}><ShieldCheck size={15}/> Privacy &amp; Safety</button>
               <button type="button" className={userSettingsTab === 'security' ? 'active' : ''} onClick={() => setUserSettingsTab('security')}><ShieldAlert size={15}/> Security</button>
               <button type="button" className={userSettingsTab === 'premium' ? 'active' : ''} onClick={() => setUserSettingsTab('premium')}><Sparkles size={15}/> Nexora Plus</button>
-              <button type="button" className={userSettingsTab === 'elevate' ? 'active' : ''} onClick={() => setUserSettingsTab('elevate')}><Zap size={15}/> Nexora Elevate</button>
+              {platformFeatureFlags.nexora_elevate !== false && <button type="button" className={userSettingsTab === 'elevate' ? 'active' : ''} onClick={() => setUserSettingsTab('elevate')}><Zap size={15}/> Nexora Elevate</button>}
               <button type="button" disabled><ClipboardList size={15}/> Authorized Apps <small>Coming soon</small></button>
             </div>
             <div className="nexora-user-settings-group"><span>APP SETTINGS</span>
