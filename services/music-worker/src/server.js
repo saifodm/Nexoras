@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import wrtc from '@roamhq/wrtc'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { resolveDirectAudioTrack } from './providers/direct-audio.js'
+import { resolveMusicTrack } from './providers/index.js'
 
 const require = createRequire(import.meta.url)
 const ffmpegPath = require('ffmpeg-static')
@@ -220,7 +220,7 @@ async function executeCommand(room, payload) {
   if (action === '/play') {
     let track
     try {
-      track = resolveDirectAudioTrack(args.join(' '))
+      track = resolveMusicTrack(args.join(' '))
     } catch (error) {
       log('Rejected music source', room.id, sender, error.message)
       await room.channel.send({
