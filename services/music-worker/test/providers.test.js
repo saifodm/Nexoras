@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveDirectAudioTrack } from '../src/providers/direct-audio.js'
+import { listMusicProviders, resolveMusicTrack } from '../src/providers/index.js'
 
 test('resolves supported HTTPS audio into a normalized track', () => {
   assert.deepEqual(resolveDirectAudioTrack('https://cdn.example/music/my%20song.mp3'), {
@@ -24,4 +25,9 @@ test('rejects YouTube and Google video hosts', () => {
 test('rejects webpages and unsupported extensions', () => {
   assert.throws(() => resolveDirectAudioTrack('https://example.com/watch/song'), /not a supported direct audio file/)
   assert.throws(() => resolveDirectAudioTrack('https://example.com/song.exe'), /not a supported direct audio file/)
+})
+
+test('provider registry exposes the direct audio adapter and resolves through it', () => {
+  assert.deepEqual(listMusicProviders(), ['direct-audio'])
+  assert.equal(resolveMusicTrack('https://cdn.example/track.ogg').provider, 'direct-audio')
 })
