@@ -5337,7 +5337,13 @@ export default function App() {
     const badges = memberProgress.badges[userId] || []
     if (!badges.length) return null
     const labels = { gamer: 'Gamer', creator: 'Creator', artist: 'Artist', developer: 'Developer', 'community-builder': 'Community Builder', 'active-member': 'Active Member', veteran: 'Veteran', legend: 'Legend' }
-    return <>{badges.map(badge => <span key={badge.badge_key} className={`nexora-earned-badge badge-${badge.badge_key}`} title={badge.source === 'xp' ? 'Earned through Nexora XP' : 'Awarded by Nexora staff'}><Sparkles size={11}/>{labels[badge.badge_key] || 'Nexora Badge'}</span>)}</>
+    const icons = { gamer: Gamepad2, creator: Sparkles, artist: Star, developer: Activity, 'community-builder': Users, 'active-member': CheckCircle2, veteran: ShieldCheck, legend: Crown }
+    return <>{badges.map(badge => {
+      const BadgeIcon = icons[badge.badge_key] || Sparkles
+      const label = labels[badge.badge_key] || 'Nexora Badge'
+      const source = badge.source === 'xp' ? 'Earned through Nexora XP' : 'Awarded by Nexora staff'
+      return <span key={badge.badge_key} className={`nexora-earned-badge badge-${badge.badge_key}`} title={`${label} · ${source}`} aria-label={`${label}. ${source}`}><BadgeIcon size={13} strokeWidth={2.2}/></span>
+    })}</>
   }
   async function manageGlobalBadge(targetUserId, badgeKey, grant) {
     if (!['owner', 'admin'].includes(userRole) || !targetUserId || badgeActionBusy) return
