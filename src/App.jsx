@@ -575,6 +575,17 @@ export default function App() {
     const defaults = { desktopNotifications: false, messageSounds: true, directMessages: true, serverMessages: true, friendRequests: true, mentions: true }
     try { return { ...defaults, ...(JSON.parse(localStorage.getItem('nexora-notification-settings') || '{}')) } } catch { return defaults }
   })
+  const [appearanceSettings, setAppearanceSettings] = useState(() => {
+    const defaults = { theme: 'dark', accent: '#8b7cff', background: '#171824' }
+    try { return { ...defaults, ...(JSON.parse(localStorage.getItem('nexora-appearance-settings') || '{}')) } } catch { return defaults }
+  })
+  useEffect(() => {
+    const allowedTheme = ['dark', 'midnight', 'amoled', 'lavender', 'custom'].includes(appearanceSettings.theme) ? appearanceSettings.theme : 'dark'
+    document.documentElement.dataset.nexoraTheme = allowedTheme === 'custom' ? 'dark' : allowedTheme
+    try { localStorage.setItem('nexora-appearance-settings', JSON.stringify(appearanceSettings)) } catch {}
+    return () => { delete document.documentElement.dataset.nexoraTheme }
+  }, [appearanceSettings])
+  const updateAppearance = (key, value) => setAppearanceSettings(current => ({ ...current, [key]: value }))
   const [notificationPermission, setNotificationPermission] = useState(() => {
     if (typeof window !== 'undefined' && typeof window.nexoraDesktop?.showNotification === 'function') return 'granted'
     return typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
@@ -5816,7 +5827,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
   if (authLoading) return <div className="loading-screen"><LoaderCircle className="spin" size={28}/><span>Connecting to Nexora…</span></div>
   if (!session) return <AuthScreen/>
 
-  return <main className={`app-shell ${homeMode ? 'nexora-home-mode' : ''}`} onMouseDown={event => { if (mainView === 'voice-settings' && !event.target.closest?.('.chat-panel.nexora-chat-panel-voice-settings')) setMainView(joinedVoiceChannelId ? 'voice-room' : 'channels') }}>
+  return <main className={`app-shell ${homeMode ? 'nexora-home-mode' : ''}`} style={{ '--nexora-user-accent': isNexoraPlusMax ? appearanceSettings.accent : '#8b7cff', '--nexora-user-background': isNexoraPlusMax && appearanceSettings.theme === 'custom' ? appearanceSettings.background : undefined }} onMouseDown={event => { if (mainView === 'voice-settings' && !event.target.closest?.('.chat-panel.nexora-chat-panel-voice-settings')) setMainView(joinedVoiceChannelId ? 'voice-room' : 'channels') }}>
     <div
       className="nexora-remote-audio"
       aria-hidden="true"
@@ -6024,14 +6035,40 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <div className="nexora-user-settings-group"><span>APP SETTINGS</span>
               <button type="button" className={userSettingsTab === 'notifications' ? 'active' : ''} onClick={() => setUserSettingsTab('notifications')}><Bell size={15}/> Notifications</button>
               <button type="button" disabled><MessageSquare size={15}/> Chat &amp; Messages <small>Coming soon</small></button>
-              <button type="button" disabled><Sparkles size={15}/> Appearance <small>Coming soon</small></button>
+              <button type="button" className={userSettingsTab === 'appearance' ? 'active' : ''} onClick={() => setUserSettingsTab('appearance')}><Sparkles size={15}/> Appearance</button>
               <button type="button" disabled><Settings size={15}/> Accessibility <small>Coming soon</small></button>
               <button type="button" className={userSettingsTab === 'voice' ? 'active' : ''} onClick={() => setUserSettingsTab('voice')}><Mic size={15}/> Voice &amp; Video</button>
               <button type="button" disabled><Zap size={15}/> Advanced <small>Coming soon</small></button>
             </div>
             <div className="nexora-voice-settings-nav-note">Voice settings are saved on this device.</div>
           </aside>
-          {userSettingsTab === 'premium' ? <section className="nexora-voice-settings-content nexora-plus-settings-content nexora-membership-center">
+          {userSettingsTab === 'appearance' ? <section className="nexora-voice-settings-content nexora-appearance-settings-content">
+            <div className="nexora-voice-settings-heading"><span>APP SETTINGS</span><h1>Appearance</h1><p>Make Nexora feel like yours. Your choices are saved on this device.</p></div>
+            <section className="nexora-audio-card nexora-appearance-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Sparkles size={19}/></span><div><h2>Choose a theme</h2><p>Switch the overall look of the Nexora desktop app.</p></div></div>
+              <div className="nexora-theme-grid">
+                {[
+                  { id: 'dark', name: 'Dark', detail: 'The classic Nexora look', swatches: ['#171824', '#222333', '#8b7cff'] },
+                  { id: 'midnight', name: 'Midnight Blue', detail: 'Deep blue surfaces', swatches: ['#101827', '#17243a', '#69a9ff'] },
+                  { id: 'amoled', name: 'AMOLED', detail: 'Near-black backgrounds', swatches: ['#050506', '#111114', '#a78bfa'] },
+                  { id: 'lavender', name: 'Lavender', detail: 'A purple-inspired look', swatches: ['#211b30', '#302542', '#c4a7ff'] }
+                ].map(theme => <button type="button" key={theme.id} className={appearanceSettings.theme === theme.id ? 'nexora-theme-option is-selected' : 'nexora-theme-option'} onClick={() => updateAppearance('theme', theme.id)} aria-pressed={appearanceSettings.theme === theme.id}>
+                  <span className="nexora-theme-swatch-row">{theme.swatches.map(color => <i key={color} style={{ background: color }}/>)}</span><strong>{theme.name}</strong><small>{theme.detail}</small>{appearanceSettings.theme === theme.id && <span className="nexora-theme-selected"><Check size={13}/> Selected</span>}
+                </button>)}
+              </div>
+            </section>
+            <section className="nexora-audio-card nexora-appearance-card nexora-appearance-premium-card">
+              <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Crown size={19}/></span><div><h2>Custom appearance <span className="nexora-appearance-plusmax-tag">PLUS MAX</span></h2><p>Fine-tune Nexora with your own accent and app background colors.</p></div></div>
+              {isNexoraPlusMax ? <>
+                <div className="nexora-appearance-custom-grid">
+                  <label><span>ACCENT COLOR</span><div className="nexora-appearance-color-control"><input type="color" value={appearanceSettings.accent} onChange={event => updateAppearance('accent', event.target.value)}/><code>{appearanceSettings.accent.toUpperCase()}</code></div><small>Used for selected settings and theme highlights.</small></label>
+                  <label><span>APP BACKGROUND</span><div className="nexora-appearance-color-control"><input type="color" value={appearanceSettings.background} onChange={event => updateAppearance('background', event.target.value)}/><code>{appearanceSettings.background.toUpperCase()}</code></div><small>Choose the base background for your app.</small></label>
+                </div>
+                <button type="button" className={appearanceSettings.theme === 'custom' ? 'nexora-appearance-apply is-active' : 'nexora-appearance-apply'} onClick={() => updateAppearance('theme', 'custom')}>{appearanceSettings.theme === 'custom' ? 'Custom appearance active' : 'Apply custom appearance'}</button>
+              </> : <div className="nexora-appearance-locked"><div><strong>Unlock your own Nexora look</strong><p>Custom accent colors and background colors are exclusive to Nexora Plus Max.</p></div><span><Lock size={15}/> Plus Max required</span></div>}
+            </section>
+            <div className="nexora-appearance-footer"><button type="button" onClick={() => setAppearanceSettings({ theme: 'dark', accent: '#8b7cff', background: '#171824' })}> <RefreshCw size={14}/> Reset appearance</button><span>Theme preferences stay on this device.</span></div>
+          </section> : userSettingsTab === 'premium' ? <section className="nexora-voice-settings-content nexora-plus-settings-content nexora-membership-center">
             <div className="nexora-voice-settings-heading"><span>MEMBERSHIP CENTER</span><h1>Your Nexora membership</h1><p>Manage your plan, explore Plus and Plus Max benefits, and review membership activity. Checkout is not connected yet.</p></div>
             <section className="nexora-account-card nexora-plus-current-card">
               <div className="nexora-account-card-heading"><div><span className="nexora-account-eyebrow">CURRENT PLAN</span><h2>{(membershipCoreEntitlements?.plan_key || (premiumMembershipActive ? premiumMembership.plan : 'free')) === 'plus_max' ? 'Nexora Plus Max' : (membershipCoreEntitlements?.plan_key || (premiumMembershipActive ? premiumMembership.plan : 'free')) === 'plus' ? 'Nexora Plus' : 'Nexora Free'}</h2><p>{membershipCoreLoading ? 'Refreshing your membership details…' : premiumMembershipActive ? 'Your account currently has premium membership access.' : 'Your account has access to Nexora’s essential features.'}</p></div><span className={premiumMembershipActive ? 'nexora-plus-status active' : 'nexora-plus-status'}>{premiumMembershipActive ? 'ACTIVE' : 'FREE'}</span></div>
