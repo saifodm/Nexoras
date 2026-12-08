@@ -9572,3 +9572,26 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
 .nexora-discovery-preview-join{display:flex;align-items:center;justify-content:center;width:100%;min-height:42px;border:1px solid #087d49;border-radius:9px;background:#078548;color:#fff;font-size:13px;font-weight:800;cursor:pointer}
 .nexora-discovery-preview-join:disabled{opacity:.65;cursor:wait}
 @media(max-width:520px){.nexora-discovery-preview-backdrop{padding:14px}.nexora-discovery-preview-banner{height:125px}.nexora-discovery-preview-body{padding:40px 17px 17px}.nexora-discovery-preview-stats{gap:7px 10px}}
+
+
+/* Profile server-tag preview: Discord-style server card */
+.nexora-profile-tag-preview-card{width:min(430px,calc(100vw - 32px));padding:0;overflow:hidden;text-align:left;border:1px solid #44454b;border-radius:15px;background:#292a2e;color:#f2f2f3}
+.nexora-profile-tag-preview-card .nexora-server-tag-close{z-index:3;right:11px;top:10px;width:31px;height:31px;border-radius:50%;background:rgba(15,15,18,.7);color:white}
+.nexora-profile-tag-banner{height:150px;position:relative;background:linear-gradient(120deg,#d783a5,#493d63);background-size:cover;background-position:center}
+.nexora-profile-tag-large-icon{position:absolute;left:20px;bottom:-29px;width:82px;height:82px;display:grid;place-items:center;overflow:hidden;border:5px solid #292a2e;border-radius:24px;background:#55416f;color:white;font-size:30px;font-weight:800}
+.nexora-profile-tag-large-icon img{width:100%;height:100%;object-fit:cover}
+.nexora-profile-tag-content{padding:41px 20px 19px}
+.nexora-profile-tag-heading{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:9px}
+.nexora-profile-tag-heading h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;color:#fff;font-size:18px;font-weight:800}
+.nexora-profile-tag-heading>span{display:inline-flex;align-items:center;gap:4px;flex:none;padding:4px 6px;border-radius:6px;background:#49375f;color:#e5d4ff;font-size:8px;font-weight:800}
+.nexora-profile-tag-stats{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;margin-bottom:13px;color:#b9bac0;font-size:10px}
+.nexora-profile-tag-stats>span{display:inline-flex;align-items:center;gap:5px}
+.nexora-profile-tag-online-dot{width:8px;height:8px;border-radius:50%;background:#32c875;box-shadow:0 0 0 3px rgba(50,200,117,.12)}
+.nexora-profile-tag-description{min-height:34px;margin:0;color:#e0e0e2;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.nexora-profile-tag-code-row{display:flex;margin:14px 0}
+.nexora-profile-tag-code-row .nexora-server-tag-code{display:inline-flex;align-items:center;gap:5px}
+.nexora-profile-tag-join{display:flex;align-items:center;justify-content:center;width:100%;min-height:41px;border:0;border-radius:8px;background:#078548;color:white;font-size:12px;font-weight:800;cursor:pointer}
+.nexora-profile-tag-private-view{padding:45px 22px 22px;text-align:center}
+.nexora-profile-tag-private-view .nexora-server-tag-server-icon{margin-bottom:13px}
+.nexora-profile-tag-private-view h3{margin:0 0 9px}
+.nexora-profile-tag-private-view .nexora-server-tag-code{display:inline-flex;align-items:center;gap:5px}
