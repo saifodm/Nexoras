@@ -4235,7 +4235,13 @@ export default function App() {
       .on('broadcast', { event: 'webrtc-signal' }, ({ payload }) => {
         if (!cancelled) handleVoiceSignal(payload)
       })
-      .subscribe(async status => {
+      .subscribe(async (status, err) => {
+        console.info('[Nexora Voice] Realtime subscription status', {
+          channelId: joinedVoiceChannelId,
+          status,
+          error: err?.message || err?.reason || null,
+          errorCode: err?.code || null
+        })
         if (cancelled) return
         if (status === 'SUBSCRIBED') {
           if (voiceTiming) console.info('[Nexora Voice Timing] Realtime subscribed', { channelId: joinedVoiceChannelId, elapsedMs: Math.round(performance.now() - voiceTiming.startedAt) })
@@ -4269,7 +4275,9 @@ export default function App() {
           }
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           setVoicePresenceStatus('error')
-          setNotice('Could not connect to this voice room. Check your community access and try again.')
+          const detail = err?.message || err?.reason || err?.code || 'No error details were provided by Realtime.'
+          console.error('[Nexora Voice] Realtime connection failed', { channelId: joinedVoiceChannelId, status, error: err || null })
+          setNotice(`Could not connect to this voice room (${status}): ${detail}`)
         } else if (status === 'CLOSED') {
           setVoicePresenceStatus('disconnected')
         }
