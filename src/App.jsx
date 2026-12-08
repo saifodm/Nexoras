@@ -5400,7 +5400,7 @@ export default function App() {
           featured_game: editFeaturedGame,
           activities: editFavoriteActivities.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
           section_order: editShowcaseOrder,
-          accent_color: editProfileAccent,
+          accent_color: platformFeatureFlags.premium_cosmetics === false ? '#8b7cff' : editProfileAccent,
           animated_background: platformFeatureFlags.premium_cosmetics === false ? 'none' : editProfileBackground
         },
         avatar_decoration: platformFeatureFlags.premium_cosmetics === false ? 'none' : editAvatarDecoration,
@@ -6528,7 +6528,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <section className="nexora-custom-status-editor"><div className="nexora-decoration-picker-heading"><div><strong>Custom status</strong><small>Add a short message and an optional emoji.</small></div><span>{editCustomStatus.length}/60</span></div><div className="nexora-custom-status-controls"><label>EMOJI<select value={editCustomStatusEmoji} onChange={event => setEditCustomStatusEmoji(event.target.value)} aria-label="Custom status emoji"><option value="">No emoji</option>{['🎮','🎧','🎵','🎨','💻','📚','☕','🔥','✨','🌙','🚀','💤','❤️','😊','🎯'].map(emoji => <option key={emoji} value={emoji}>{emoji}</option>)}</select></label><label>STATUS MESSAGE<input value={editCustomStatus} onChange={event => setEditCustomStatus(event.target.value)} maxLength={60} placeholder="What are you up to?"/></label></div></section>
               <section className="nexora-profile-editor-preview-section">
                 <div className="nexora-decoration-picker-heading"><div><strong>Full profile preview</strong><small>Everything updates here as you customize your profile.</small></div><span>LIVE</span></div>
-                <div className={`nexora-profile-card nexora-profile-editor-preview profile-theme-${editProfileTheme} profile-effect-${editProfileEffect} profile-background-${editProfileBackground}`} style={{ '--nexora-profile-accent': editProfileAccent }}>
+                <div className={`nexora-profile-card nexora-profile-editor-preview profile-theme-${platformFeatureFlags.premium_cosmetics === false ? 'default' : editProfileTheme} profile-effect-${platformFeatureFlags.premium_cosmetics === false ? 'none' : editProfileEffect} profile-background-${platformFeatureFlags.premium_cosmetics === false ? 'none' : editProfileBackground}`} style={{ '--nexora-profile-accent': platformFeatureFlags.premium_cosmetics === false ? '#8b7cff' : editProfileAccent }}>
                   <div className={`nexora-profile-banner ${bannerPreviewImage ? 'has-custom-banner' : ''}`} style={bannerPreviewStyle}>
                     <div className="nexora-profile-banner-glow"/>
                     {!bannerPreviewImage && <span className="nexora-profile-brand">NEXORA</span>}
@@ -7522,7 +7522,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       }}>
         <section
           className={`nexora-profile-card profile-theme-${platformFeatureFlags.premium_cosmetics === false ? 'default' : selectedProfile.profile_theme || 'default'} profile-effect-${platformFeatureFlags.premium_cosmetics === false ? 'none' : selectedProfile.profile_effect || 'none'} profile-background-${platformFeatureFlags.premium_cosmetics === false ? 'none' : selectedProfile.profile_showcase?.animated_background || 'none'} ${selectedProfileAnchor ? 'nexora-profile-popout-card' : ''} ${isDmDockedProfile ? 'nexora-dm-docked-profile-card' : ''}`}
-          style={{ '--nexora-profile-accent': selectedProfile.profile_showcase?.accent_color || '#8b7cff', ...(selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : {}) }}
+          style={{ '--nexora-profile-accent': platformFeatureFlags.premium_cosmetics === false ? '#8b7cff' : selectedProfile.profile_showcase?.accent_color || '#8b7cff', ...(selectedProfileAnchor ? { top: `${selectedProfileAnchor.top}px`, left: `${selectedProfileAnchor.left}px` } : {}) }}
           role="dialog" aria-modal="true" aria-label="Member profile"
           onContextMenu={event => { if (selectedProfile.id !== session.user.id) openMemberContextMenu(selectedProfile, event) }}>
           {!isDmDockedProfile && (
