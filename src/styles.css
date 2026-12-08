@@ -8504,3 +8504,169 @@ html[data-nexora-theme] .app-shell .online-dot { border-color: var(--nx-sidebar-
 html[data-nexora-theme] :is(.auth-screen,.setup-screen,.loading-screen) {
   background: var(--nx-app-bg, #090a10);
 }
+
+
+/* Nexora appearance follow-up — bind the real rendered layout classes to theme tokens.
+   The previous pass used several generic selectors that do not exist in this UI. */
+html[data-nexora-theme] #root > .app-shell {
+  background: var(--nexora-user-background, var(--nx-app-bg)) !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell > .server-rail {
+  background: var(--nx-rail-bg) !important;
+  border-right: 1px solid var(--nx-border) !important;
+}
+html[data-nexora-theme] #root > .app-shell > .channel-sidebar {
+  background: var(--nx-sidebar-bg) !important;
+  border-right: 1px solid var(--nx-border) !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell > .chat-panel {
+  background: var(--nx-panel-bg) !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell > .member-sidebar.nexora-member-activity-sidebar {
+  background: var(--nx-sidebar-bg) !important;
+  border-left: 1px solid var(--nx-border) !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell .chat-header,
+html[data-nexora-theme] #root > .app-shell .workspace-switch,
+html[data-nexora-theme] #root > .app-shell .user-panel {
+  background: var(--nx-sidebar-bg) !important;
+  border-color: var(--nx-border) !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell .dm-rail-list,
+html[data-nexora-theme] #root > .app-shell .rail-bottom {
+  background: transparent !important;
+}
+html[data-nexora-theme] #root > .app-shell .sidebar-search,
+html[data-nexora-theme] #root > .app-shell .nexora-sidebar-category-heading,
+html[data-nexora-theme] #root > .app-shell .nexora-sidebar-voice-group,
+html[data-nexora-theme] #root > .app-shell .nexora-home-dm-list,
+html[data-nexora-theme] #root > .app-shell .nexora-home-side-section,
+html[data-nexora-theme] #root > .app-shell .nexora-discord-voice-panel {
+  background-color: var(--nx-surface) !important;
+  border-color: var(--nx-border) !important;
+}
+html[data-nexora-theme] #root > .app-shell .channel-link {
+  color: var(--nx-muted) !important;
+}
+html[data-nexora-theme] #root > .app-shell .channel-link.active,
+html[data-nexora-theme] #root > .app-shell .channel-link:hover {
+  background: color-mix(in srgb, var(--nx-accent) 20%, var(--nx-surface)) !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell .workspace-name,
+html[data-nexora-theme] #root > .app-shell .workspace-name small,
+html[data-nexora-theme] #root > .app-shell .sidebar-section,
+html[data-nexora-theme] #root > .app-shell .nexora-sidebar-category-heading {
+  color: var(--nx-muted) !important;
+}
+
+/* Friends workspace: these are the actual cards and controls visible in the screenshot. */
+html[data-nexora-theme] #root > .app-shell .nexora-friends-layout,
+html[data-nexora-theme] #root > .app-shell .nexora-friends-main,
+html[data-nexora-theme] #root > .app-shell .nexora-friends-page {
+  background: var(--nx-panel-bg) !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell .nexora-friends-page :is(
+  .nexora-active-now-section, .nexora-friend-add, .nexora-friend-section
+) {
+  background: var(--nx-surface) !important;
+  border: 1px solid var(--nx-border) !important;
+  box-shadow: none !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell .nexora-friends-page :is(
+  .nexora-active-now-card, .nexora-friend-row, .nexora-friend-search,
+  .nexora-friends-list-search, .nexora-friends-tabs
+) {
+  background: var(--nx-input-bg) !important;
+  border-color: var(--nx-border-strong) !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell .nexora-friends-page .nexora-friends-tabs > button.active {
+  background: var(--nx-accent) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+html[data-nexora-theme] #root > .app-shell .nexora-friends-page :is(
+  .nexora-friends-top h1, .nexora-active-now-heading h3,
+  .nexora-friend-add > h3, .nexora-friend-section > h3,
+  .nexora-friends-list-heading h3, .nexora-active-now-details strong,
+  .nexora-friend-person strong
+) { color: var(--nx-text) !important; }
+html[data-nexora-theme] #root > .app-shell .nexora-friends-page :is(
+  .nexora-friends-top p, .nexora-active-now-heading > span,
+  .nexora-active-now-details small, .nexora-friend-person small,
+  .nexora-friends-group-label, .nexora-friends-count
+) { color: var(--nx-muted) !important; }
+html[data-nexora-theme] #root > .app-shell .nexora-friends-page :is(
+  .nexora-friend-search input, .nexora-friends-list-search input
+) {
+  background: transparent !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell .nexora-friends-page :is(
+  .nexora-friend-search input, .nexora-friends-list-search input
+)::placeholder { color: var(--nx-muted) !important; }
+html[data-nexora-theme] #root > .app-shell .nexora-friends-page .nexora-friend-row:hover,
+html[data-nexora-theme] #root > .app-shell .nexora-friends-page .nexora-active-now-card:hover {
+  background: var(--nx-surface-hover) !important;
+}
+html[data-nexora-theme] #root > .app-shell .nexora-friends-page .nexora-friend-row > button:not(.nexora-friend-avatar):not(.nexora-favorite-button) {
+  background: color-mix(in srgb, var(--nx-accent) 20%, var(--nx-surface)) !important;
+  border-color: color-mix(in srgb, var(--nx-accent) 48%, var(--nx-border)) !important;
+  color: var(--nx-text) !important;
+}
+
+/* Theme-aware surfaces for the home activity rail and its individual friend cards. */
+html[data-nexora-theme] #root > .app-shell .member-sidebar.nexora-member-activity-sidebar :is(
+  .nexora-home-side-section, .nexora-home-dm-list, .nexora-active-friend,
+  .nexora-home-side-empty, .nexora-game-activity-card, .nexora-friends-activity-item
+) {
+  background: var(--nx-surface) !important;
+  border-color: var(--nx-border) !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell .member-sidebar.nexora-member-activity-sidebar :is(
+  h2, h3, strong, .nexora-active-friend-name
+) { color: var(--nx-text) !important; }
+html[data-nexora-theme] #root > .app-shell .member-sidebar.nexora-member-activity-sidebar :is(
+  small, p, .nexora-active-friend-status
+) { color: var(--nx-muted) !important; }
+
+/* Shared text, fields, separators and interactive states throughout every themed view. */
+html[data-nexora-theme] #root > .app-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), textarea, select) {
+  background-color: var(--nx-input-bg) !important;
+  border-color: var(--nx-border-strong) !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell :is(input,textarea,select)::placeholder {
+  color: var(--nx-muted) !important;
+}
+html[data-nexora-theme] #root > .app-shell :is(
+  .nexora-settings-content, .nexora-voice-settings-content,
+  .nexora-account-settings-content, .nexora-notifications-settings-content,
+  .nexora-privacy-settings-content, .nexora-server-settings,
+  .nexora-admin-shell, .nexora-dm-chat
+) {
+  background-color: var(--nx-panel-bg) !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell :is(
+  .nexora-settings-card, .nexora-settings-section, .nexora-channel-settings-card,
+  .nexora-invite-settings-card, .nexora-server-member-row, .nexora-admin-activity-card,
+  .nexora-account-card, .nexora-membership-trial-card, .nexora-membership-plan-grid,
+  .nexora-elevate-section, .nexora-voice-chat-panel, .nexora-dm-heading
+) {
+  background: var(--nx-surface) !important;
+  border-color: var(--nx-border) !important;
+  color: var(--nx-text) !important;
+}
+html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
+  outline-color: var(--nx-accent) !important;
+}
