@@ -476,6 +476,7 @@ export default function App() {
   const [editDisplayName, setEditDisplayName] = useState('')
   const [editAboutMe, setEditAboutMe] = useState('')
   const [editCustomStatus, setEditCustomStatus] = useState('')
+  const [editCustomStatusEmoji, setEditCustomStatusEmoji] = useState('')
   const [editFavoriteGames, setEditFavoriteGames] = useState('')
   const [editFeaturedGame, setEditFeaturedGame] = useState('')
   const [editFavoriteActivities, setEditFavoriteActivities] = useState('')
@@ -5060,6 +5061,7 @@ export default function App() {
     setEditDisplayName(profile?.display_name || '')
     setEditAboutMe(profile?.about_me || '')
     setEditCustomStatus(profile?.custom_status || '')
+    setEditCustomStatusEmoji(profile?.profile_showcase?.custom_status_emoji || '')
     setEditFavoriteGames((profile?.profile_showcase?.games || []).join(', '))
     setEditFeaturedGame(profile?.profile_showcase?.featured_game || '')
     setEditFavoriteActivities((profile?.profile_showcase?.activities || []).join(', '))
@@ -5155,6 +5157,7 @@ export default function App() {
         about_me: editAboutMe.trim(),
         custom_status: editCustomStatus.trim(),
         profile_showcase: {
+          custom_status_emoji: editCustomStatusEmoji,
           games: editFavoriteGames.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
           featured_game: editFeaturedGame,
           activities: editFavoriteActivities.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5),
@@ -5283,6 +5286,7 @@ export default function App() {
     setEditDisplayName(profile?.display_name || '')
     setEditAboutMe(profile?.about_me || '')
     setEditCustomStatus(profile?.custom_status || '')
+    setEditCustomStatusEmoji(profile?.profile_showcase?.custom_status_emoji || '')
     setEditFavoriteGames((profile?.profile_showcase?.games || []).join(', '))
     setEditFeaturedGame(profile?.profile_showcase?.featured_game || '')
     setEditFavoriteActivities((profile?.profile_showcase?.activities || []).join(', '))
@@ -6232,7 +6236,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 <button type="button" className="nexora-editor-cancel" onClick={() => setBannerAdjust({ x: 50, y: 50, zoom: 1 })} disabled={!bannerPreviewImage}>Reset position</button>
               </div>
               <label>DISPLAY NAME<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={32} required/></label>
-              <label>ABOUT ME<textarea value={editAboutMe} onChange={event => setEditAboutMe(event.target.value)} maxLength={190} rows={4} placeholder="Tell the community a little about yourself…"/></label>
+              <label className="nexora-profile-about-field">ABOUT ME<textarea value={editAboutMe} onChange={event => setEditAboutMe(event.target.value)} maxLength={190} rows={5} placeholder="Tell the community a little about yourself…"/><small>{editAboutMe.length}/190 characters · Line breaks are shown on your profile.</small></label>
               <section className="nexora-profile-showcase-editor">
                 <div className="nexora-decoration-picker-heading"><div><strong>Profile showcase</strong><small>Show people what you enjoy. Add up to five items in each list, separated by commas.</small></div><span>FREE</span></div>
                 <label>FAVORITE GAMES<input value={editFavoriteGames} onChange={event => { setEditFavoriteGames(event.target.value); const nextGames = event.target.value.split(',').map(game => game.trim()).filter(Boolean).slice(0, 5); if (editFeaturedGame && !nextGames.includes(editFeaturedGame)) setEditFeaturedGame('') }} maxLength={180} placeholder="Minecraft, Valorant, Roblox…"/></label>
@@ -6243,7 +6247,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   {editShowcaseOrder.map((section, index) => <div key={section}><span>{({ about: 'About Me', games: 'Favorite Games', activities: 'Favorite Activities' })[section]}</span><div><button type="button" onClick={() => moveShowcaseSection(section, -1)} disabled={index === 0} aria-label={`Move ${section} up`}>↑</button><button type="button" onClick={() => moveShowcaseSection(section, 1)} disabled={index === editShowcaseOrder.length - 1} aria-label={`Move ${section} down`}>↓</button></div></div>)}
                 </div>
               </section>
-              <label>CUSTOM STATUS<input value={editCustomStatus} onChange={event => setEditCustomStatus(event.target.value)} maxLength={60} placeholder="What are you up to?"/></label>
+              <section className="nexora-custom-status-editor"><div className="nexora-decoration-picker-heading"><div><strong>Custom status</strong><small>Add a short message and an optional emoji.</small></div><span>{editCustomStatus.length}/60</span></div><div className="nexora-custom-status-controls"><label>EMOJI<select value={editCustomStatusEmoji} onChange={event => setEditCustomStatusEmoji(event.target.value)} aria-label="Custom status emoji"><option value="">No emoji</option>{['🎮','🎧','🎵','🎨','💻','📚','☕','🔥','✨','🌙','🚀','💤','❤️','😊','🎯'].map(emoji => <option key={emoji} value={emoji}>{emoji}</option>)}</select></label><label>STATUS MESSAGE<input value={editCustomStatus} onChange={event => setEditCustomStatus(event.target.value)} maxLength={60} placeholder="What are you up to?"/></label></div></section>
               <section className="nexora-profile-editor-preview-section">
                 <div className="nexora-decoration-picker-heading"><div><strong>Full profile preview</strong><small>Everything updates here as you customize your profile.</small></div><span>LIVE</span></div>
                 <div className={`nexora-profile-card nexora-profile-editor-preview profile-theme-${editProfileTheme} profile-effect-${editProfileEffect} profile-background-${editProfileBackground}`} style={{ '--nexora-profile-accent': editProfileAccent }}>
@@ -6259,7 +6263,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                     <div className="nexora-profile-identity">
                       <h2>{editDisplayName || profile?.display_name || 'Your profile'}</h2>
                       <p className="nexora-profile-user-tag">{renderMemberBadge(session.user.id)}{userTagLabel(profile?.user_tag)} · Nexora member</p>
-                      {editCustomStatus.trim() && <p className="nexora-profile-editor-custom-status">{editCustomStatus}</p>}
+                      {editCustomStatus.trim() && <p className="nexora-profile-editor-custom-status">{editCustomStatusEmoji && <span className="nexora-custom-status-emoji">{editCustomStatusEmoji}</span>}{editCustomStatus}</p>}
                     </div>
                     <div className="nexora-profile-divider"/>
                     {editShowcaseOrder.map(section => {
@@ -7271,7 +7275,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </div>}
             {selectedProfile.custom_status && <div className="nexora-profile-section">
               <h3>CUSTOM STATUS</h3>
-              <p className="nexora-profile-about">{selectedProfile.custom_status}</p>
+              <p className="nexora-profile-about nexora-profile-custom-status">{selectedProfile.profile_showcase?.custom_status_emoji && <span className="nexora-custom-status-emoji">{selectedProfile.profile_showcase.custom_status_emoji}</span>}{selectedProfile.custom_status}</p>
             </div>}
             <div className="nexora-profile-section">
               <h3>STATUS</h3>
