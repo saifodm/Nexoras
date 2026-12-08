@@ -336,6 +336,25 @@ function SetupScreen() {
   </div></div>
 }
 
+const SERVER_TAG_GLYPHS = [
+  { value: 'nova', label: 'Nova' },
+  { value: 'crown', label: 'Crown' },
+  { value: 'aegis', label: 'Aegis' },
+  { value: 'surge', label: 'Surge' },
+  { value: 'orbit', label: 'Orbit' },
+]
+
+function ServerTagGlyph({ name = 'nova', size = 17 }) {
+  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }
+  return <svg className={`nexora-server-tag-glyph glyph-${name}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...common}>
+    {name === 'crown' ? <><path d="M4 17.5 2.8 7.2l5.1 4.1L12 4l4.1 7.3 5.1-4.1-1.2 10.3H4Z"/><path d="M5 20h14M7 17.5l.5 2.5m9-2.5-.5 2.5"/></> :
+      name === 'aegis' ? <><path d="M12 2.8 20 6v5.3c0 4.8-3.1 7.8-8 9.9-4.9-2.1-8-5.1-8-9.9V6l8-3.2Z"/><path d="m12 7 1.4 3 3.3.4-2.4 2.3.6 3.3-2.9-1.6-2.9 1.6.6-3.3-2.4-2.3 3.3-.4L12 7Z"/></> :
+      name === 'surge' ? <><path d="M13.5 2.8 5.8 13h5.1l-.5 8.2L18.2 11h-5.1l.4-8.2Z"/><path d="M3.5 6.2h2m13 11.6h2"/></> :
+      name === 'orbit' ? <><circle cx="12" cy="12" r="3.1"/><ellipse cx="12" cy="12" rx="10" ry="5.2" transform="rotate(-32 12 12)"/><path d="m18.7 5.4 1.1-1.1M4.2 18.6l-1 1"/></> :
+      <><path d="m12 2.7 2.3 6.9 6.9 2.4-6.9 2.3-2.3 7-2.4-7-6.9-2.3 6.9-2.4L12 2.7Z"/><path d="m19 2 .6 1.8 1.8.6-1.8.6L19 7l-.6-2-1.8-.6 1.8-.6L19 2Z"/></>}
+  </svg>
+}
+
 export default function App() {
   const [session, setSession] = useState(null)
   const platformFeatureFlags = useNexoraPlatformFlags(supabase, session?.user?.id)
@@ -531,7 +550,7 @@ export default function App() {
   const [elevateTransferDestinationId, setElevateTransferDestinationId] = useState('')
   const [communityServerTag, setCommunityServerTag] = useState(null)
   const [serverTagDraft, setServerTagDraft] = useState('')
-  const [serverTagIconDraft, setServerTagIconDraft] = useState('⭐')
+  const [serverTagIconDraft, setServerTagIconDraft] = useState('nova')
   const [serverTagPreview, setServerTagPreview] = useState(false)
   const [serverTagSaving, setServerTagSaving] = useState(false)
   const [bannerAdjust, setBannerAdjust] = useState({ x: 50, y: 50, zoom: 1 })
@@ -6006,7 +6025,7 @@ export default function App() {
     if (!activeCommunityId) { setCommunityServerTag(null); return }
     let cancelled = false
     supabase.from('communities').select('server_tag,server_tag_icon_url,is_public').eq('id', activeCommunityId).maybeSingle().then(({ data }) => {
-      if (!cancelled) { setCommunityServerTag(data || null); setServerTagDraft(data?.server_tag || ''); setServerTagIconDraft(['⭐', '👑', '🛡️', '⚡', '🎮'].includes(data?.server_tag_icon_url) ? data.server_tag_icon_url : '⭐') }
+      if (!cancelled) { setCommunityServerTag(data || null); setServerTagDraft(data?.server_tag || ''); setServerTagIconDraft(SERVER_TAG_GLYPHS.some(icon => icon.value === data?.server_tag_icon_url) ? data.server_tag_icon_url : 'nova') }
     })
     return () => { cancelled = true }
   }, [activeCommunityId])
@@ -6734,10 +6753,10 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 {elevateLevel >= 3 ? <form onSubmit={event => { event.preventDefault(); saveCommunityServerTag() }}>
                   <label className="nexora-server-tag-privacy"><span><strong>Public server</strong><small>Turn this off to show “Private Server” when someone clicks the tag.</small></span><input type="checkbox" checked={communityServerTag?.is_public !== false} onChange={async event => { const { error } = await supabase.rpc('nexora_set_community_publicity', { _community_id: activeCommunityId, _is_public: event.target.checked }); if (error) setNotice('Could not update server privacy: ' + error.message); else setCommunityServerTag(current => ({ ...(current || {}), is_public: event.target.checked })); }}/></label>
                   <label>FOUR-CHARACTER TAG<input value={serverTagDraft} onChange={event => setServerTagDraft(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0,4))} maxLength={4} minLength={4} placeholder="NEXO" required/></label>
-                  <div className="nexora-server-tag-icon-picker"><strong>CHOOSE A TAG ICON</strong><div role="group" aria-label="Server tag icon">{[{ value: '⭐', label: 'Star' }, { value: '👑', label: 'Crown' }, { value: '🛡️', label: 'Shield' }, { value: '⚡', label: 'Bolt' }, { value: '🎮', label: 'Gaming' }].map(icon => <button key={icon.value} type="button" className={serverTagIconDraft === icon.value ? 'active' : ''} aria-label={icon.label} aria-pressed={serverTagIconDraft === icon.value} onClick={() => setServerTagIconDraft(icon.value)}>{icon.value}<small>{icon.label}</small></button>)}</div></div>
-                  <div className="nexora-server-tag-preview"><span>{serverTagIconDraft || '⭐'} {serverTagDraft || 'TAG'}</span><strong>{profile?.display_name || 'Your name'}</strong></div>
+                  <div className="nexora-server-tag-icon-picker"><strong>CHOOSE YOUR NEXORA EMBLEM</strong><div role="group" aria-label="Server tag emblem">{SERVER_TAG_GLYPHS.map(icon => <button key={icon.value} type="button" className={serverTagIconDraft === icon.value ? 'active' : ''} aria-label={icon.label} aria-pressed={serverTagIconDraft === icon.value} onClick={() => setServerTagIconDraft(icon.value)}><span className={`nexora-server-tag-icon-art glyph-${icon.value}`}><ServerTagGlyph name={icon.value} size={25}/></span><small>{icon.label}</small></button>)}</div></div>
+                  <div className="nexora-server-tag-preview"><span><ServerTagGlyph name={serverTagIconDraft} size={16}/> {serverTagDraft || 'TAG'}</span><strong>{profile?.display_name || 'Your name'}</strong></div>
                   <div className="nexora-settings-footer"><span>Tags must be unique across Nexora.</span><button type="submit" disabled={serverTagSaving || serverTagDraft.length !== 4}>{serverTagSaving ? 'Saving…' : 'Save Server Tag'}</button></div>
-                  {communityServerTag?.server_tag && <button type="button" className="nexora-server-tag-remove" onClick={async () => { const { error } = await supabase.rpc('nexora_clear_community_server_tag', { _community_id: activeCommunityId }); if (error) setNotice(error.message); else { setCommunityServerTag(null); setServerTagDraft(''); setServerTagIconDraft('⭐'); setNotice('Server tag removed.') } }}>Remove tag</button>}
+                  {communityServerTag?.server_tag && <button type="button" className="nexora-server-tag-remove" onClick={async () => { const { error } = await supabase.rpc('nexora_clear_community_server_tag', { _community_id: activeCommunityId }); if (error) setNotice(error.message); else { setCommunityServerTag(null); setServerTagDraft(''); setServerTagIconDraft('nova'); setNotice('Server tag removed.') } }}>Remove tag</button>}
                 </form> : <div className="nexora-server-tag-locked"><strong>Reach Level 3 to unlock Server Tags</strong><p>Your server needs 14 active boosts.</p><button type="button" onClick={() => setMainView('elevate')}>View Elevate progress</button></div>}
               </section>
             </> : serverSettingsTab === 'channels' ? <>
@@ -6839,7 +6858,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   const canManage = (activeCommunity?.owner_id === session.user.id || userRole === 'owner') && !isOwner && member.id !== session.user.id
                   return <div className="nexora-server-member-row" key={member.id}>
                     <button type="button" className="nexora-member-profile-trigger nexora-server-member-avatar" onClick={event => openMemberProfilePreview(member, event, true)} onContextMenu={event => openMemberContextMenu(member, event, true)} title={`View ${member.display_name || 'member'}'s profile · right-click for actions`}><Avatar name={member.display_name} url={member.avatar_url}/><i className={isOnline ? 'online' : ''}/></button>
-                    <div className="nexora-server-member-info"><strong>{communityServerTag?.server_tag && <button type="button" className="nexora-member-server-tag" onClick={() => setServerTagPreview(true)} title={activeCommunity?.name || 'Server tag'}>{communityServerTag.server_tag_icon_url || '⭐'} {communityServerTag.server_tag}</button>} {member.display_name || 'Nexora user'} {member.id === session.user.id ? <small>(You)</small> : null}</strong><span>{userTagLabel(member.user_tag)}</span></div>
+                    <div className="nexora-server-member-info"><strong>{communityServerTag?.server_tag && <button type="button" className="nexora-member-server-tag" onClick={() => setServerTagPreview(true)} title={activeCommunity?.name || 'Server tag'}><ServerTagGlyph name={SERVER_TAG_GLYPHS.some(icon => icon.value === communityServerTag.server_tag_icon_url) ? communityServerTag.server_tag_icon_url : 'nova'} size={13}/> {communityServerTag.server_tag}</button>} {member.display_name || 'Nexora user'} {member.id === session.user.id ? <small>(You)</small> : null}</strong><span>{userTagLabel(member.user_tag)}</span></div>
                     <span className={`nexora-server-member-status ${isOnline ? 'online' : ''}`}>{isOnline ? 'Online' : 'Offline'}</span>
                     {isOwner ? <span className="nexora-server-owner-pill"><Crown size={13}/> Owner</span> : <span className="nexora-server-member-pill">Member</span>}
                     {canManage && <div className="nexora-server-member-actions"><button type="button" onClick={() => moderateCommunityMember(member.id, 'kick')} title={`Kick ${member.display_name || 'member'}`}>Kick</button><button type="button" className="ban" onClick={() => moderateCommunityMember(member.id, 'ban')} title={`Ban ${member.display_name || 'member'}`}>Ban</button></div>}
