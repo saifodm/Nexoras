@@ -4,6 +4,7 @@
 
 drop policy if exists "Members can add assets; admins can add animated emojis" on public.community_assets;
 drop policy if exists "Community members can add custom assets" on public.community_assets;
+drop policy if exists "Server managers can add community assets" on public.community_assets;
 create policy "Server managers can add community assets"
   on public.community_assets for insert to authenticated
   with check (
@@ -42,6 +43,7 @@ create policy "Server managers can add community assets"
 
 drop policy if exists "Members upload assets; admins upload animated emojis" on storage.objects;
 drop policy if exists "Community members can upload community assets" on storage.objects;
+drop policy if exists "Server managers can upload community assets" on storage.objects;
 create policy "Server managers can upload community assets"
   on storage.objects for insert to authenticated
   with check (
