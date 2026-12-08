@@ -22,7 +22,6 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
   const [command, setCommand] = useState('')
   const [error, setError] = useState('')
   const [audioEnabled, setAudioEnabled] = useState(false)
-  const [elapsed, setElapsed] = useState(0)
   const audioRef = useRef(null)
   const channelRef = useRef(null)
   const stateRef = useRef(EMPTY_STATE)
@@ -43,7 +42,6 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
       audio.pause()
       audio.removeAttribute('src')
       audio.load()
-      setElapsed(0)
       return
     }
     const offset = getPlaybackOffset(safe)
@@ -54,7 +52,6 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
     } else {
       audio.pause()
     }
-    setElapsed(offset)
   }, [])
 
   const publishState = useCallback(async (next) => {
@@ -112,7 +109,6 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
     audio.preload = 'auto'
     audio.volume = 0.72
     audioRef.current = audio
-    const updateTime = () => setElapsed(audio.currentTime || 0)
     const handleMetadata = () => {
       const current = stateRef.current
       if (current.current) {
@@ -133,12 +129,10 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
         offset: 0
       })
     }
-    audio.addEventListener('timeupdate', updateTime)
     audio.addEventListener('loadedmetadata', handleMetadata)
     audio.addEventListener('ended', handleEnded)
     return () => {
       audio.pause()
-      audio.removeEventListener('timeupdate', updateTime)
       audio.removeEventListener('loadedmetadata', handleMetadata)
       audio.removeEventListener('ended', handleEnded)
       audio.removeAttribute('src')
