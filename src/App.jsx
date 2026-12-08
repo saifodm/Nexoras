@@ -1046,21 +1046,47 @@ export default function App() {
     return () => { cancelled = true; supabase.removeChannel(subscription) }
   }, [session?.user?.id, activeCommunityId, homeMode])
 
+  async function refreshCommunityBots(communityId = activeCommunityId) {
+    if (!communityId) return
+    const { data, error } = await supabase
+      .from('community_bots')
+      .select('id, community_id, bot_key, installed_at, nexora_bot_catalog(bot_key, name, description, avatar_style, commands)')
+      .eq('community_id', communityId)
+      .order('installed_at', { ascending: true })
+    if (error) {
+      setNotice(`Could not refresh server bots: ${error.message}`)
+      return
+    }
+    setCommunityBots((data || []).map(row => ({ ...row, ...(row.nexora_bot_catalog || {}) })))
+  }
+
   async function installCommunityBot(botKey) {
     if (!activeCommunityId || botInstallBusy) return
     setBotInstallBusy(botKey)
-    const { error } = await supabase.rpc('nexora_install_server_bot', { _community_id: activeCommunityId, _bot_key: botKey })
+    const communityId = activeCommunityId
+    const { error } = await supabase.rpc('nexora_install_server_bot', { _community_id: communityId, _bot_key: botKey })
+    if (error) {
+      setBotInstallBusy('')
+      setNotice(`Could not add bot: ${error.message}`)
+      return
+    }
+    await refreshCommunityBots(communityId)
     setBotInstallBusy('')
-    if (error) { setNotice(`Could not add bot: ${error.message}`); return }
     setNotice('Bot added to this server.')
   }
 
   async function uninstallCommunityBot(botKey) {
     if (!activeCommunityId || botInstallBusy) return
     setBotInstallBusy(botKey)
-    const { error } = await supabase.rpc('nexora_uninstall_server_bot', { _community_id: activeCommunityId, _bot_key: botKey })
+    const communityId = activeCommunityId
+    const { error } = await supabase.rpc('nexora_uninstall_server_bot', { _community_id: communityId, _bot_key: botKey })
+    if (error) {
+      setBotInstallBusy('')
+      setNotice(`Could not remove bot: ${error.message}`)
+      return
+    }
+    await refreshCommunityBots(communityId)
     setBotInstallBusy('')
-    if (error) { setNotice(`Could not remove bot: ${error.message}`); return }
     setSelectedBotProfile(current => current?.bot_key === botKey ? null : current)
     setNotice('Bot removed from this server.')
   }
