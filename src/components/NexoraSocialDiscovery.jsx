@@ -31,7 +31,7 @@ export default function NexoraSocialDiscovery({
     const [communityResult, profileResult, ownResult, mineResult] = await Promise.all([
       supabase.rpc('nexora_get_discoverable_communities'),
       supabase.from('nexora_discovery_profiles').select('user_id,interests').eq('discoverable', true).limit(200),
-      supabase.from('communities').select('id,name,description,icon_url,is_discoverable,discovery_tags').eq('owner_id', userId).order('created_at', { ascending: false }).limit(100),
+      supabase.from('communities').select('id,name,description,icon_url,is_discoverable,discovery_tags,discovery_category').eq('owner_id', userId).order('created_at', { ascending: false }).limit(100),
       supabase.from('nexora_discovery_profiles').select('discoverable,interests').eq('user_id', userId).maybeSingle()
     ])
     if (communityResult.error) onNotice('Could not load discoverable communities: ' + communityResult.error.message)
@@ -87,7 +87,7 @@ export default function NexoraSocialDiscovery({
   async function toggleCommunityDiscovery(community) {
     const nextEnabled = !community.is_discoverable
     const tags = cleanTags(communityTags[community.id] || (community.discovery_tags || []).join(', '))
-    const { data, error } = await supabase.rpc('nexora_set_community_discoverability', { _community_id: community.id, _enabled: nextEnabled, _tags: tags })
+    const { data, error } = await supabase.rpc('nexora_set_community_discoverability_v2', { _community_id: community.id, _enabled: nextEnabled, _tags: tags, _category: community.discovery_category || 'Other' })
     if (error || data !== true) { onNotice('Could not update community discovery: ' + (error?.message || 'The database did not confirm the change.')); return }
     setOwnedCommunities(current => current.map(item => item.id === community.id ? { ...item, is_discoverable: nextEnabled, discovery_tags: tags } : item))
     onNotice(nextEnabled ? 'Your community is now discoverable.' : 'Your community was removed from discovery.')
@@ -149,7 +149,7 @@ export default function NexoraSocialDiscovery({
       <div className="nexora-discovery-privacy-note"><Lock size={16}/><span>Discovery is opt-in. You can hide your profile at any time. Blocking and friend-request protections still apply.</span></div>
       <section className="nexora-discovery-owned">
         <div className="nexora-discovery-section-heading"><div><h2>Your communities</h2><p>Community owners can choose which communities appear in public discovery.</p></div></div>
-        {ownedCommunities.map(community => <article key={community.id}><div><strong>{community.name}</strong><small>{community.is_discoverable ? 'Listed publicly in discovery' : 'Not listed'}</small><input value={communityTags[community.id] || ''} onChange={event => setCommunityTags(current => ({ ...current, [community.id]: event.target.value }))} placeholder="Tags: gaming, art, music"/></div><button type="button" onClick={() => toggleCommunityDiscovery(community)}>{community.is_discoverable ? 'Remove from discovery' : 'Make discoverable'}</button></article>)}
+        {ownedCommunities.map(community => <article key={community.id}><div><strong>{community.name}</strong><small>{community.is_discoverable ? 'Listed publicly in discovery' : 'Not listed'}</small><input value={communityTags[community.id] || ''} onChange={event => setCommunityTags(current => ({ ...current, [community.id]: event.target.value }))} placeholder="Tags: gaming, art, music"/><select value={community.discovery_category || 'Other'} onChange={event => setOwnedCommunities(current => current.map(item => item.id === community.id ? { ...item, discovery_category: event.target.value } : item))}>{['Gaming', 'Art & Design', 'Music', 'Technology', 'Education', 'Community', 'Entertainment', 'Other'].map(value => <option key={value} value={value}>{value}</option>)}</select></div><button type="button" onClick={() => toggleCommunityDiscovery(community)}>{community.is_discoverable ? 'Remove from discovery' : 'Make discoverable'}</button></article>)}
         {!ownedCommunities.length && <p className="nexora-discovery-muted">You do not own any communities yet.</p>}
       </section>
     </>}
