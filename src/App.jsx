@@ -9,6 +9,7 @@ import {
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import FormattedMessage from './components/FormattedMessage'
 import ScreenSharePanel from './components/ScreenSharePanel'
+import VoiceMusicBot from './components/VoiceMusicBot'
 import FormattedComposerInput from './components/FormattedComposerInput'
 import { extractCommunityAssetArchive } from './utils/communityAssetArchive'
 import ChannelSettingsModal from './components/ChannelSettingsModal'
@@ -6651,6 +6652,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" className="disconnect-control" title="Disconnect" onClick={leaveVoiceRoom}><PhoneOff size={19}/></button>
             </div>}
           </div>
+          <VoiceMusicBot supabase={supabase} roomId={activeVoiceChannelId} userId={session?.user?.id} isJoined={joinedVoiceChannelId === activeVoiceChannelId} voiceConnected={voicePresenceStatus === 'connected'} deafened={voiceDeafened}/>
           <aside className="nexora-voice-chat-panel">
             <div className="nexora-voice-chat-heading">
               <div><MessageSquare size={17}/><strong>Room Chat</strong></div>
