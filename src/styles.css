@@ -9595,3 +9595,11 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
 .nexora-profile-tag-private-view .nexora-server-tag-server-icon{margin-bottom:13px}
 .nexora-profile-tag-private-view h3{margin:0 0 9px}
 .nexora-profile-tag-private-view .nexora-server-tag-code{display:inline-flex;align-items:center;gap:5px}
+
+/* Make server-tag settings controls explicit and reliably interactive */
+.nexora-server-tag-settings .nexora-server-tag-privacy{display:flex!important;flex-direction:row!important;align-items:center;gap:14px;cursor:pointer}
+.nexora-server-tag-settings .nexora-server-tag-privacy input[type="checkbox"]{appearance:auto;-webkit-appearance:checkbox;display:block;flex:0 0 20px;width:20px;height:20px;min-width:20px;margin:0;padding:0;border:0;border-radius:0;background:transparent;accent-color:#9271c6;cursor:pointer}
+.nexora-server-tag-settings .nexora-server-tag-privacy input[type="checkbox"]:disabled{cursor:wait;opacity:.6}
+.nexora-server-tag-settings .nexora-server-tag-code-field{display:flex;flex-direction:column;gap:8px;cursor:text}
+.nexora-server-tag-settings .nexora-server-tag-code-field input{display:block;width:100%;min-height:42px;box-sizing:border-box;padding:11px 13px;border:1px solid #665080;border-radius:8px;background:#171321;color:#fff;font-size:15px;font-weight:800;letter-spacing:3px;cursor:text;pointer-events:auto;user-select:text}
+.nexora-server-tag-settings .nexora-server-tag-code-field input:focus{outline:2px solid #9271c6;outline-offset:2px;border-color:#b89be5}

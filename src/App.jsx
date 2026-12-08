@@ -558,6 +558,7 @@ export default function App() {
   const [serverTagPreview, setServerTagPreview] = useState(false)
   const [profileServerTagPreview, setProfileServerTagPreview] = useState(null)
   const [serverTagSaving, setServerTagSaving] = useState(false)
+  const [serverTagPrivacySaving, setServerTagPrivacySaving] = useState(false)
   const [bannerAdjust, setBannerAdjust] = useState({ x: 50, y: 50, zoom: 1 })
   const [bannerDraftFile, setBannerDraftFile] = useState(null)
   const [bannerDraftUrl, setBannerDraftUrl] = useState('')
@@ -3357,13 +3358,30 @@ export default function App() {
     setCommunities(current => current.some(item => item.id === joined.id) ? current : [...current, joined])
     setActiveCommunityId(joined.id); setHomeMode(false); setMainView('channels'); setServerTagPreview(false); setNotice('You joined ' + joined.name + '.')
   }
+  async function updateCommunityServerPrivacy(nextIsPublic) {
+    if (!activeCommunityId || !isCommunityOwnerOrGlobalOwner || serverTagPrivacySaving) return
+    const previousIsPublic = communityServerTag?.is_public !== false
+    setCommunityServerTag(current => ({ ...(current || {}), is_public: nextIsPublic }))
+    setServerTagPrivacySaving(true)
+    const { error } = await supabase.rpc('nexora_set_community_publicity', { _community_id: activeCommunityId, _is_public: nextIsPublic })
+    setServerTagPrivacySaving(false)
+    if (error) {
+      setCommunityServerTag(current => ({ ...(current || {}), is_public: previousIsPublic }))
+      setNotice('Could not update server privacy: ' + error.message)
+      return
+    }
+    setNotice(nextIsPublic ? 'Server is now public.' : 'Server is now private. Its tag preview will show Private Server.')
+  }
+
   async function saveCommunityServerTag() {
     if (!activeCommunityId || !isCommunityOwnerOrGlobalOwner || serverTagSaving) return
+    const normalizedTag = serverTagDraft.toUpperCase().replace(/[^A-Z0-9]/g, '')
+    if (normalizedTag.length !== 4) { setNotice('Enter exactly four letters or numbers for your server tag.'); return }
     setServerTagSaving(true)
-    const { error } = await supabase.rpc('nexora_set_community_server_tag', { _community_id: activeCommunityId, _tag: serverTagDraft, _icon_url: serverTagIconDraft })
+    const { error } = await supabase.rpc('nexora_set_community_server_tag', { _community_id: activeCommunityId, _tag: normalizedTag, _icon_url: serverTagIconDraft })
     setServerTagSaving(false)
     if (error) { setNotice('Could not save server tag: ' + error.message); return }
-    setCommunityServerTag({ server_tag: serverTagDraft.toUpperCase(), server_tag_icon_url: serverTagIconDraft })
+    setCommunityServerTag(current => ({ ...(current || {}), server_tag: normalizedTag, server_tag_icon_url: serverTagIconDraft }))
     setNotice('Server tag saved.')
   }
   async function refreshElevateBoosts() {
@@ -6852,8 +6870,8 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <section className="nexora-server-tag-settings">
                 <div className="nexora-server-tag-level"><strong>LEVEL {elevateLevel}</strong><span>{elevateBoostCount}/14 boosts</span></div>
                 {elevateLevel >= 3 ? <form onSubmit={event => { event.preventDefault(); saveCommunityServerTag() }}>
-                  <label className="nexora-server-tag-privacy"><span><strong>Public server</strong><small>Turn this off to show “Private Server” when someone clicks the tag.</small></span><input type="checkbox" checked={communityServerTag?.is_public !== false} onChange={async event => { const { error } = await supabase.rpc('nexora_set_community_publicity', { _community_id: activeCommunityId, _is_public: event.target.checked }); if (error) setNotice('Could not update server privacy: ' + error.message); else setCommunityServerTag(current => ({ ...(current || {}), is_public: event.target.checked })); }}/></label>
-                  <label>FOUR-CHARACTER TAG<input value={serverTagDraft} onChange={event => setServerTagDraft(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0,4))} maxLength={4} minLength={4} placeholder="NEXO" required/></label>
+                  <label className="nexora-server-tag-privacy" htmlFor="nexora-server-public-toggle"><span><strong>Public server</strong><small>Turn this off to show “Private Server” when someone clicks the tag.</small>{serverTagPrivacySaving && <small>Updating privacy…</small>}</span><input id="nexora-server-public-toggle" type="checkbox" checked={communityServerTag?.is_public !== false} disabled={serverTagPrivacySaving} onChange={event => updateCommunityServerPrivacy(event.target.checked)}/></label>
+                  <label className="nexora-server-tag-code-field" htmlFor="nexora-server-tag-code">FOUR-CHARACTER TAG<input id="nexora-server-tag-code" type="text" inputMode="text" autoComplete="off" spellCheck={false} value={serverTagDraft} onChange={event => setServerTagDraft(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0,4))} maxLength={4} minLength={4} placeholder="NEXO" required/></label>
                   <div className="nexora-server-tag-icon-picker"><strong>CHOOSE YOUR NEXORA EMBLEM</strong><div role="group" aria-label="Server tag emblem">{SERVER_TAG_GLYPHS.map(icon => <button key={icon.value} type="button" className={serverTagIconDraft === icon.value ? 'active' : ''} aria-label={icon.label} aria-pressed={serverTagIconDraft === icon.value} onClick={() => setServerTagIconDraft(icon.value)}><span className={`nexora-server-tag-icon-art glyph-${icon.value}`}><ServerTagGlyph name={icon.value} size={25}/></span><small>{icon.label}</small></button>)}</div></div>
                   <div className="nexora-server-tag-preview"><span><ServerTagGlyph name={serverTagIconDraft} size={16}/> {serverTagDraft || 'TAG'}</span><strong>{profile?.display_name || 'Your name'}</strong></div>
                   <div className="nexora-settings-footer"><span>Tags must be unique across Nexora.</span><button type="submit" disabled={serverTagSaving || serverTagDraft.length !== 4}>{serverTagSaving ? 'Saving…' : 'Save Server Tag'}</button></div>
