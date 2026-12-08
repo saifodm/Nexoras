@@ -125,9 +125,12 @@ export default function NexoraSocialDiscovery({
             <span className="nexora-discovery-community-icon">{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'N').slice(0,1).toUpperCase()}</span>
             <span className="nexora-discovery-public"><Globe2 size={12}/> PUBLIC</span>{community.featured && <span className="nexora-discovery-featured"><Sparkles size={11}/> FEATURED</span>}
           </div>
-          <div className="nexora-discovery-community-copy"><div className="nexora-discovery-community-meta"><span>{community.discovery_category || 'Community'}</span><small>{Number(community.member_count || 0).toLocaleString()} members</small></div><h3>{community.name}</h3><p>{community.description || 'A Nexora community.'}</p>
-            <div className="nexora-discovery-tags">{(community.discovery_tags || []).map(tag => <span key={tag}>#{tag}</span>)}</div>
-            <button type="button" disabled={alreadyJoined || joiningId === community.id} onClick={() => joinCommunity(community)}>{alreadyJoined ? <><Check size={15}/> Joined</> : joiningId === community.id ? 'Joining…' : <>Join community <ArrowRight size={15}/></>}</button>
+          <div className="nexora-discovery-community-copy">
+            <div className="nexora-discovery-community-title-row"><h3>{community.name}</h3>{community.featured && <span className="nexora-discovery-community-level"><Sparkles size={11}/> FEATURED</span>}</div>
+            <div className="nexora-discovery-community-stats"><span><Users size={13}/>{Number(community.member_count || 0).toLocaleString()} Members</span><span>Est. {community.created_at ? new Date(community.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : 'Recently'}</span></div>
+            <p>{community.description || 'A Nexora community.'}</p>
+            <div className="nexora-discovery-community-details"><span>{community.discovery_category || 'Community'}</span>{(community.discovery_tags || []).slice(0, 4).map(tag => <span key={tag}>#{tag}</span>)}</div>
+            <button type="button" disabled={alreadyJoined || joiningId === community.id} onClick={() => joinCommunity(community)}>{alreadyJoined ? <><Check size={15}/> Go to Server</> : joiningId === community.id ? 'Joining…' : <>Go to Server <ArrowRight size={15}/></>}</button>
           </div>
         </article>
       })}{!filteredCommunities.length && <div className="nexora-discovery-empty"><Compass size={24}/><strong>No communities found</strong><span>Try another search, or check back as more communities become discoverable.</span></div>}</div>
