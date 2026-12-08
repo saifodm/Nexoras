@@ -6740,7 +6740,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   {communityServerTag?.server_tag && <button type="button" className="nexora-server-tag-remove" onClick={async () => { const { error } = await supabase.rpc('nexora_clear_community_server_tag', { _community_id: activeCommunityId }); if (error) setNotice(error.message); else { setCommunityServerTag(null); setServerTagDraft(''); setServerTagIconDraft(''); setNotice('Server tag removed.') } }}>Remove tag</button>}
                 </form> : <div className="nexora-server-tag-locked"><strong>Reach Level 3 to unlock Server Tags</strong><p>Your server needs 14 active boosts.</p><button type="button" onClick={() => setMainView('elevate')}>View Elevate progress</button></div>}
               </section>
-            </> : {serverSettingsTab === 'channels' ? <>
+            </> : serverSettingsTab === 'channels' ? <>
             <div className="nexora-settings-heading"><span>SERVER SETTINGS</span><h1>Channels</h1><p>Create, organize, and edit this community's text channels and voice rooms.</p></div>
             <form className="nexora-channel-settings-create" onSubmit={createChannel}>
               <input value={newChannel} onChange={event => setNewChannel(event.target.value)} placeholder="New channel name" maxLength={40} required />
