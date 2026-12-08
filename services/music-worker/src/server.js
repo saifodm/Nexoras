@@ -135,10 +135,12 @@ async function publishState(room) {
   })
 }
 
-function stopAudio(room) {
+function stopAudio(room, reason = 'requested') {
   if (room.ffmpeg) {
-    room.ffmpeg.stdout?.removeAllListeners()
-    room.ffmpeg.kill('SIGKILL')
+    const process = room.ffmpeg
+    log('Stopping FFmpeg', room.id, { pid: process.pid, reason })
+    process.stdout?.removeAllListeners()
+    process.kill('SIGKILL')
     room.ffmpeg = null
   }
   room.audioBuffer = Buffer.alloc(0)
@@ -169,25 +171,39 @@ function feedAudio(room, chunk) {
 }
 
 function playTrack(room, track) {
-  stopAudio(room)
+  stopAudio(room, 'replaced-by-next-track')
   const args = [
     '-nostdin', '-hide_banner', '-loglevel', 'error',
     '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
     '-i', track.url, '-vn', '-f', 's16le', '-acodec', 'pcm_s16le',
     '-ar', '48000', '-ac', '2', 'pipe:1'
   ]
+  const startedAt = Date.now()
+  let audioBytes = 0
   const process = spawn(ffmpegPath, args, { stdio: ['ignore', 'pipe', 'pipe'] })
   room.ffmpeg = process
-  process.stdout.on('data', chunk => feedAudio(room, chunk))
+  log('FFmpeg started', room.id, { pid: process.pid, title: track.title, provider: track.provider })
+  process.stdout.on('data', chunk => {
+    audioBytes += chunk.length
+    feedAudio(room, chunk)
+  })
   process.stderr.on('data', chunk => {
     const message = chunk.toString().trim()
-    if (message) log('FFmpeg', room.id, message.slice(0, 400))
+    if (message) log('FFmpeg stderr', room.id, message.slice(0, 1000))
   })
-  process.on('error', error => log('FFmpeg process error', room.id, error.message))
-  process.on('close', code => {
-    if (room.ffmpeg !== process) return
+  process.on('error', error => log('FFmpeg process error', room.id, { pid: process.pid, message: error.message }))
+  process.on('close', (code, signal) => {
+    const wasCurrentProcess = room.ffmpeg === process
+    log('FFmpeg closed', room.id, {
+      pid: process.pid,
+      code,
+      signal,
+      audioBytes,
+      durationMs: Date.now() - startedAt,
+      wasCurrentProcess
+    })
+    if (!wasCurrentProcess) return
     room.ffmpeg = null
-    if (code !== 0) log('FFmpeg exited', room.id, code)
     advanceQueue(room).catch(error => log('Queue advance failed', room.id, error.message))
   })
 }
@@ -247,11 +263,11 @@ async function executeCommand(room, payload) {
       roomStates.set(room.id, { ...state, status: 'playing' })
     }
   } else if (action === '/skip') {
-    stopAudio(room)
+    stopAudio(room, 'skip-command')
     await advanceQueue(room)
     return
   } else if (action === '/stop') {
-    stopAudio(room)
+    stopAudio(room, 'stop-command')
     roomStates.set(room.id, idleState())
   } else if (action === '/queue') {
     // The current state broadcast is the queue response shown by the voice panel.
@@ -296,7 +312,7 @@ async function syncRoomPresence(room) {
       for (const id of [...room.peers.keys()]) closePeer(room, id)
       if (room.botTracked) {
         room.botTracked = false
-        stopAudio(room)
+        stopAudio(room, 'last-human-left')
         roomStates.delete(room.id)
         await room.channel.untrack()
         log('Left idle voice room', room.id)
@@ -337,7 +353,7 @@ async function joinRoom(roomId, communityId) {
 async function leaveRoom(roomId) {
   const room = rooms.get(roomId)
   if (!room) return
-  stopAudio(room)
+  stopAudio(room, 'room-removed')
   for (const id of [...room.peers.keys()]) closePeer(room, id)
   try { await supabase.removeChannel(room.channel) } catch {}
   rooms.delete(roomId)
