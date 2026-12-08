@@ -147,16 +147,20 @@ function stopAudio(room, reason = 'requested') {
     room.ffmpeg = null
     room.ffmpegController = null
   }
+  if (room.audioTimer) clearInterval(room.audioTimer)
+  room.audioTimer = null
+  room.audioFinished = false
   room.audioBuffer = Buffer.alloc(0)
 }
 
-function feedAudio(room, chunk) {
-  room.audioBuffer = Buffer.concat([room.audioBuffer, chunk])
-  const frameBytes = 480 * 2 * 2
-  while (room.audioBuffer.length >= frameBytes) {
-    const frame = room.audioBuffer.subarray(0, frameBytes)
-    room.audioBuffer = room.audioBuffer.subarray(frameBytes)
-    const samples = new Int16Array(frameBytes / 2)
+const AUDIO_FRAME_BYTES = 480 * 2 * 2
+const AUDIO_FRAME_INTERVAL_MS = 10
+
+function sendNextAudioFrame(room) {
+  if (room.audioBuffer.length >= AUDIO_FRAME_BYTES) {
+    const frame = room.audioBuffer.subarray(0, AUDIO_FRAME_BYTES)
+    room.audioBuffer = room.audioBuffer.subarray(AUDIO_FRAME_BYTES)
+    const samples = new Int16Array(AUDIO_FRAME_BYTES / 2)
     for (let i = 0; i < samples.length; i++) samples[i] = frame.readInt16LE(i * 2)
     for (const peer of room.peers.values()) {
       try {
@@ -171,6 +175,26 @@ function feedAudio(room, chunk) {
         log('Audio frame error', room.id, error.message)
       }
     }
+    return
+  }
+
+  if (room.audioFinished) {
+    if (room.audioTimer) clearInterval(room.audioTimer)
+    room.audioTimer = null
+    room.audioFinished = false
+    room.audioBuffer = Buffer.alloc(0)
+    log('Audio playback frames drained', room.id)
+    advanceQueue(room).catch(error => log('Queue advance failed', room.id, error.message))
+  }
+}
+
+function feedAudio(room, chunk) {
+  room.audioBuffer = Buffer.concat([room.audioBuffer, chunk])
+  if (!room.audioTimer) {
+    room.audioTimer = setInterval(
+      () => sendNextAudioFrame(room),
+      AUDIO_FRAME_INTERVAL_MS
+    )
   }
 }
 
@@ -213,7 +237,8 @@ function playTrack(room, track) {
     if (!wasCurrentProcess) return
     room.ffmpeg = null
     room.ffmpegController = null
-    advanceQueue(room).catch(error => log('Queue advance failed', room.id, error.message))
+    room.audioFinished = true
+    if (!room.audioTimer) sendNextAudioFrame(room)
   })
 
   ;(async () => {
@@ -363,7 +388,7 @@ async function joinRoom(roomId, communityId) {
   const channel = supabase.channel('nexora-voice:' + roomId, {
     config: { private: true, presence: { key: BOT_USER_ID }, broadcast: { self: false } }
   })
-  const room = { id: roomId, communityId, channel, peers: new Map(), ffmpeg: null, audioBuffer: Buffer.alloc(0), botTracked: false, presenceSyncRunning: false }
+  const room = { id: roomId, communityId, channel, peers: new Map(), ffmpeg: null, ffmpegController: null, audioBuffer: Buffer.alloc(0), audioTimer: null, audioFinished: false, botTracked: false, presenceSyncRunning: false }
   rooms.set(roomId, room)
   channel.on('broadcast', { event: 'webrtc-signal' }, ({ payload }) => handleSignal(room, payload))
   channel.on('broadcast', { event: 'music-command' }, ({ payload }) => {
