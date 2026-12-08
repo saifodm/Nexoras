@@ -4,7 +4,7 @@ import { Music2, Play, Pause, SkipForward, Square, ListMusic, Radio, AlertCircle
 const EMPTY_STATE = { current: null, queue: [], status: 'idle', offset: 0 }
 const COMMANDS = new Set(['/play', '/pause', '/resume', '/skip', '/stop', '/queue'])
 
-export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voiceConnected }) {
+export default function VoiceMusicBot({ supabase, roomId, communityId, userId, isJoined, voiceConnected }) {
   const [musicState, setMusicState] = useState(EMPTY_STATE)
   const [command, setCommand] = useState('')
   const [error, setError] = useState('')
@@ -77,7 +77,7 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
     const { error: sendError } = await channelRef.current.send({
       type: 'broadcast',
       event: 'music-command',
-      payload: { room_id: roomId, user_id: userId, command: value }
+      payload: { room_id: roomId, community_id: communityId, user_id: userId, command: value }
     })
     if (sendError) setError('Music command failed: ' + sendError.message)
     else setError('')
