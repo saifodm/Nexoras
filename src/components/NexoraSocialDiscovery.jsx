@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Compass, Users, Search, RefreshCw, UserPlus, Check, Globe2, Lock, Sparkles, Gamepad2, ArrowRight, ShieldCheck } from 'lucide-react'
+import { Compass, Users, Search, RefreshCw, UserPlus, Check, Globe2, Lock, Sparkles, Gamepad2, ArrowRight, ShieldCheck, X, CalendarDays } from 'lucide-react'
 
 const cleanTags = value => [...new Set(String(value || '').split(',').map(tag => tag.trim().replace(/^#/, '').slice(0, 30)).filter(Boolean))].slice(0, 10)
 
@@ -25,6 +25,7 @@ export default function NexoraSocialDiscovery({
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [joiningId, setJoiningId] = useState('')
+  const [previewCommunity, setPreviewCommunity] = useState(null)
 
   async function loadDiscovery() {
     setLoading(true)
@@ -120,7 +121,7 @@ export default function NexoraSocialDiscovery({
       <div className="nexora-discovery-filters"><div>{['all', ...categories].map(item => <button type="button" key={item} className={category === item ? 'active' : ''} onClick={() => setCategory(item)}>{item === 'all' ? 'All communities' : item}</button>)}</div><select aria-label="Sort communities" value={sort} onChange={event => setSort(event.target.value)}><option value="featured">Featured</option><option value="members">Most members</option><option value="newest">Newest</option></select></div>
       <div className="nexora-discovery-community-grid">{filteredCommunities.map(community => {
         const alreadyJoined = joinedIds.has(community.id)
-        return <article className="nexora-discovery-community-card" key={community.id}>
+        return <article className="nexora-discovery-community-card" key={community.id} role="button" tabIndex={0} aria-label={`Preview ${community.name}`} onClick={() => setPreviewCommunity(community)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setPreviewCommunity(community) } }}>
           <div className="nexora-discovery-community-banner" style={community.banner_url ? { backgroundImage: 'url("' + community.banner_url + '")' } : undefined}>
             <span className="nexora-discovery-community-icon">{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'N').slice(0,1).toUpperCase()}</span>
             <span className="nexora-discovery-public"><Globe2 size={12}/> PUBLIC</span>{community.featured && <span className="nexora-discovery-featured"><Sparkles size={11}/> FEATURED</span>}
@@ -130,10 +131,25 @@ export default function NexoraSocialDiscovery({
             <div className="nexora-discovery-community-stats"><span><Users size={13}/>{Number(community.member_count || 0).toLocaleString()} Members</span><span>Est. {community.created_at ? new Date(community.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : 'Recently'}</span></div>
             <p>{community.description || 'A Nexora community.'}</p>
             <div className="nexora-discovery-community-details"><span>{community.discovery_category || 'Community'}</span>{(community.discovery_tags || []).slice(0, 4).map(tag => <span key={tag}>#{tag}</span>)}</div>
-            <button type="button" disabled={alreadyJoined || joiningId === community.id} onClick={() => joinCommunity(community)}>{alreadyJoined ? <><Check size={15}/> Go to Server</> : joiningId === community.id ? 'Joining…' : <>Go to Server <ArrowRight size={15}/></>}</button>
+            <button type="button" disabled={alreadyJoined || joiningId === community.id} onClick={event => { event.stopPropagation(); if (alreadyJoined) onJoinedCommunity(community); else joinCommunity(community) }}>{alreadyJoined ? <><Check size={15}/> Go to Server</> : joiningId === community.id ? 'Joining…' : <>Go to Server <ArrowRight size={15}/></>}</button>
           </div>
         </article>
       })}{!filteredCommunities.length && <div className="nexora-discovery-empty"><Compass size={24}/><strong>No communities found</strong><span>Try another search, or check back as more communities become discoverable.</span></div>}</div>
+    {previewCommunity && <div className="nexora-discovery-preview-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setPreviewCommunity(null) }}>
+      <section className="nexora-discovery-preview-modal" role="dialog" aria-modal="true" aria-label={previewCommunity.name + ' server preview'}>
+        <button type="button" className="nexora-discovery-preview-close" aria-label="Close preview" onClick={() => setPreviewCommunity(null)}><X size={19}/></button>
+        <div className="nexora-discovery-preview-banner" style={previewCommunity.banner_url ? { backgroundImage: 'url("' + previewCommunity.banner_url + '")' } : undefined}>
+          <span className="nexora-discovery-preview-avatar">{previewCommunity.icon_url ? <img src={previewCommunity.icon_url} alt=""/> : (previewCommunity.name || 'N').slice(0,1).toUpperCase()}</span>
+        </div>
+        <div className="nexora-discovery-preview-body">
+          <div className="nexora-discovery-preview-title"><h2>{previewCommunity.name}</h2>{previewCommunity.featured && <span><Sparkles size={12}/> FEATURED</span>}</div>
+          <div className="nexora-discovery-preview-stats"><span><span className="nexora-discovery-online-dot"/> Public community</span><span><Users size={14}/>{Number(previewCommunity.member_count || 0).toLocaleString()} Members</span><span><CalendarDays size={14}/> Est. {previewCommunity.created_at ? new Date(previewCommunity.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : 'Recently'}</span></div>
+          <p className="nexora-discovery-preview-description">{previewCommunity.description || 'A Nexora community.'}</p>
+          <div className="nexora-discovery-preview-tags"><span>{previewCommunity.discovery_category || 'Community'}</span>{(previewCommunity.discovery_tags || []).map(tag => <span key={tag}>#{tag}</span>)}</div>
+          <button type="button" className="nexora-discovery-preview-join" disabled={joiningId === previewCommunity.id} onClick={() => { const joined = joinedIds.has(previewCommunity.id); if (joined) { onJoinedCommunity(previewCommunity); setPreviewCommunity(null) } else joinCommunity(previewCommunity) }}>{joiningId === previewCommunity.id ? 'Joining…' : joinedIds.has(previewCommunity.id) ? 'Go to Server' : 'Go to Server'}</button>
+        </div>
+      </section>
+    </div>}
     </> : tab === 'people' ? <>
       <div className="nexora-discovery-section-heading"><div><h2>People you may like</h2><p>Members who chose to appear in People Discovery.</p></div><span>{people.length} FOUND</span></div>
       <div className="nexora-discovery-people-grid">{people.map(member => <article className="nexora-discovery-person-card" key={member.id}>
