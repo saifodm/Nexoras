@@ -4,7 +4,7 @@ import {
   Hash, Plus, Search, Bell, Users, Inbox, Headphones, Sparkles,
   CircleHelp, LogOut, LoaderCircle, MessageCircle, Eye, EyeOff, X,
   Check, ChevronDown, AlertCircle, Send, Smile, UserPlus, UserMinus, MessageSquare, ArrowLeft, ShieldCheck,
-  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, Star, Pin, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2, Lock, Bot, Music2
+  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, Star, Pin, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2, Lock, Bot, Music2, Palette
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import FormattedMessage from './components/FormattedMessage'
@@ -6044,7 +6044,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
   if (authLoading) return <div className="loading-screen"><LoaderCircle className="spin" size={28}/><span>Connecting to Nexora…</span></div>
   if (!session) return <AuthScreen/>
 
-  return <main className={`app-shell ${homeMode ? 'nexora-home-mode' : ''}`} style={{ '--nexora-user-accent': isNexoraPlusMax ? appearanceSettings.accent : '#8b7cff', '--nexora-user-background': isNexoraPlusMax && appearanceSettings.theme === 'custom' ? appearanceSettings.background : undefined }} onMouseDown={event => { if (mainView === 'voice-settings' && !event.target.closest?.('.chat-panel.nexora-chat-panel-voice-settings')) setMainView(joinedVoiceChannelId ? 'voice-room' : 'channels') }}>
+  return <main className={`app-shell ${homeMode ? 'nexora-home-mode' : ''}`} style={{ '--nexora-user-accent': isNexoraPlus ? appearanceSettings.accent : '#8b7cff', '--nexora-user-background': isNexoraPlus && appearanceSettings.theme === 'custom' ? appearanceSettings.background : undefined }} onMouseDown={event => { if (mainView === 'voice-settings' && !event.target.closest?.('.chat-panel.nexora-chat-panel-voice-settings')) setMainView(joinedVoiceChannelId ? 'voice-room' : 'channels') }}>
     <div
       className="nexora-remote-audio"
       aria-hidden="true"
