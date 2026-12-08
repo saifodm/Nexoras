@@ -20,14 +20,14 @@ returns table (
 language sql
 security definer
 set search_path = public
-as $
+as $discovery$
   select c.id, c.name, c.description, c.icon_url, c.banner_url,
          c.owner_id, c.created_at, c.discovery_tags
   from public.communities c
   where c.is_discoverable = true
   order by c.created_at desc
   limit 100;
-$;
+$discovery$;
 
 revoke all on function public.nexora_get_discoverable_communities() from public;
 grant execute on function public.nexora_get_discoverable_communities() to authenticated;
