@@ -116,7 +116,7 @@ export default function PremiumMediaGallery({ supabase, userId, isNexoraPlus, is
   useEffect(() => {
     if (albums.length) loadUsage(albums).catch(err => setError(err.message || 'Could not calculate storage usage.'))
     else setUsage(0)
-  }, [albums, loadUsage, items])
+  }, [albums, loadUsage])
 
   const filteredItems = useMemo(() => {
     const term = search.trim().toLowerCase()
