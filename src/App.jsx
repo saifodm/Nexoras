@@ -544,6 +544,7 @@ export default function App() {
   const [newChannelType, setNewChannelType] = useState('text')
   const [newChannelCategoryId, setNewChannelCategoryId] = useState(null)
   const [onlineMembers, setOnlineMembers] = useState([])
+  const [automaticallyIdle, setAutomaticallyIdle] = useState(false)
   const [gameActivity, setGameActivity] = useState(null)
   const onlinePresenceChannelRef = useRef(null)
   const [onlinePresenceReady, setOnlinePresenceReady] = useState(false)
@@ -2072,6 +2073,32 @@ export default function App() {
     }
   }, [])
 
+  // Automatically switch Online users to Idle after ten minutes without interaction.
+  // Explicit Idle, DND, and Invisible selections are never overridden.
+  useEffect(() => {
+    if (!session?.user?.id || normalizePresenceStatus(profile?.status) !== 'online') {
+      setAutomaticallyIdle(false)
+      return undefined
+    }
+    let idleTimer = null
+    const resetIdleTimer = () => {
+      setAutomaticallyIdle(false)
+      if (idleTimer) window.clearTimeout(idleTimer)
+      idleTimer = window.setTimeout(() => setAutomaticallyIdle(true), 10 * 60 * 1000)
+    }
+    const activityEvents = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']
+    activityEvents.forEach(eventName => window.addEventListener(eventName, resetIdleTimer, { passive: true }))
+    window.addEventListener('focus', resetIdleTimer)
+    document.addEventListener('visibilitychange', resetIdleTimer)
+    resetIdleTimer()
+    return () => {
+      if (idleTimer) window.clearTimeout(idleTimer)
+      activityEvents.forEach(eventName => window.removeEventListener(eventName, resetIdleTimer))
+      window.removeEventListener('focus', resetIdleTimer)
+      document.removeEventListener('visibilitychange', resetIdleTimer)
+    }
+  }, [session?.user?.id, profile?.status])
+
   // Supabase Presence broadcasts who is currently connected to Nexora.
   useEffect(() => {
     if (!session || !profile?.id) { setOnlineMembers([]); setOnlinePresenceReady(false); onlinePresenceChannelRef.current = null; return }
@@ -2126,7 +2153,7 @@ export default function App() {
   useEffect(() => {
     const channel = onlinePresenceChannelRef.current
     if (!onlinePresenceReady || !channel || !session?.user?.id) return
-    const presenceStatus = normalizePresenceStatus(profile?.status)
+    const presenceStatus = normalizePresenceStatus(profile?.status) === 'online' && automaticallyIdle ? 'idle' : normalizePresenceStatus(profile?.status)
     if (presenceStatus === 'invisible') {
       channel.untrack().catch(() => {})
       return
@@ -2143,7 +2170,7 @@ export default function App() {
         artworkUrl: gameActivity.artworkUrl
       } : null
     }).catch(() => {})
-  }, [gameActivity, onlinePresenceReady, session, profile?.display_name, profile?.avatar_url, profile?.status])
+  }, [gameActivity, onlinePresenceReady, session, profile?.display_name, profile?.avatar_url, profile?.status, automaticallyIdle])
 
   useEffect(() => {
     setChannelReplyTo(null)
@@ -5946,7 +5973,7 @@ export default function App() {
     const member = onlineMembers.find(item => item.user_id === userId)
     return member ? normalizePresenceStatus(member.status) : 'offline'
   }
-  const currentPresenceStatus = normalizePresenceStatus(profile?.status)
+  const currentPresenceStatus = normalizePresenceStatus(profile?.status) === 'online' && automaticallyIdle ? 'idle' : normalizePresenceStatus(profile?.status)
 
 const communityRoster = allMembers.filter(member => communityMemberIds.includes(member.id))
 const onlineList = communityRoster.filter(member => onlineIds.has(member.id))
