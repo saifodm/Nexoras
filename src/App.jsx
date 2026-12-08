@@ -6788,7 +6788,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </div>}
           </div>
           <aside className="nexora-voice-chat-panel">
-            <VoiceMusicBot supabase={supabase} roomId={activeVoiceChannelId} userId={session?.user?.id} isJoined={joinedVoiceChannelId === activeVoiceChannelId} voiceConnected={voicePresenceStatus === 'connected'} deafened={voiceDeafened}/>
+            <VoiceMusicBot supabase={supabase} roomId={activeVoiceChannelId} communityId={activeCommunityId} userId={session?.user?.id} isJoined={joinedVoiceChannelId === activeVoiceChannelId} voiceConnected={voicePresenceStatus === 'connected'} deafened={voiceDeafened}/>
             <div className="nexora-voice-chat-heading">
               <div><MessageSquare size={17}/><strong>Room Chat</strong></div>
               <span>{voiceChatMessages.length}</span>
