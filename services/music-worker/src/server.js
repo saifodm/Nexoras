@@ -263,12 +263,58 @@ async function executeCommand(room, payload) {
   await publishState(room)
 }
 
+async function syncRoomPresence(room) {
+  if (room.presenceSyncRunning) return
+  room.presenceSyncRunning = true
+  try {
+    const presence = room.channel.presenceState()
+    const humanIds = new Set(Object.entries(presence).flatMap(([key, entries]) =>
+      (entries || []).map(entry => entry.user_id || key).filter(id => id && id !== BOT_USER_ID)
+    ))
+
+    if (humanIds.size > 0) {
+      if (!room.botTracked) {
+        room.botTracked = true
+        try {
+          await room.channel.track({
+            user_id: BOT_USER_ID,
+            display_name: BOT_NAME,
+            avatar_url: null,
+            joined_at: new Date().toISOString(),
+            mic_muted: false,
+            deafened: false,
+            is_speaking: false,
+            is_bot: true
+          })
+          log('Joined active voice room', room.id)
+        } catch (error) {
+          room.botTracked = false
+          throw error
+        }
+      }
+      for (const id of humanIds) startOffer(room, id).catch(error => log('Peer offer failed', room.id, error.message))
+      for (const id of room.peers.keys()) if (!humanIds.has(id)) closePeer(room, id)
+    } else {
+      for (const id of [...room.peers.keys()]) closePeer(room, id)
+      if (room.botTracked) {
+        room.botTracked = false
+        stopAudio(room)
+        roomStates.delete(room.id)
+        await room.channel.untrack()
+        log('Left idle voice room', room.id)
+      }
+    }
+  } finally {
+    room.presenceSyncRunning = false
+  }
+}
+
 async function joinRoom(roomId, communityId) {
   if (rooms.has(roomId)) return
   const channel = supabase.channel('nexora-voice:' + roomId, {
     config: { private: true, presence: { key: BOT_USER_ID }, broadcast: { self: false } }
   })
-  const room = { id: roomId, communityId, channel, peers: new Map(), ffmpeg: null, audioBuffer: Buffer.alloc(0) }
+  const room = { id: roomId, communityId, channel, peers: new Map(), ffmpeg: null, audioBuffer: Buffer.alloc(0), botTracked: false, presenceSyncRunning: false }
   rooms.set(roomId, room)
   channel.on('broadcast', { event: 'webrtc-signal' }, ({ payload }) => handleSignal(room, payload))
   channel.on('broadcast', { event: 'music-command' }, ({ payload }) => {
@@ -278,26 +324,12 @@ async function joinRoom(roomId, communityId) {
     if (payload?.room_id === roomId) publishState(room).catch(error => log('State sync failed', roomId, error.message))
   })
   channel.on('presence', { event: 'sync' }, () => {
-    const state = channel.presenceState()
-    const ids = new Set(Object.entries(state).flatMap(([key, entries]) =>
-      (entries || []).map(entry => entry.user_id || key)
-    ))
-    for (const id of ids) if (id !== BOT_USER_ID) startOffer(room, id).catch(error => log('Peer offer failed', roomId, error.message))
-    for (const id of room.peers.keys()) if (!ids.has(id)) closePeer(room, id)
+    syncRoomPresence(room).catch(error => log('Presence sync failed', roomId, error.message))
   })
   channel.subscribe(async status => {
     if (status === 'SUBSCRIBED') {
-      await channel.track({
-        user_id: BOT_USER_ID,
-        display_name: BOT_NAME,
-        avatar_url: null,
-        joined_at: new Date().toISOString(),
-        mic_muted: true,
-        deafened: false,
-        is_speaking: false,
-        is_bot: true
-      })
-      log('Joined voice room', roomId)
+      log('Monitoring voice room', roomId)
+      await syncRoomPresence(room)
     } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
       log('Voice room subscription failed', roomId, status)
     }
