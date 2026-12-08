@@ -7786,3 +7786,146 @@ body { font-size: 13px; }
 .nexora-membership-billing-actions button { min-height:34px; padding:0 12px; border:1px solid rgba(169,138,255,.2); border-radius:8px; background:rgba(132,94,218,.12); color:#d5c6ff; font-size:9px; font-weight:750; }
 .nexora-membership-billing-actions button:disabled { opacity:.55; cursor:not-allowed; }
 @media(max-width:600px) { .nexora-membership-billing-placeholder { align-items:flex-start; flex-direction:column; } .nexora-membership-billing-actions { width:100%; } }
+
+
+/* Nexora Social Experience PR 1 — original profile identity system */
+.nexora-profile-backdrop {
+  background:
+    radial-gradient(ellipse at 18% 18%, rgba(116, 82, 214, .13), transparent 42%),
+    radial-gradient(ellipse at 84% 78%, rgba(44, 166, 190, .09), transparent 38%),
+    rgba(4, 5, 12, .84);
+}
+.nexora-profile-card {
+  --nexora-profile-accent: #9b8cff;
+  border: 1px solid rgba(164, 145, 255, .24);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(111, 84, 191, .13), transparent 34%),
+    linear-gradient(155deg, rgba(25, 24, 40, .99), rgba(13, 15, 25, .99) 68%);
+  box-shadow: 0 32px 100px rgba(0,0,0,.68), 0 0 0 1px rgba(255,255,255,.025), 0 0 46px rgba(111,84,191,.12);
+  scrollbar-color: rgba(153,137,218,.35) transparent;
+}
+.nexora-profile-card:not(.nexora-dm-docked-profile-card) .nexora-profile-banner {
+  height: 142px;
+  background-color: #211b3c;
+  background-image:
+    radial-gradient(ellipse at 18% 28%, rgba(168, 139, 250, .55), transparent 38%),
+    radial-gradient(ellipse at 82% 12%, rgba(63, 193, 205, .28), transparent 36%),
+    linear-gradient(118deg, #17162d 0%, #3b2d68 48%, #182b3c 100%);
+}
+.nexora-profile-card .nexora-profile-banner::after {
+  opacity: .48;
+  background: linear-gradient(180deg, transparent 40%, rgba(10,11,19,.35));
+}
+.nexora-profile-card .nexora-profile-brand {
+  color: rgba(255,255,255,.72);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .34em;
+  text-shadow: 0 2px 18px rgba(0,0,0,.38);
+}
+.nexora-profile-card .nexora-profile-main {
+  padding: 0 22px 24px;
+}
+.nexora-profile-card:not(.nexora-dm-docked-profile-card) .nexora-profile-avatar-wrap {
+  width: 96px;
+  height: 96px;
+  margin-top: -51px;
+  padding: 5px;
+  border: 1px solid rgba(199,184,255,.56);
+  background: linear-gradient(145deg, rgba(175,153,255,.34), rgba(52,190,202,.2));
+  box-shadow: 0 9px 30px rgba(0,0,0,.4), 0 0 24px rgba(150,124,255,.18);
+}
+.nexora-profile-card .nexora-profile-avatar {
+  border: 3px solid #171626;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.12);
+}
+.nexora-profile-card .nexora-profile-identity {
+  min-width: 0;
+  margin-top: 13px;
+}
+.nexora-profile-card .nexora-profile-identity h2 {
+  color: #fbfaff;
+  font-size: 23px;
+  font-weight: 820;
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
+}
+.nexora-profile-card .nexora-profile-user-tag {
+  color: #aaa5bd;
+  font-size: 11px;
+  letter-spacing: .015em;
+}
+.nexora-profile-card .nexora-profile-divider {
+  height: 1px;
+  margin: 19px 0;
+  background: linear-gradient(90deg, transparent, rgba(174,157,236,.28), rgba(255,255,255,.07), transparent);
+}
+.nexora-profile-card .nexora-profile-section {
+  margin-top: 14px;
+  padding: 13px 14px;
+  border: 1px solid rgba(255,255,255,.065);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(255,255,255,.035), rgba(255,255,255,.012));
+}
+.nexora-profile-card .nexora-profile-section h3 {
+  color: #a99bd4;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .14em;
+}
+.nexora-profile-card .nexora-profile-about,
+.nexora-profile-card .nexora-profile-status-line {
+  color: #e8e5f2;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.nexora-profile-card .nexora-profile-showcase-tags span {
+  border-color: color-mix(in srgb, var(--nexora-profile-accent) 30%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nexora-profile-accent) 10%, rgba(255,255,255,.025));
+  color: #e8e2ff;
+}
+.nexora-profile-card .nexora-profile-xp-progress {
+  border-color: rgba(169,145,255,.2);
+  border-radius: 10px;
+  background: linear-gradient(110deg, rgba(126,97,216,.12), rgba(56,180,190,.045));
+}
+.nexora-profile-card .nexora-profile-message-composer {
+  border-color: rgba(165,145,255,.22);
+  border-radius: 11px;
+  background: rgba(7,9,17,.58);
+}
+.nexora-profile-card .nexora-profile-message-composer:focus-within {
+  border-color: rgba(169,145,255,.58);
+  box-shadow: 0 0 0 3px rgba(139,124,255,.09);
+}
+.nexora-profile-card .nexora-profile-note {
+  border-color: rgba(255,255,255,.07);
+}
+.nexora-profile-card .nexora-profile-close {
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 10px;
+  background: rgba(9,10,19,.48);
+  backdrop-filter: blur(12px);
+}
+.nexora-profile-card .nexora-profile-close:hover {
+  border-color: rgba(192,177,255,.42);
+  background: rgba(72,55,120,.72);
+}
+.nexora-profile-editor-preview {
+  border-radius: 17px;
+  box-shadow: 0 18px 48px rgba(0,0,0,.28), 0 0 30px rgba(111,84,191,.08);
+}
+.nexora-profile-editor-preview .nexora-profile-section {
+  padding: 10px 11px;
+}
+@media (max-width: 520px) {
+  .nexora-profile-card:not(.nexora-dm-docked-profile-card) .nexora-profile-banner { height: 124px; }
+  .nexora-profile-card .nexora-profile-main { padding-right: 17px; padding-left: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nexora-profile-card,
+  .nexora-profile-card .nexora-profile-main,
+  .nexora-profile-card .nexora-profile-section { animation: none !important; }
+}
