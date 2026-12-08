@@ -6940,7 +6940,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           return (
             <button type="button" className="nexora-active-friend" key={id} onClick={() => openDirectMessage(id)}>
               <span className="nexora-active-avatar"><Avatar name={getFriendDisplayName(member, 'Nexora user')} url={member.avatar_url}/><i/></span>
-              <span className="nexora-active-copy"><strong>{getFriendDisplayName(member, 'Nexora user')}</strong><small>Online</small></span>
+              <span className="nexora-active-copy"><strong>{getFriendDisplayName(member, 'Nexora user')}</strong><small>{onlineMembers.find(presence => presence.user_id === id)?.game_activity?.name ? `Playing ${onlineMembers.find(presence => presence.user_id === id).game_activity.name}` : 'Online'}</small></span>
               <MessageSquare size={16}/>
             </button>
           );
@@ -6961,7 +6961,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           return (
             <div className="nexora-activity-card" key={id}>
               <Avatar name={getFriendDisplayName(member, 'Nexora user')} url={member.avatar_url}/>
-              <div><strong>{getFriendDisplayName(member, 'Nexora user')}</strong><small>{member.custom_status?.trim() || 'Exploring Nexora'}</small></div>
+              <div><strong>{getFriendDisplayName(member, 'Nexora user')}</strong><small>{onlineMembers.find(presence => presence.user_id === id)?.game_activity?.name ? `Playing ${onlineMembers.find(presence => presence.user_id === id).game_activity.name}` : (member.custom_status?.trim() || 'Exploring Nexora')}</small></div>
               <span className="nexora-activity-live">LIVE</span>
             </div>
           );
@@ -7032,6 +7032,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 <strong style={bucket.role.isDefault ? undefined : { color: bucket.role.color || '#aeb3c2' }}>
                   {member.display_name || 'Nexora user'}{member.id === session.user.id ? ' (You)' : ''}
                 </strong>
+                {statusGroup.key === 'online' && onlineMembers.find(presence => presence.user_id === member.id)?.game_activity?.name && <small className="nexora-roster-game-activity">Playing {onlineMembers.find(presence => presence.user_id === member.id).game_activity.name}</small>}
               </span>
             </button>)}
           </div>)}
