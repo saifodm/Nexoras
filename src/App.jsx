@@ -2307,6 +2307,27 @@ export default function App() {
     } else {
       setVoiceChatDraft('')
       refreshMemberProgress()
+      if (/^\/(play|pause|resume|skip|stop|queue)\b/i.test(content)) {
+        const musicInstalled = communityBots.some(bot => bot.bot_key === 'nexora-music' && bot.community_id === activeCommunityId)
+        const voiceChannel = voicePresenceChannelRef.current
+        if (!musicInstalled) {
+          setNotice('Nexora Music is not detected in the currently selected community. Open Server Settings → Members and confirm it is installed, then retry.')
+        } else if (!voiceChannel) {
+          setNotice('Your voice connection is not ready yet. Leave and rejoin the voice room, then retry.')
+        } else {
+          const { error: commandError } = await voiceChannel.send({
+            type: 'broadcast',
+            event: 'music-command',
+            payload: {
+              room_id: channelId,
+              community_id: activeCommunityId,
+              user_id: session.user.id,
+              command: content
+            }
+          })
+          if (commandError) setNotice(`Music command could not reach the bot: ${commandError.message}`)
+        }
+      }
     }
     setVoiceChatBusy(false)
   }
