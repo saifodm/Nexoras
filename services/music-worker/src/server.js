@@ -274,6 +274,9 @@ async function joinRoom(roomId, communityId) {
   channel.on('broadcast', { event: 'music-command' }, ({ payload }) => {
     if (payload?.community_id === communityId) executeCommand(room, payload).catch(error => log('Command failed', roomId, error.message))
   })
+  channel.on('broadcast', { event: 'music-sync-request' }, ({ payload }) => {
+    if (payload?.room_id === roomId) publishState(room).catch(error => log('State sync failed', roomId, error.message))
+  })
   channel.on('presence', { event: 'sync' }, () => {
     const state = channel.presenceState()
     const ids = new Set(Object.entries(state).flatMap(([key, entries]) =>
