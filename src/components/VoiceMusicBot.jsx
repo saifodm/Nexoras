@@ -196,7 +196,6 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
         <span className="nexora-music-art"><Music2 size={24}/></span>
         <div><small>NOW PLAYING</small><strong>{musicState.current?.title || 'Nothing is playing'}</strong><span>{musicState.current ? musicState.status === 'paused' ? 'Paused' : 'Audio stream' : 'Add a direct audio URL below'}</span></div>
         {musicState.current && <div className="nexora-music-controls">
-          <button type="button" title={musicState.status === 'playing' ? 'Pause' : 'Resume'} onClick={() => runCommand({ preventDefault() {}, target: null })} style={{display:'none'}}/>
           <button type="button" title={musicState.status === 'playing' ? 'Pause' : 'Resume'} onClick={() => {
             const current = stateRef.current
             if (current.status === 'playing') publishState({ ...current, status: 'paused', offset: getPlaybackOffset(current) })
