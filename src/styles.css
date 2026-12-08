@@ -9088,3 +9088,45 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
 .nexora-media-lightbox>span { max-width:90%; overflow:hidden; color:#d4d5e0; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
 .nexora-media-lightbox-close { position:absolute; top:20px; right:22px; display:grid; place-items:center; width:36px; height:36px; border:1px solid rgba(255,255,255,.14); border-radius:9px; color:#fff; background:rgba(255,255,255,.08); cursor:pointer; }
 @media(max-width:650px) { .nexora-media-summary { align-items:flex-start; flex-wrap:wrap; } .nexora-media-limit { margin-left:auto; } .nexora-media-grid { grid-template-columns:repeat(auto-fill,minmax(135px,1fr)); } .nexora-media-preview { height:120px; } }
+
+
+/* Plus Cosmetics collection — additional avatar frames, profile effects and themes. */
+.nexora-avatar-decoration.decoration-comet::after {
+  border:2px solid transparent; background:linear-gradient(#171824,#171824) padding-box,conic-gradient(from 30deg,#72e6ff,#9b83ff,#fff,#72e6ff) border-box;
+  box-shadow:0 0 10px rgba(114,230,255,.55); animation:nexora-avatar-comet 4s linear infinite;
+}
+.nexora-avatar-decoration.decoration-gilded::after {
+  border:3px double #f5d17b; box-shadow:0 0 0 2px rgba(245,209,123,.2),0 0 15px rgba(245,180,65,.4);
+}
+.nexora-avatar-decoration.decoration-spectral::after {
+  border:0; padding:3px; box-sizing:border-box; background:conic-gradient(#a78bfa,#67e8f9,#f0abfc,#a78bfa);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0); -webkit-mask-composite:xor;
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0); mask-composite:exclude;
+  filter:drop-shadow(0 0 7px rgba(167,139,250,.7)); animation:nexora-avatar-aurora 2.8s linear infinite;
+}
+@keyframes nexora-avatar-comet { to { transform:rotate(360deg); filter:hue-rotate(35deg); } }
+
+.nexora-effect-swatch.effect-starlight { background:radial-gradient(circle at 25% 25%,#fff 0 2px,transparent 3px),radial-gradient(circle at 75% 65%,#8be9ff 0 2px,transparent 3px),linear-gradient(135deg,#172554,#6d5bd0,#172554); background-size:18px 18px,22px 22px,100% 100%; }
+.nexora-effect-swatch.effect-aurora { background:linear-gradient(120deg,#0f766e,#8b5cf6,#ec4899,#0f766e); background-size:220% 100%; animation:nexora-cosmetic-aurora 3s ease-in-out infinite alternate; }
+.nexora-effect-swatch.effect-glitch { background:linear-gradient(110deg,#0f172a 0 35%,#22d3ee 36% 48%,#a855f7 49% 62%,#0f172a 63%); }
+.nexora-profile-card.profile-effect-starlight,.nexora-effect-live-preview.profile-effect-starlight { border-color:rgba(139,233,255,.75); box-shadow:0 0 25px rgba(139,233,255,.22); }
+.nexora-profile-card.profile-effect-starlight::before,.nexora-effect-live-preview.profile-effect-starlight::before { opacity:.24; background:radial-gradient(circle at 18% 22%,#fff 0 1px,transparent 3px),radial-gradient(circle at 78% 35%,#8be9ff 0 2px,transparent 4px),linear-gradient(135deg,transparent,rgba(109,91,208,.5),transparent); }
+.nexora-profile-card.profile-effect-aurora,.nexora-effect-live-preview.profile-effect-aurora { border-color:rgba(94,234,212,.7); box-shadow:0 0 28px rgba(94,234,212,.22); }
+.nexora-profile-card.profile-effect-aurora::before,.nexora-effect-live-preview.profile-effect-aurora::before { opacity:.25; background:linear-gradient(125deg,transparent,rgba(45,212,191,.55),rgba(167,139,250,.5),transparent); animation:nexora-cosmetic-aurora 5s ease-in-out infinite alternate; }
+.nexora-profile-card.profile-effect-glitch,.nexora-effect-live-preview.profile-effect-glitch { border-color:rgba(103,232,249,.7); box-shadow:4px 0 0 rgba(34,211,238,.12),-4px 0 0 rgba(217,70,239,.12),0 0 24px rgba(168,85,247,.2); }
+.nexora-profile-card.profile-effect-glitch::before,.nexora-effect-live-preview.profile-effect-glitch::before { opacity:.2; background:linear-gradient(90deg,transparent 15%,rgba(34,211,238,.45) 16% 18%,transparent 19% 72%,rgba(217,70,239,.45) 73% 75%,transparent 76%); }
+@keyframes nexora-cosmetic-aurora { from { background-position:0% 50%; filter:hue-rotate(0deg); } to { background-position:100% 50%; filter:hue-rotate(35deg); } }
+
+.nexora-theme-swatch.theme-rose { background:linear-gradient(120deg,#4c1d3d,#f0a6c8,#6b315d); }
+.nexora-theme-swatch.theme-cyber { background:linear-gradient(120deg,#111827,#22d3ee,#a855f7,#111827); }
+.nexora-theme-swatch.theme-obsidian { background:linear-gradient(120deg,#09090b,#d4a84f,#27211a); }
+.nexora-profile-card.profile-theme-rose { background:#2b1d2b; border-color:rgba(240,166,200,.42); }
+.nexora-profile-card.profile-theme-rose .nexora-profile-banner:not(.has-custom-banner),.nexora-theme-live-preview.profile-theme-rose .nexora-theme-preview-banner { background:linear-gradient(115deg,#4c1d3d,#f0a6c8 52%,#6b315d); }
+.nexora-profile-card.profile-theme-cyber { background:#111827; border-color:rgba(34,211,238,.45); }
+.nexora-profile-card.profile-theme-cyber .nexora-profile-banner:not(.has-custom-banner),.nexora-theme-live-preview.profile-theme-cyber .nexora-theme-preview-banner { background:linear-gradient(115deg,#111827,#22d3ee 48%,#a855f7); }
+.nexora-profile-card.profile-theme-obsidian { background:#171512; border-color:rgba(212,168,79,.48); }
+.nexora-profile-card.profile-theme-obsidian .nexora-profile-banner:not(.has-custom-banner),.nexora-theme-live-preview.profile-theme-obsidian .nexora-theme-preview-banner { background:linear-gradient(115deg,#09090b,#d4a84f 52%,#27211a); }
+@media(prefers-reduced-motion:reduce) {
+  .nexora-avatar-decoration.decoration-comet::after,.nexora-avatar-decoration.decoration-spectral::after,
+  .nexora-effect-swatch.effect-aurora,.nexora-profile-card.profile-effect-aurora::before { animation:none!important; }
+}
