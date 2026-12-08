@@ -3938,7 +3938,9 @@ export default function App() {
     connection.ontrack = event => {
       // Ask supported browsers not to add unnecessary playout buffering.
       try { if ('playoutDelayHint' in event.receiver) event.receiver.playoutDelayHint = 0 } catch {}
-      const stream = event.streams?.[0]
+      // A peer may add a track without associating a MediaStream. In that case
+      // RTCTrackEvent.streams is empty, but the track is still playable.
+      const stream = event.streams?.[0] || (event.track ? new MediaStream([event.track]) : null)
       if (stream) {
         const timing = voiceJoinTimingRef.current
         if (timing && !timing.firstRemoteAudioLogged) {
