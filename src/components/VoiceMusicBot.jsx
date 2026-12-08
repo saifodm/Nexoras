@@ -20,6 +20,10 @@ export default function VoiceMusicBot({ supabase, roomId, userId, isJoined, voic
       config: { private: true, broadcast: { self: false } }
     })
     channelRef.current = channel
+    channel.on('broadcast', { event: 'music-error' }, ({ payload }) => {
+      if (cancelled || payload?.room_id !== roomId || payload?.user_id !== userId) return
+      setError(payload.message || 'The music source could not be played.')
+    })
     channel.on('broadcast', { event: 'music-state' }, ({ payload }) => {
       if (cancelled || payload?.room_id !== roomId || !payload?.state) return
       const next = payload.state
