@@ -83,8 +83,8 @@ export default function NexoraSocialDiscovery({
   async function toggleCommunityDiscovery(community) {
     const nextEnabled = !community.is_discoverable
     const tags = cleanTags(communityTags[community.id] || (community.discovery_tags || []).join(', '))
-    const { error } = await supabase.from('communities').update({ is_discoverable: nextEnabled, discovery_tags: tags }).eq('id', community.id).eq('owner_id', userId)
-    if (error) { onNotice('Could not update community discovery: ' + error.message); return }
+    const { data, error } = await supabase.rpc('nexora_set_community_discoverability', { _community_id: community.id, _enabled: nextEnabled, _tags: tags })
+    if (error || data !== true) { onNotice('Could not update community discovery: ' + (error?.message || 'The database did not confirm the change.')); return }
     setOwnedCommunities(current => current.map(item => item.id === community.id ? { ...item, is_discoverable: nextEnabled, discovery_tags: tags } : item))
     onNotice(nextEnabled ? 'Your community is now discoverable.' : 'Your community was removed from discovery.')
     await loadDiscovery()
