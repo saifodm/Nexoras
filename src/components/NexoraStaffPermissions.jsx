@@ -91,7 +91,7 @@ export default function NexoraStaffPermissions({ supabase, onNotice = () => {} }
         <div className="nexora-staff-permission-list">
           {PERMISSIONS.map(item => <label className="nexora-staff-permission-row" key={item.key}>
             <span><strong>{item.title}</strong><small>{item.description}</small></span>
-            <input type="checkbox" checked={drafts[role]?.[item.key] === true} onChange={event => toggle(role, item.key, event.target.checked)} aria-label={role + ': ' + item.title}/>
+            <input type="checkbox" checked={drafts[role]?.[item.key] === true} disabled={Boolean(loadError) || Boolean(savingRole)} onChange={event => toggle(role, item.key, event.target.checked)} aria-label={role + ': ' + item.title}/>
           </label>)}
         </div>
         <footer><span>{changed[role] ? 'Unsaved changes' : 'All changes saved'}</span><button type="button" onClick={() => save(role)} disabled={!changed[role] || Boolean(savingRole)}>{savingRole === role ? 'Saving…' : <><Save size={15}/> Save {role} permissions</>}</button></footer>
