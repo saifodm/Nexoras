@@ -377,6 +377,7 @@ export default function App() {
   const [profileTagCommunitiesLoading, setProfileTagCommunitiesLoading] = useState(false)
   const [profileServerTagsByUser, setProfileServerTagsByUser] = useState({})
   const [activeCommunityId, setActiveCommunityId] = useState(null)
+  const [communityWelcomePrompt, setCommunityWelcomePrompt] = useState(null)
   const [communityMemberIds, setCommunityMemberIds] = useState([])
   const [communityModal, setCommunityModal] = useState(false)
   const [communityMode, setCommunityMode] = useState('create')
@@ -1062,6 +1063,32 @@ export default function App() {
       })
       .subscribe()
     return () => { supabase.removeChannel(channel) }
+  }, [session?.user?.id])
+
+  // Realtime is the fast path; this short reconciliation is a fallback for
+  // clients where Postgres DELETE events are unavailable due to publication/RLS setup.
+  useEffect(() => {
+    const userId = session?.user?.id
+    if (!userId) return undefined
+    let cancelled = false
+    const reconcileMemberships = async () => {
+      const [{ data: memberships, error: membershipsError }, { data: availableCommunities, error: communitiesError }] = await Promise.all([
+        supabase.from('community_members').select('community_id').eq('user_id', userId),
+        supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url, server_tag, server_tag_icon_url, is_public').order('created_at', { ascending: true })
+      ])
+      if (cancelled || membershipsError || communitiesError) return
+      const joinedIds = new Set((memberships || []).map(row => row.community_id).filter(Boolean))
+      const joinedCommunities = (availableCommunities || []).filter(community => joinedIds.has(community.id) || community.owner_id === userId)
+      setCommunities(current => {
+        const currentIds = current.map(item => item.id).sort().join('|')
+        const nextIds = joinedCommunities.map(item => item.id).sort().join('|')
+        return currentIds === nextIds ? current : joinedCommunities
+      })
+      setActiveCommunityId(current => current && joinedCommunities.some(community => community.id === current) ? current : joinedCommunities[0]?.id || null)
+    }
+    reconcileMemberships()
+    const timer = window.setInterval(reconcileMemberships, 1500)
+    return () => { cancelled = true; window.clearInterval(timer) }
   }, [session?.user?.id])
 
   useEffect(() => {
@@ -2623,7 +2650,18 @@ export default function App() {
     else {
       const { data: joined, error: fetchError } = await supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url').eq('id', joinedId).single()
       if (fetchError) setNotice(`Joined, but could not load community: ${fetchError.message}`)
-      else { setCommunities(prev => prev.some(c => c.id === joined.id) ? prev : [...prev, joined]); setActiveCommunityId(joined.id); setHomeMode(false); setMainView('channels'); setNotice(`Joined ${joined.name}`) }
+      else {
+        setCommunities(prev => prev.some(c => c.id === joined.id) ? prev : [...prev, joined])
+        setActiveCommunityId(joined.id)
+        setHomeMode(false)
+        setMainView('channels')
+        setNotice(`Joined ${joined.name}`)
+        const [{ data: welcome }, { data: completion }] = await Promise.all([
+          supabase.from('nexora_community_onboarding').select('welcome_title,welcome_message,rules,require_rules_acceptance').eq('community_id', joined.id).maybeSingle(),
+          supabase.from('nexora_community_onboarding_completions').select('accepted_rules_at').eq('community_id', joined.id).eq('user_id', session.user.id).maybeSingle()
+        ])
+        if (welcome && !completion?.accepted_rules_at) setCommunityWelcomePrompt({ communityId: joined.id, communityName: joined.name, ...welcome })
+      }
       setInviteInput(''); setCommunityModal(false)
     }
     setCommunityBusy(false)
@@ -8350,6 +8388,23 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </section>
     </div>}
 
+    {communityWelcomePrompt && <div className="nexora-moderation-backdrop" role="presentation">
+      <section className="nexora-moderation-modal" role="dialog" aria-modal="true" aria-labelledby="nexora-community-welcome-title">
+        <div className="nexora-moderation-eyebrow">COMMUNITY ONBOARDING</div>
+        <h2 id="nexora-community-welcome-title">{communityWelcomePrompt.welcome_title || 'Welcome to the community'}</h2>
+        <p className="nexora-moderation-intro">{communityWelcomePrompt.welcome_message || ('Welcome to ' + communityWelcomePrompt.communityName + '!')}</p>
+        {!!(communityWelcomePrompt.rules || []).length && <ol className="nexora-community-welcome-rules">{communityWelcomePrompt.rules.map((rule, index) => <li key={index}>{rule}</li>)}</ol>}
+        <div className="nexora-moderation-footer">
+          <button type="button" className="nexora-moderation-confirm" onClick={async () => {
+            const prompt = communityWelcomePrompt
+            const { error } = await supabase.rpc('nexora_community_complete_onboarding', { _community_id: prompt.communityId })
+            if (error) { setNotice('Could not record onboarding: ' + error.message); return }
+            setCommunityWelcomePrompt(null)
+            setNotice('Welcome to ' + prompt.communityName + '!')
+          }}>I have read the rules</button>
+        </div>
+      </section>
+    </div>}
     {communityModal && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setCommunityModal(false) }}><form className="modal nexora-community-modal" onSubmit={communityMode === 'create' ? createCommunity : joinCommunity}><button type="button" className="modal-close" onClick={() => setCommunityModal(false)}><X size={18}/></button><div className="modal-icon"><MessageCircle size={21}/></div><h2>{communityMode === 'create' ? 'Create a community' : 'Join a community'}</h2><p>{communityMode === 'create' ? 'Give your new community a name. You can invite people after creating it.' : 'Paste a Nexora invite link or invitation code to join.'}</p><div className="nexora-community-tabs">{platformFeatureFlags.new_community_creation !== false && <button type="button" className={communityMode === 'create' ? 'active' : ''} onClick={() => setCommunityMode('create')}>Create</button>}<button type="button" className={communityMode === 'join' ? 'active' : ''} onClick={() => setCommunityMode('join')}>Join</button></div>{communityMode === 'create' ? <><label>COMMUNITY NAME</label><input autoFocus value={communityName} onChange={e => setCommunityName(e.target.value)} placeholder="e.g. Gaming Lounge" maxLength={50}/></> : <><label>INVITE LINK OR CODE</label><input autoFocus value={inviteInput} onChange={e => setInviteInput(e.target.value)} placeholder="nexora://invite/… or paste code"/></>}<div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setCommunityModal(false)}>Cancel</button><button type="submit" className="create-button" disabled={communityBusy || !(communityMode === 'create' ? communityName.trim().length >= 2 : inviteInput.trim())}>{communityBusy ? 'Please wait…' : communityMode === 'create' ? 'Create community' : 'Join community'}</button></div></form></div>}
     {modal && <div className="modal-backdrop" onMouseDown={e => {if(e.target === e.currentTarget){setModal(false);setNewChannelCategoryId(null)}}}><form className="modal nexora-channel-create-modal" onSubmit={createChannel}><button type="button" className="modal-close" onClick={() => { setModal(false); setNewChannelCategoryId(null) }}><X size={18}/></button><div className="modal-icon">{newChannelType === 'stage' ? <AudioLines size={21}/> : newChannelType === 'voice' ? <Headphones size={21}/> : <Hash size={21}/>}</div><h2>Create a {newChannelType === 'stage' ? 'stage channel' : newChannelType === 'voice' ? 'voice room' : 'text channel'}</h2><p>{newChannelType === 'stage' ? 'Create a moderated space with speakers, an audience and hand-raise requests.' : newChannelType === 'voice' ? 'Create a room where community members will be able to talk together.' : 'Add a text channel that community members can use to chat.'}</p>{newChannelCategoryId == null && <><label>CHANNEL TYPE</label><NexoraSelect ariaLabel="Channel type" value={newChannelType} onChange={setNewChannelType} options={[{ value: "text", label: "Text channel" }, { value: "voice", label: "Voice room" }, { value: "stage", label: "Stage channel" }]}/></>}<label>CHANNEL NAME</label><input autoFocus value={newChannel} onChange={e => setNewChannel(e.target.value)} placeholder={newChannelType === 'voice' ? 'e.g. Lounge' : 'e.g. announcements'} maxLength={40}/><div className="modal-actions"><button type="button" className="cancel-button" onClick={() => { setModal(false); setNewChannelCategoryId(null) }}>Cancel</button><button type="submit" className="create-button" disabled={!newChannel.trim()}><Plus size={16}/> Create</button></div></form></div>}
   </main>
