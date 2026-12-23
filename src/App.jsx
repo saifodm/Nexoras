@@ -2199,7 +2199,7 @@ export default function App() {
     if (isPendingOutgoing && dmMessages.length > 0) { setNotice('Your message request has already been sent. Wait for them to accept.'); return }
     setDmBusy(true)
     let messageContent = content
-    const inviteMatch = content.match(/(?:^|\\s)nexora:\/\/invite\/([a-f0-9]{32})(?:$|\\s)/i)
+    const inviteMatch = content.match(/nexora:\/\/invite\/([a-f0-9]{32})/i)
     if (inviteMatch && activeCommunityId && activeCommunity) {
       const inviteCode = inviteMatch[1]
       const { data: availableInvites } = await supabase.rpc('nexora_list_community_invites', { _community_id: activeCommunityId })
