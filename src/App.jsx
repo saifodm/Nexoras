@@ -6441,7 +6441,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
           <aside className="nexora-voice-settings-nav nexora-user-settings-nav">
             <div className="nexora-voice-settings-brand"><span><Settings size={18}/></span><div><strong>USER SETTINGS</strong><small>Manage your Nexora experience</small></div></div>
             <div className="nexora-user-settings-group"><span>MY ACCOUNT</span>
-              <button type="button" className={userSettingsTab === 'account' ? 'active' : ''} onClick={() => setUserSettingsTab('account')}><Users size={15}/> My Account</button>
+              <button type="button" className={userSettingsTab === 'account' && !profileEditorOpen ? 'active' : ''} onClick={() => { setUserSettingsTab('account'); setProfileEditorOpen(false); setBannerDraftFile(null); setBannerDraftUrl('') }}><Users size={15}/> My Account</button>
               <button type="button" className={profileEditorOpen && userSettingsTab === 'account' ? 'active' : ''} onClick={openOwnProfileEditor}><Users size={15}/> Profiles</button>
               <button type="button" className={userSettingsTab === 'privacy' ? 'active' : ''} onClick={() => setUserSettingsTab('privacy')}><ShieldCheck size={15}/> Privacy &amp; Safety</button>
               <button type="button" className={userSettingsTab === 'security' ? 'active' : ''} onClick={() => setUserSettingsTab('security')}><ShieldAlert size={15}/> Security</button>
