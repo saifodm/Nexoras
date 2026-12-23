@@ -18,6 +18,7 @@ export default function PlusMaxThemeStudio({ userId, appearanceSettings, updateA
   const storageKey = `nexora-plusmax-theme-studio:${userId || 'local'}`
   const [draft, setDraft] = useState(() => ({ ...DEFAULT_THEME, accent: appearanceSettings?.accent || DEFAULT_THEME.accent, background: appearanceSettings?.background || DEFAULT_THEME.background }))
   const [savedThemes, setSavedThemes] = useState([])
+  const [storageReady, setStorageReady] = useState(false)
   const [themeName, setThemeName] = useState(DEFAULT_THEME.name)
   const [importError, setImportError] = useState('')
   const importRef = useRef(null)
@@ -28,12 +29,15 @@ export default function PlusMaxThemeStudio({ userId, appearanceSettings, updateA
       setSavedThemes(Array.isArray(parsed) ? parsed.map(normalizeTheme).filter(Boolean).slice(0, 30) : [])
     } catch {
       setSavedThemes([])
+    } finally {
+      setStorageReady(true)
     }
   }, [storageKey])
 
   useEffect(() => {
+    if (!storageReady) return
     try { localStorage.setItem(storageKey, JSON.stringify(savedThemes)) } catch {}
-  }, [savedThemes, storageKey])
+  }, [savedThemes, storageKey, storageReady])
 
   useEffect(() => {
     setDraft(current => ({ ...current, accent: appearanceSettings?.accent || current.accent, background: appearanceSettings?.background || current.background }))
