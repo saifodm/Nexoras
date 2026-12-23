@@ -265,3 +265,71 @@ end;
 $$;
 revoke all on function public.nexora_community_get_suite_analytics(uuid) from public, anon;
 grant execute on function public.nexora_community_get_suite_analytics(uuid) to authenticated;
+
+
+-- Advanced AutoMod: block mass-mention floods without changing the existing rules API.
+alter table public.nexora_automod_settings
+  add column if not exists block_mass_mentions boolean not null default false,
+  add column if not exists max_mentions_per_message integer not null default 5
+    check (max_mentions_per_message between 2 and 20);
+
+alter table public.nexora_automod_events
+  drop constraint if exists nexora_automod_events_rule_key_check;
+alter table public.nexora_automod_events
+  add constraint nexora_automod_events_rule_key_check
+  check (rule_key in ('invite_link','external_link','banned_word','spam','mass_mentions'));
+
+create or replace function public.nexora_automod_save_advanced_settings(
+  _community_id uuid,_block_mass_mentions boolean,_max_mentions_per_message integer
+) returns void language plpgsql security definer set search_path = public
+as $$
+begin
+  if not public.nexora_automod_can_manage(_community_id) then
+    raise exception 'Only the server owner or Nexora staff can manage AutoMod.';
+  end if;
+  if _max_mentions_per_message is null or _max_mentions_per_message < 2 or _max_mentions_per_message > 20 then
+    raise exception 'Mention limit must be between 2 and 20.';
+  end if;
+  insert into public.nexora_automod_settings(community_id,block_mass_mentions,max_mentions_per_message,updated_by,updated_at)
+  values (_community_id,coalesce(_block_mass_mentions,false),_max_mentions_per_message,auth.uid(),now())
+  on conflict (community_id) do update set
+    block_mass_mentions=excluded.block_mass_mentions,
+    max_mentions_per_message=excluded.max_mentions_per_message,
+    updated_by=excluded.updated_by,updated_at=now();
+end;
+$$;
+revoke all on function public.nexora_automod_save_advanced_settings(uuid,boolean,integer) from public, anon;
+grant execute on function public.nexora_automod_save_advanced_settings(uuid,boolean,integer) to authenticated;
+
+create or replace function public.nexora_automod_filter_mass_mentions()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+declare
+  v_community_id uuid;
+  v_settings public.nexora_automod_settings%rowtype;
+  v_mention_count integer;
+begin
+  select community_id into v_community_id from public.channels where id=new.channel_id;
+  if v_community_id is null then return new; end if;
+  if exists (select 1 from public.nexora_user_roles where user_id=new.user_id and role in ('owner','admin'))
+    or exists (select 1 from public.communities where id=v_community_id and owner_id=new.user_id) then
+    return new;
+  end if;
+  select * into v_settings from public.nexora_automod_settings where community_id=v_community_id;
+  if not found or not v_settings.block_mass_mentions then return new; end if;
+  select count(*) into v_mention_count
+  from regexp_matches(coalesce(new.content,''),'(@everyone|@here|<@!?[0-9]{5,})','gi');
+  if v_mention_count >= v_settings.max_mentions_per_message then
+    insert into public.nexora_automod_events(community_id,channel_id,user_id,rule_key,reason,content_excerpt)
+    values (v_community_id,new.channel_id,new.user_id,'mass_mentions',
+      'A message exceeded the server mass-mention limit.',left(coalesce(new.content,''),500));
+    return null;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists nexora_automod_filter_mass_mentions_before_insert on public.messages;
+create trigger nexora_automod_filter_mass_mentions_before_insert
+before insert on public.messages
+for each row execute function public.nexora_automod_filter_mass_mentions();
+revoke all on function public.nexora_automod_filter_mass_mentions() from public, anon, authenticated;
