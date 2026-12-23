@@ -69,7 +69,7 @@ begin
     return jsonb_build_object(
       'control', true, 'operations', true, 'support', true, 'features', true,
       'overview', true, 'communities', true, 'members', true, 'badges', true,
-      'moderation', true, 'audit', true, 'bot', true
+      'moderation', true, 'manage_moderation', true, 'audit', true, 'bot', true
     );
   end if;
   select permissions into v_permissions
