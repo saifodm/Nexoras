@@ -17,12 +17,12 @@ values
   ('admin', jsonb_build_object(
     'control', true, 'operations', true, 'support', true, 'features', true,
     'overview', true, 'communities', true, 'members', true, 'badges', true,
-    'moderation', true, 'audit', true, 'bot', true
+    'moderation', true, 'manage_moderation', true, 'audit', true, 'bot', true
   )),
   ('moderator', jsonb_build_object(
     'control', true, 'operations', true, 'support', true, 'features', false,
     'overview', true, 'communities', true, 'members', true, 'badges', false,
-    'moderation', true, 'audit', true, 'bot', false
+    'moderation', true, 'manage_moderation', false, 'audit', true, 'bot', false
   ))
 on conflict (role) do nothing;
 
@@ -133,7 +133,7 @@ begin
   into v_clean
   from unnest(array[
     'control','operations','support','features','overview','communities',
-    'members','badges','moderation','audit','bot'
+    'members','badges','moderation','manage_moderation','audit','bot'
   ]) as permission_key;
 
   insert into public.nexora_staff_role_permissions (role, permissions, updated_by, updated_at)
