@@ -33,3 +33,26 @@
 .nexora-theme-studio-empty{display:flex;align-items:center;gap:8px;padding:18px;border:1px dashed #ffffff20;border-radius:9px;color:#a4a2b7;font-size:12px}
 .nexora-theme-studio-error{color:#ff9da8;font-size:12px}.nexora-theme-studio-note{margin:12px 0 0;color:#9291a7;font-size:11px;line-height:1.55}
 @media(max-width:1050px){.nexora-theme-studio-layout{grid-template-columns:1fr}}
+
+.nexora-theme-studio-field select{height:40px;padding:0 11px;border:1px solid #ffffff16;border-radius:9px;background:#11121b;color:#f1f0fa;font:inherit;font-size:13px;letter-spacing:normal}
+.nexora-theme-studio-preview{position:relative;isolation:isolate}
+.nexora-theme-studio-preview:before{content:"";position:absolute;inset:-35%;z-index:-1;pointer-events:none;opacity:0;background:linear-gradient(115deg,transparent 25%,color-mix(in srgb,var(--studio-accent) 48%,transparent),transparent 70%);background-size:220% 220%}
+.nexora-theme-studio-preview.motion-aurora:before{opacity:.65;filter:blur(20px);animation:nexoraStudioAurora var(--studio-motion-duration) ease-in-out infinite alternate}
+.nexora-theme-studio-preview.motion-gradient:before{opacity:.55;animation:nexoraStudioGradient var(--studio-motion-duration) linear infinite}
+.nexora-theme-studio-preview.motion-pulse:before{opacity:.45;animation:nexoraStudioPulse var(--studio-motion-duration) ease-in-out infinite}
+@keyframes nexoraStudioAurora{from{transform:translate(-8%,5%) rotate(-8deg)}to{transform:translate(8%,-5%) rotate(8deg)}}
+@keyframes nexoraStudioGradient{from{background-position:0% 50%}to{background-position:100% 50%}}
+@keyframes nexoraStudioPulse{0%,100%{opacity:.2;transform:scale(.96)}50%{opacity:.65;transform:scale(1.04)}}
+html[data-nexora-motion="aurora"] .app-shell:before,html[data-nexora-motion="gradient"] .app-shell:before,html[data-nexora-motion="pulse"] .app-shell:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.12;background:radial-gradient(ellipse at 20% 20%,var(--nexora-accent,#8b7cff),transparent 55%),radial-gradient(ellipse at 80% 75%,#3c82c4,transparent 52%);animation:nexoraAppAtmosphere var(--nexora-motion-duration,12s) ease-in-out infinite alternate}
+html[data-nexora-motion-speed="slow"]{--nexora-motion-duration:20s}
+html[data-nexora-motion-speed="normal"]{--nexora-motion-duration:12s}
+html[data-nexora-motion-speed="fast"]{--nexora-motion-duration:6s}
+html[data-nexora-motion="gradient"] .app-shell:before{background-size:160% 160%;animation-name:nexoraAppGradient}
+html[data-nexora-motion="pulse"] .app-shell:before{animation-name:nexoraAppPulse}
+@keyframes nexoraAppAtmosphere{from{transform:translate3d(-1%,0,0) scale(1)}to{transform:translate3d(1%,1%,0) scale(1.04)}}
+@keyframes nexoraAppGradient{from{background-position:0% 0%}to{background-position:100% 100%}}
+@keyframes nexoraAppPulse{0%,100%{opacity:.06}50%{opacity:.18}}
+@media(prefers-reduced-motion:reduce){.nexora-theme-studio-preview:before,.app-shell:before{animation:none!important}}
+
+html[data-nexora-motion]:not([data-nexora-motion="none"]) .app-shell{position:relative;isolation:isolate}html[data-nexora-motion]:not([data-nexora-motion="none"]) .app-shell>*{position:relative;z-index:1}
+@media(prefers-reduced-motion:reduce){html[data-nexora-motion] .app-shell:before{display:none!important}}
