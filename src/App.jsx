@@ -1036,8 +1036,7 @@ export default function App() {
       .on('postgres_changes', {
         event: '*',
         schema: 'public',
-        table: 'community_members',
-        filter: `user_id=eq.${userId}`
+        table: 'community_members'
       }, async payload => {
         if (payload.eventType === 'DELETE') {
           const removedCommunityId = payload.old?.community_id
