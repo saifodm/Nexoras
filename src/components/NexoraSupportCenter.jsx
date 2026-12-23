@@ -10,9 +10,10 @@ const DEFAULT_FLAGS = [
   ['new_community_creation', 'Community creation', 'Controls whether members can create new communities']
 ]
 
-export default function NexoraSupportCenter({ supabase, userId, userRole = 'member', isAdminView = false, onNotice = () => {} }) {
-  const isStaff = ['owner', 'admin', 'moderator'].includes(userRole)
-  const canManageFlags = ['owner', 'admin'].includes(userRole)
+export default function NexoraSupportCenter({ supabase, userId, userRole = 'member', staffPermissions = {}, isAdminView = false, onNotice = () => {} }) {
+  const canManageSupport = userRole === 'owner' || staffPermissions.support === true
+  const canManageFlags = userRole === 'owner' || staffPermissions.features === true
+  const isStaff = canManageSupport || canManageFlags
   const [tickets, setTickets] = useState([])
   const [flags, setFlags] = useState([])
   const [loading, setLoading] = useState(false)
@@ -29,8 +30,8 @@ export default function NexoraSupportCenter({ supabase, userId, userRole = 'memb
       .select('id,user_id,subject,message,status,priority,admin_response,assigned_to,created_at,updated_at')
       .order('created_at', { ascending: false }).limit(100)
     const [ticketResult, flagResult] = await Promise.all([
-      isAdminView && isStaff ? ticketQuery : ticketQuery.eq('user_id', userId),
-      isAdminView && isStaff
+      isAdminView && canManageSupport ? ticketQuery : ticketQuery.eq('user_id', userId),
+      isAdminView && canManageFlags
         ? supabase.from('nexora_platform_feature_flags').select('flag_key,enabled,description,updated_at').order('flag_key')
         : Promise.resolve({ data: [], error: null })
     ])
@@ -39,7 +40,7 @@ export default function NexoraSupportCenter({ supabase, userId, userRole = 'memb
     if (flagResult.error) onNotice('Could not load feature controls: ' + flagResult.error.message)
     else setFlags(flagResult.data || [])
     setLoading(false)
-  }, [supabase, userId, userRole, isAdminView])
+  }, [supabase, userId, userRole, staffPermissions, isAdminView])
 
   useEffect(() => { load() }, [load])
 
@@ -59,7 +60,7 @@ export default function NexoraSupportCenter({ supabase, userId, userRole = 'memb
   }
 
   async function updateTicket(ticket, patch) {
-    if (!isStaff || busy) return
+    if (!canManageSupport || busy) return
     setBusy(true)
     const { error } = await supabase.from('nexora_support_tickets').update({
       ...patch, updated_at: new Date().toISOString()
@@ -92,7 +93,7 @@ export default function NexoraSupportCenter({ supabase, userId, userRole = 'memb
     </header>
 
     {isAdminView && isStaff && <>
-      <section className="nexora-support-panel">
+      {canManageFlags && <section className="nexora-support-panel">
         <div className="nexora-support-panel-title"><ShieldCheck size={18}/><div><h3>Platform feature controls</h3><p>Live rollout controls for shipped surfaces. Marketplace, Gallery, Cosmetics, Elevate and community creation are enforced in the app. Creator Tools remains reserved until its member-facing module ships.</p></div></div>
         <div className="nexora-support-flags">
           {DEFAULT_FLAGS.map(([key, title, description]) => {
@@ -105,9 +106,8 @@ export default function NexoraSupportCenter({ supabase, userId, userRole = 'memb
             </article>
           })}
         </div>
-        {!canManageFlags && <p className="nexora-support-note">Only Owners and Admins can change platform feature flags.</p>}
-      </section>
-      <section className="nexora-support-panel">
+      </section>}
+      {canManageSupport && <section className="nexora-support-panel">
         <div className="nexora-support-panel-title"><LifeBuoy size={18}/><div><h3>Support inbox</h3><p>Review and respond to member support requests.</p></div></div>
         <div className="nexora-support-filters">
           {['open','in_progress','resolved','closed','all'].map(value => <button key={value} type="button" className={filter === value ? 'active' : ''} onClick={() => setFilter(value)}>{value === 'all' ? 'All tickets' : ticketStatusLabel(value)}</button>)}
@@ -127,7 +127,7 @@ export default function NexoraSupportCenter({ supabase, userId, userRole = 'memb
           </article>)}
           {!loading && !visibleTickets.length && <div className="nexora-support-empty"><MessageSquare size={25}/><strong>No tickets in this view</strong><span>New member requests will appear here.</span></div>}
         </div>
-      </section>
+      </section>}
     </>}
 
     {!isAdminView && <>
