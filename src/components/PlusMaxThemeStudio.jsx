@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Copy, Download, FolderOpen, Plus, RotateCcw, Save, Sparkles, Trash2 } from 'lucide-react'
 import './PlusMaxThemeStudio.css'
 
-const DEFAULT_THEME = { name: 'My custom theme', accent: '#8b7cff', background: '#171824' }
+const DEFAULT_THEME = { name: 'My custom theme', accent: '#8b7cff', background: '#171824', motion: 'none', motionSpeed: 'normal' }
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
 
 function normalizeTheme(value) {
@@ -11,12 +11,12 @@ function normalizeTheme(value) {
   const background = String(value.background || '')
   const name = String(value.name || 'Imported theme').trim().slice(0, 32)
   if (!HEX_COLOR.test(accent) || !HEX_COLOR.test(background)) return null
-  return { id: typeof value.id === 'string' ? value.id : '', name: name || 'Imported theme', accent: accent.toLowerCase(), background: background.toLowerCase() }
+  return { id: typeof value.id === 'string' ? value.id : '', name: name || 'Imported theme', accent: accent.toLowerCase(), background: background.toLowerCase(), motion: ['none', 'aurora', 'pulse', 'gradient'].includes(value.motion) ? value.motion : 'none', motionSpeed: ['slow', 'normal', 'fast'].includes(value.motionSpeed) ? value.motionSpeed : 'normal' }
 }
 
 export default function PlusMaxThemeStudio({ userId, appearanceSettings, updateAppearance, onNotice }) {
   const storageKey = `nexora-plusmax-theme-studio:${userId || 'local'}`
-  const [draft, setDraft] = useState(() => ({ ...DEFAULT_THEME, accent: appearanceSettings?.accent || DEFAULT_THEME.accent, background: appearanceSettings?.background || DEFAULT_THEME.background }))
+  const [draft, setDraft] = useState(() => ({ ...DEFAULT_THEME, accent: appearanceSettings?.accent || DEFAULT_THEME.accent, background: appearanceSettings?.background || DEFAULT_THEME.background, motion: appearanceSettings?.motion || DEFAULT_THEME.motion, motionSpeed: appearanceSettings?.motionSpeed || DEFAULT_THEME.motionSpeed }))
   const [savedThemes, setSavedThemes] = useState([])
   const [storageReady, setStorageReady] = useState(false)
   const [themeName, setThemeName] = useState(DEFAULT_THEME.name)
@@ -40,18 +40,22 @@ export default function PlusMaxThemeStudio({ userId, appearanceSettings, updateA
   }, [savedThemes, storageKey, storageReady])
 
   useEffect(() => {
-    setDraft(current => ({ ...current, accent: appearanceSettings?.accent || current.accent, background: appearanceSettings?.background || current.background }))
-  }, [appearanceSettings?.accent, appearanceSettings?.background])
+    setDraft(current => ({ ...current, accent: appearanceSettings?.accent || current.accent, background: appearanceSettings?.background || current.background, motion: appearanceSettings?.motion || current.motion, motionSpeed: appearanceSettings?.motionSpeed || current.motionSpeed }))
+  }, [appearanceSettings?.accent, appearanceSettings?.background, appearanceSettings?.motion, appearanceSettings?.motionSpeed])
 
   const previewStyle = useMemo(() => ({
     '--studio-bg': draft.background,
-    '--studio-accent': draft.accent
+    '--studio-accent': draft.accent,
+    '--studio-motion-duration': draft.motionSpeed === 'fast' ? '5s' : draft.motionSpeed === 'slow' ? '18s' : '10s',
+    '--studio-motion': draft.motion
   }), [draft.background, draft.accent])
 
   function applyTheme(theme = draft) {
     updateAppearance('accent', theme.accent)
     updateAppearance('background', theme.background)
     updateAppearance('theme', 'custom')
+    updateAppearance('motion', theme.motion || 'none')
+    updateAppearance('motionSpeed', theme.motionSpeed || 'normal')
     onNotice?.(`${theme.name || 'Custom theme'} applied.`)
   }
 
@@ -72,7 +76,7 @@ export default function PlusMaxThemeStudio({ userId, appearanceSettings, updateA
   }
 
   function exportTheme(theme) {
-    const payload = JSON.stringify({ app: 'Nexora', format: 1, theme: { name: theme.name, accent: theme.accent, background: theme.background } }, null, 2)
+    const payload = JSON.stringify({ app: 'Nexora', format: 1, theme: { name: theme.name, accent: theme.accent, background: theme.background, motion: theme.motion || 'none', motionSpeed: theme.motionSpeed || 'normal' } }, null, 2)
     const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }))
     const anchor = document.createElement('a')
     anchor.href = url
@@ -108,6 +112,8 @@ export default function PlusMaxThemeStudio({ userId, appearanceSettings, updateA
         <label className="nexora-theme-studio-field">THEME NAME<input value={themeName} maxLength={32} onChange={event => setThemeName(event.target.value)} placeholder="Name your theme"/></label>
         <label className="nexora-theme-studio-field">ACCENT COLOR<div className="nexora-theme-studio-color"><input type="color" value={draft.accent} onChange={event => setDraft(current => ({ ...current, accent: event.target.value }))}/><code>{draft.accent.toUpperCase()}</code></div></label>
         <label className="nexora-theme-studio-field">APP BACKGROUND<div className="nexora-theme-studio-color"><input type="color" value={draft.background} onChange={event => setDraft(current => ({ ...current, background: event.target.value }))}/><code>{draft.background.toUpperCase()}</code></div></label>
+        <label className="nexora-theme-studio-field">BACKGROUND ANIMATION<select value={draft.motion} onChange={event => setDraft(current => ({ ...current, motion: event.target.value }))}><option value="none">Off</option><option value="aurora">Aurora</option><option value="gradient">Flowing gradient</option><option value="pulse">Soft pulse</option></select></label>
+        <label className="nexora-theme-studio-field">ANIMATION SPEED<select value={draft.motionSpeed} onChange={event => setDraft(current => ({ ...current, motionSpeed: event.target.value }))}><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select></label>
         <div className="nexora-theme-studio-actions">
           <button type="button" onClick={() => applyTheme()}><Check size={15}/> Apply</button>
           <button type="button" onClick={saveTheme}><Save size={15}/> Save theme</button>
@@ -116,7 +122,7 @@ export default function PlusMaxThemeStudio({ userId, appearanceSettings, updateA
       </div>
       <div className="nexora-theme-studio-preview-wrap">
         <span className="nexora-theme-studio-eyebrow">LIVE PREVIEW</span>
-        <div className="nexora-theme-studio-preview" style={previewStyle}>
+        <div className={`nexora-theme-studio-preview motion-${draft.motion}`} style={previewStyle}>
           <div className="nexora-theme-studio-preview-rail"><i/><i/><i/></div>
           <div className="nexora-theme-studio-preview-main"><div className="nexora-theme-studio-preview-heading"><b>Nexora</b><span>PREVIEW</span></div><div className="nexora-theme-studio-preview-channel"><i/> general</div><div className="nexora-theme-studio-preview-message"><i/> Your communities, your style.</div><div className="nexora-theme-studio-preview-button">Accent preview</div></div>
         </div>
@@ -127,7 +133,7 @@ export default function PlusMaxThemeStudio({ userId, appearanceSettings, updateA
     <div className="nexora-theme-studio-saved-list">
       {savedThemes.map(theme => <article className="nexora-theme-studio-saved" key={theme.id}>
         <div className="nexora-theme-studio-saved-swatches"><i style={{ background: theme.background }}/><i style={{ background: theme.accent }}/></div>
-        <div className="nexora-theme-studio-saved-info"><strong>{theme.name}</strong><small>{theme.background.toUpperCase()} · {theme.accent.toUpperCase()}</small></div>
+        <div className="nexora-theme-studio-saved-info"><strong>{theme.name}</strong><small>{theme.background.toUpperCase()} · {theme.accent.toUpperCase()} · {(theme.motion || "none").toUpperCase()}</small></div>
         <button type="button" title="Apply theme" aria-label={`Apply ${theme.name}`} onClick={() => { setDraft(current => ({ ...current, ...theme })); applyTheme(theme) }}><Check size={15}/></button>
         <button type="button" title="Duplicate theme" aria-label={`Duplicate ${theme.name}`} onClick={() => duplicateTheme(theme)}><Copy size={15}/></button>
         <button type="button" title="Export theme" aria-label={`Export ${theme.name}`} onClick={() => exportTheme(theme)}><Download size={15}/></button>
