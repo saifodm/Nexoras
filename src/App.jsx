@@ -17,6 +17,7 @@ import PremiumMediaGallery from './components/PremiumMediaGallery'
 import NexoraAdminControlCenter from './components/NexoraAdminControlCenter'
 import NexoraSupportCenter from './components/NexoraSupportCenter'
 import NexoraAdminOperations from './components/NexoraAdminOperations'
+import NexoraAdminAuditLogs from './components/NexoraAdminAuditLogs'
 import NexoraSocialDiscovery from './components/NexoraSocialDiscovery'
 import useNexoraPlatformFlags from './hooks/useNexoraPlatformFlags'
 import FormattedComposerInput from './components/FormattedComposerInput'
@@ -7429,14 +7430,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                     })}</div>}
                   </div>
                 </>}
-              </section> : <section className="nexora-admin-audit-page">
-                <div className="nexora-admin-section-heading"><div><span>TRANSPARENCY</span><h2>Global Audit Logs</h2><p>Review recent platform-wide moderation events.</p></div><button className="nexora-admin-refresh" onClick={loadGlobalModeration} disabled={moderationLoading}><RefreshCw size={15}/> {moderationLoading ? 'Refreshing…' : 'Refresh'}</button></div>
-                {!['owner', 'admin', 'moderator'].includes(userRole) ? <div className="nexora-admin-access-card"><ShieldCheck size={24}/><strong>Staff access required</strong><p>Global audit logs are available to platform staff.</p></div> : <div className="nexora-admin-audit-card">{moderationLoading ? <div className="nexora-admin-mod-empty">Loading audit events…</div> : globalAuditLogs.length === 0 ? <div className="nexora-admin-mod-empty">No global audit events yet.</div> : <div className="nexora-admin-audit-list">{globalAuditLogs.map(entry => {
-                  const actor = allMembers.find(member => member.id === entry.actor_id)
-                  const target = allMembers.find(member => member.id === entry.target_user_id)
-                  return <article className="nexora-admin-audit-row" key={entry.id}><div className="nexora-admin-audit-icon"><ClipboardList size={16}/></div><div className="nexora-admin-audit-content"><strong>{String(entry.action || 'Moderation event').replaceAll('_', ' ')}</strong><p>{entry.reason || 'No reason provided'}</p><small>{actor?.display_name || 'System'}{target ? ` → ${target.display_name || 'Nexora user'}` : ''} · {new Date(entry.created_at).toLocaleString()}</small></div></article>
-                })}</div>}</div>}
-              </section>}
+              </section> : <NexoraAdminAuditLogs entries={globalAuditLogs} members={allMembers} loading={moderationLoading} onRefresh={loadGlobalModeration} userRole={userRole} />}
             </main>
           </div>
         </div>
