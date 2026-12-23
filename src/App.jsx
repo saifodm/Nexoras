@@ -12,6 +12,7 @@ import ScreenSharePanel from './components/ScreenSharePanel'
 import VoiceMusicBot from './components/VoiceMusicBot'
 import PremiumMarketplace from './components/PremiumMarketplace'
 import PlusMaxThemeStudio from './components/PlusMaxThemeStudio'
+import PlusMaxDashboard from './components/PlusMaxDashboard'
 import PremiumMediaGallery from './components/PremiumMediaGallery'
 import NexoraAdminControlCenter from './components/NexoraAdminControlCenter'
 import NexoraSupportCenter from './components/NexoraSupportCenter'
@@ -628,9 +629,17 @@ export default function App() {
   })
   useEffect(() => {
     const allowedTheme = ['dark', 'midnight', 'amoled', 'lavender', 'custom'].includes(appearanceSettings.theme) ? appearanceSettings.theme : 'dark'
+    const allowedMotion = ['none', 'aurora', 'pulse', 'gradient'].includes(appearanceSettings.motion) ? appearanceSettings.motion : 'none'
+    const allowedSpeed = ['slow', 'normal', 'fast'].includes(appearanceSettings.motionSpeed) ? appearanceSettings.motionSpeed : 'normal'
     document.documentElement.dataset.nexoraTheme = allowedTheme
+    document.documentElement.dataset.nexoraMotion = allowedMotion
+    document.documentElement.dataset.nexoraMotionSpeed = allowedSpeed
     try { localStorage.setItem('nexora-appearance-settings', JSON.stringify(appearanceSettings)) } catch {}
-    return () => { delete document.documentElement.dataset.nexoraTheme }
+    return () => {
+      delete document.documentElement.dataset.nexoraTheme
+      delete document.documentElement.dataset.nexoraMotion
+      delete document.documentElement.dataset.nexoraMotionSpeed
+    }
   }, [appearanceSettings])
   const updateAppearance = (key, value) => setAppearanceSettings(current => ({ ...current, [key]: value }))
   const [notificationPermission, setNotificationPermission] = useState(() => {
@@ -6444,6 +6453,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" className={userSettingsTab === 'notifications' ? 'active' : ''} onClick={() => setUserSettingsTab('notifications')}><Bell size={15}/> Notifications</button>
               <button type="button" disabled><MessageSquare size={15}/> Chat &amp; Messages <small>Coming soon</small></button>
               <button type="button" className={userSettingsTab === 'appearance' ? 'active' : ''} onClick={() => setUserSettingsTab('appearance')}><Sparkles size={15}/> Appearance</button>
+              {isNexoraPlusMax && <button type="button" className={userSettingsTab === 'plus-max' ? 'active' : ''} onClick={() => setUserSettingsTab('plus-max')}><Crown size={15}/> Plus Max Dashboard</button>}
               {platformFeatureFlags.theme_marketplace !== false && <button type="button" className={userSettingsTab === 'marketplace' ? 'active' : ''} onClick={() => setUserSettingsTab('marketplace')}><Palette size={15}/> Theme Marketplace</button>}
               {platformFeatureFlags.cloud_media_gallery !== false && <button type="button" className={userSettingsTab === 'media-gallery' ? 'active' : ''} onClick={() => setUserSettingsTab('media-gallery')}><ImageIcon size={15}/> Cloud Media Gallery</button>}
               <button type="button" disabled><Settings size={15}/> Accessibility <small>Coming soon</small></button>
@@ -6453,7 +6463,15 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <div className="nexora-user-settings-group"><span>HELP & SUPPORT</span><button type="button" className={userSettingsTab === 'support' ? 'active' : ''} onClick={() => setUserSettingsTab('support')}><LifeBuoy size={15}/> Support Center</button></div>
             <div className="nexora-voice-settings-nav-note">Voice settings are saved on this device.</div>
           </aside>
-          {userSettingsTab === 'support' ? <NexoraSupportCenter supabase={supabase} userId={session.user.id} userRole={userRole} onNotice={setNotice}/> : userSettingsTab === 'media-gallery' ? (platformFeatureFlags.cloud_media_gallery === false ? <div className="nexora-ops-empty">Cloud Media Gallery is temporarily unavailable.</div> : <PremiumMediaGallery supabase={supabase} userId={session.user.id} isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax}/>) : userSettingsTab === 'marketplace' ? (platformFeatureFlags.theme_marketplace === false ? <div className="nexora-ops-empty">Theme Marketplace is temporarily unavailable.</div> : <PremiumMarketplace isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax} appearanceSettings={appearanceSettings} updateAppearance={updateAppearance} onNotice={setNotice}/>) : userSettingsTab === 'appearance' ? <section className="nexora-voice-settings-content nexora-appearance-settings-content">
+          {userSettingsTab === 'plus-max' ? (isNexoraPlusMax ? <PlusMaxDashboard
+            onOpenThemeStudio={() => setUserSettingsTab('appearance')}
+            onOpenMarketplace={() => setUserSettingsTab('marketplace')}
+            onOpenMediaGallery={() => setUserSettingsTab('media-gallery')}
+            onOpenProfile={() => { openOwnProfileEditor() }}
+            onOpenServerSettings={() => { if (!activeCommunity) { setNotice('Select a community first to customize its server.'); return } openCommunitySettings() }}
+            activeCommunityName={activeCommunity?.name || ''}
+            canManageServer={Boolean(activeCommunity && (isCommunityOwnerOrGlobalOwner || userRole === 'admin' || canManageCommunityRoles || canViewAuditLog))}
+          /> : <div className="nexora-ops-empty">The Plus Max Dashboard requires an active Plus Max membership.</div>) : userSettingsTab === 'support' ? <NexoraSupportCenter supabase={supabase} userId={session.user.id} userRole={userRole} onNotice={setNotice}/> : userSettingsTab === 'media-gallery' ? (platformFeatureFlags.cloud_media_gallery === false ? <div className="nexora-ops-empty">Cloud Media Gallery is temporarily unavailable.</div> : <PremiumMediaGallery supabase={supabase} userId={session.user.id} isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax}/>) : userSettingsTab === 'marketplace' ? (platformFeatureFlags.theme_marketplace === false ? <div className="nexora-ops-empty">Theme Marketplace is temporarily unavailable.</div> : <PremiumMarketplace isNexoraPlus={isNexoraPlus} isNexoraPlusMax={isNexoraPlusMax} appearanceSettings={appearanceSettings} updateAppearance={updateAppearance} onNotice={setNotice}/>) : userSettingsTab === 'appearance' ? <section className="nexora-voice-settings-content nexora-appearance-settings-content">
             <div className="nexora-voice-settings-heading"><span>APP SETTINGS</span><h1>Appearance</h1><p>Make Nexora feel like yours. Your choices are saved on this device.</p></div>
             <section className="nexora-audio-card nexora-appearance-card">
               <div className="nexora-audio-card-heading"><span className="nexora-audio-icon"><Sparkles size={19}/></span><div><h2>Choose a theme</h2><p>Switch the overall look of the Nexora desktop app.</p></div></div>
