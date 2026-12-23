@@ -231,6 +231,12 @@ begin
     execute 'create policy "Nexora staff permission access warnings read" on public.nexora_global_warnings for select to authenticated using (public.nexora_staff_can(''moderation''))';
     execute 'drop policy if exists "Nexora staff permission gate warnings read" on public.nexora_global_warnings';
     execute 'create policy "Nexora staff permission gate warnings read" on public.nexora_global_warnings as restrictive for select to authenticated using (public.nexora_staff_can(''moderation''))';
+    execute 'drop policy if exists "Nexora staff permission gate warnings update" on public.nexora_global_warnings';
+    execute 'create policy "Nexora staff permission gate warnings update" on public.nexora_global_warnings as restrictive for update to authenticated using (public.nexora_staff_can(''manage_moderation'')) with check (public.nexora_staff_can(''manage_moderation''))';
+    execute 'drop policy if exists "Nexora staff permission gate warnings insert" on public.nexora_global_warnings';
+    execute 'create policy "Nexora staff permission gate warnings insert" on public.nexora_global_warnings as restrictive for insert to authenticated with check (public.nexora_staff_can(''manage_moderation''))';
+    execute 'drop policy if exists "Nexora staff permission gate warnings delete" on public.nexora_global_warnings';
+    execute 'create policy "Nexora staff permission gate warnings delete" on public.nexora_global_warnings as restrictive for delete to authenticated using (public.nexora_staff_can(''manage_moderation''))';
   end if;
   if to_regclass('public.nexora_global_bans') is not null then
     execute 'alter table public.nexora_global_bans enable row level security';
@@ -238,6 +244,12 @@ begin
     execute 'create policy "Nexora staff permission access bans read" on public.nexora_global_bans for select to authenticated using (public.nexora_staff_can(''moderation''))';
     execute 'drop policy if exists "Nexora staff permission gate bans read" on public.nexora_global_bans';
     execute 'create policy "Nexora staff permission gate bans read" on public.nexora_global_bans as restrictive for select to authenticated using (public.nexora_staff_can(''moderation''))';
+    execute 'drop policy if exists "Nexora staff permission gate bans update" on public.nexora_global_bans';
+    execute 'create policy "Nexora staff permission gate bans update" on public.nexora_global_bans as restrictive for update to authenticated using (public.nexora_staff_can(''manage_moderation'')) with check (public.nexora_staff_can(''manage_moderation''))';
+    execute 'drop policy if exists "Nexora staff permission gate bans insert" on public.nexora_global_bans';
+    execute 'create policy "Nexora staff permission gate bans insert" on public.nexora_global_bans as restrictive for insert to authenticated with check (public.nexora_staff_can(''manage_moderation''))';
+    execute 'drop policy if exists "Nexora staff permission gate bans delete" on public.nexora_global_bans';
+    execute 'create policy "Nexora staff permission gate bans delete" on public.nexora_global_bans as restrictive for delete to authenticated using (public.nexora_staff_can(''manage_moderation''))';
   end if;
 end;
 $$;
