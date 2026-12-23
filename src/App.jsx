@@ -995,14 +995,19 @@ export default function App() {
     }
     let cancelled = false
     async function load() {
-      const [{ data: profileData, error: profileError }, { data: communityData, error: communityError }] = await Promise.all([
+      const [{ data: profileData, error: profileError }, { data: communityData, error: communityError }, { data: membershipData, error: membershipError }] = await Promise.all([
         supabase.from('profiles').select('id, public_id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, profile_effect, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status, profile_showcase').eq('id', session.user.id).maybeSingle(),
-        supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url, server_tag, server_tag_icon_url, is_public').order('created_at', { ascending: true })
+        supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url, server_tag, server_tag_icon_url, is_public').order('created_at', { ascending: true }),
+        supabase.from('community_members').select('community_id').eq('user_id', session.user.id)
       ])
       if (cancelled) return
       if (profileError) setNotice(`Could not load profile: ${profileError.message}`)
       if (communityError) setNotice(`Could not load communities: ${communityError.message}`)
-      const nextCommunities = communityData || []
+      if (membershipError) setNotice(`Could not load your server memberships: ${membershipError.message}`)
+      const membershipIds = new Set((membershipData || []).map(row => row.community_id).filter(Boolean))
+      const nextCommunities = (communityData || []).filter(community =>
+        membershipIds.has(community.id) || community.owner_id === session.user.id
+      )
       setCommunities(nextCommunities)
       setActiveCommunityId(current => current && nextCommunities.some(c => c.id === current) ? current : nextCommunities[0]?.id || null)
       const { data: membersData, error: membersError } = await supabase
@@ -1026,6 +1031,38 @@ export default function App() {
     load()
     return () => { cancelled = true }
   }, [session])
+
+  // Keep the server rail in sync with membership changes made by other users.
+  // In particular, a kicked member must lose the server in their own open client.
+  useEffect(() => {
+    const userId = session?.user?.id
+    if (!userId) return undefined
+    const channel = supabase.channel(`community-membership-sync:${userId}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'community_members'
+      }, async payload => {
+        if (payload.eventType === 'DELETE') {
+          const removedCommunityId = payload.old?.community_id
+          if (removedCommunityId) {
+            setCommunities(current => current.filter(community => community.id !== removedCommunityId))
+            setActiveCommunityId(current => current === removedCommunityId ? null : current)
+          }
+        }
+        const [{ data: memberships, error: membershipsError }, { data: availableCommunities, error: communitiesError }] = await Promise.all([
+          supabase.from('community_members').select('community_id').eq('user_id', userId),
+          supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url, server_tag, server_tag_icon_url, is_public').order('created_at', { ascending: true })
+        ])
+        if (membershipsError || communitiesError) return
+        const joinedIds = new Set((memberships || []).map(row => row.community_id).filter(Boolean))
+        const joinedCommunities = (availableCommunities || []).filter(community => joinedIds.has(community.id) || community.owner_id === userId)
+        setCommunities(joinedCommunities)
+        setActiveCommunityId(current => current && joinedCommunities.some(community => community.id === current) ? current : joinedCommunities[0]?.id || null)
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [session?.user?.id])
 
   useEffect(() => {
     const targetUserId = selectedProfile?.id
