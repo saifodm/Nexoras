@@ -9667,3 +9667,32 @@ html[data-nexora-theme="custom"] #root > .app-shell .channel-link:hover,
 html[data-nexora-theme="custom"] #root > .app-shell .header-actions button:hover {
   background: var(--nx-surface-hover) !important;
 }
+
+/* Global joined-server emoji picker and animated custom reaction support */
+.nexora-reaction-emoji-picker {
+  width: min(330px, calc(100vw - 40px));
+  max-height: min(390px, calc(100vh - 100px));
+  overflow: auto;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.nexora-emoji-search {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 8px;
+  outline: none;
+  background: rgba(8,7,15,.55);
+  color: #f4efff;
+  font: inherit;
+  font-size: 12px;
+}
+.nexora-reaction-custom-emoji {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  vertical-align: middle;
+}
