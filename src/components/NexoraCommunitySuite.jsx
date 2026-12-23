@@ -8,7 +8,7 @@ const dateTimeLocal = value => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 
-export default function NexoraCommunitySuite({ supabase, communityId, communityName, canManage, voiceStatus = 'disconnected', joinedVoiceChannelId, onNotice }) {
+export default function NexoraCommunitySuite({ supabase, communityId, communityName, canManage, voiceStatus = 'disconnected', joinedVoiceChannelId, onNotice, onOpenAutoMod }) {
   const [tab, setTab] = useState('onboarding')
   const [loading, setLoading] = useState(false)
   const [onboarding, setOnboarding] = useState(emptyOnboarding)
@@ -22,6 +22,8 @@ export default function NexoraCommunitySuite({ supabase, communityId, communityN
   const [backupLabel, setBackupLabel] = useState('Manual backup')
   const [busyBackupId, setBusyBackupId] = useState('')
   const [analytics, setAnalytics] = useState(null)
+  const [automodSettings, setAutomodSettings] = useState(null)
+  const [automodEvents, setAutomodEvents] = useState([])
   const [currentUserId, setCurrentUserId] = useState(null)
   const [onboardingComplete, setOnboardingComplete] = useState(false)
 
@@ -57,6 +59,15 @@ export default function NexoraCommunitySuite({ supabase, communityId, communityN
     if (error) { notify('Could not load backups: ' + error.message); return }
     setBackups(data || [])
   }, [supabase, communityId])
+  const loadAutomod = useCallback(async () => {
+    const [settings, events] = await Promise.all([
+      supabase.from('nexora_automod_settings').select('block_invites,block_external_links,block_banned_words,anti_spam,max_messages_per_10_seconds').eq('community_id', communityId).maybeSingle(),
+      supabase.from('nexora_automod_events').select('id,rule_key,reason,created_at').eq('community_id', communityId).order('created_at', { ascending: false }).limit(12)
+    ])
+    if (settings.error || events.error) { notify('Could not load AutoMod overview: ' + (settings.error || events.error).message); return }
+    setAutomodSettings(settings.data || {})
+    setAutomodEvents(events.data || [])
+  }, [supabase, communityId])
   const loadAnalytics = useCallback(async () => {
     const { data, error } = await supabase.rpc('nexora_community_get_suite_analytics', { _community_id: communityId })
     if (error) { notify('Could not load analytics: ' + error.message); return }
@@ -65,9 +76,9 @@ export default function NexoraCommunitySuite({ supabase, communityId, communityN
   const refresh = useCallback(async () => {
     if (!communityId) return
     setLoading(true)
-    await Promise.all([loadOnboarding(), loadEvents(), ...(canManage ? [loadBackups(), loadAnalytics()] : [])])
+    await Promise.all([loadOnboarding(), loadEvents(), ...(canManage ? [loadBackups(), loadAnalytics(), loadAutomod()] : [])])
     setLoading(false)
-  }, [communityId, canManage, loadOnboarding, loadEvents, loadBackups, loadAnalytics])
+  }, [communityId, canManage, loadOnboarding, loadEvents, loadBackups, loadAnalytics, loadAutomod])
   useEffect(() => { refresh() }, [refresh])
 
   async function saveOnboarding(event) {
@@ -133,7 +144,7 @@ export default function NexoraCommunitySuite({ supabase, communityId, communityN
 
   const tabs = [
     ['onboarding', 'Onboarding', Users], ['events', 'Events', CalendarDays],
-    ...(canManage ? [['backups', 'Backups', Download], ['analytics', 'Analytics', Activity]] : []),
+    ...(canManage ? [['automod', 'AutoMod', ShieldCheck], ['backups', 'Backups', Download], ['analytics', 'Analytics', Activity]] : []),
     ['voice', 'Voice & streaming', Video]
   ]
   const upcoming = useMemo(() => events.filter(event => new Date(event.starts_at).getTime() >= Date.now()), [events])
@@ -164,6 +175,13 @@ export default function NexoraCommunitySuite({ supabase, communityId, communityN
         <button type="submit" disabled={savingEvent}>{savingEvent ? 'Creating…' : 'Create event'}</button>
       </form>}
       <div className="nexora-suite-event-list">{events.map(event => <article key={event.id}><div className="nexora-suite-event-date"><strong>{new Date(event.starts_at).toLocaleDateString(undefined,{day:'2-digit'})}</strong><span>{new Date(event.starts_at).toLocaleDateString(undefined,{month:'short'})}</span></div><div className="nexora-suite-event-copy"><h3>{event.title}</h3><p>{event.description || 'No description provided.'}</p><small>{new Date(event.starts_at).toLocaleString()} {event.location ? ' · ' + event.location : ''}</small></div><div className="nexora-suite-event-actions"><button type="button" onClick={() => rsvp(event.id,'going')}>Going</button><button type="button" onClick={() => rsvp(event.id,'interested')}>Interested</button></div></article>)}{!events.length && <p className="nexora-suite-muted">No events yet.</p>}</div>
+    </div>}
+    {tab === 'automod' && canManage && <div className="nexora-suite-panel">
+      <div className="nexora-suite-section-title"><div><h2>AutoMod overview</h2><p>Review the protections already configured for this community.</p></div><span className="nexora-suite-tag">EXISTING RULE ENGINE</span></div>
+      <div className="nexora-suite-metrics">{[['Invite links',automodSettings?.block_invites],['External links',automodSettings?.block_external_links],['Blocked words',automodSettings?.block_banned_words],['Anti-spam',automodSettings?.anti_spam]].map(([label,enabled]) => <article key={label}><strong>{enabled ? 'On' : 'Off'}</strong><span>{label}</span></article>)}</div>
+      <p className="nexora-suite-muted">Spam threshold: {automodSettings?.max_messages_per_10_seconds || 6} messages per 10 seconds. Existing message filtering remains in place.</p>
+      <button type="button" className="nexora-suite-manage-button" onClick={onOpenAutoMod}>Open AutoMod rule settings</button>
+      <div className="nexora-suite-event-list">{automodEvents.map(item => <article key={item.id}><div className="nexora-suite-backup-icon"><ShieldCheck size={18}/></div><div className="nexora-suite-event-copy"><h3>{String(item.rule_key || 'rule').replaceAll('_',' ')}</h3><p>{item.reason}</p><small>{new Date(item.created_at).toLocaleString()}</small></div></article>)}{!automodEvents.length && <p className="nexora-suite-muted">No AutoMod events have been recorded recently.</p>}</div>
     </div>}
     {tab === 'backups' && canManage && <div className="nexora-suite-panel">
       <div className="nexora-suite-section-title"><div><h2>Server backups</h2><p>Save a snapshot of categories and channels. Restores add missing items without deleting existing content.</p></div><span className="nexora-suite-tag">ADMIN ONLY</span></div>
