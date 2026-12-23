@@ -9603,3 +9603,14 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
 .nexora-server-tag-settings .nexora-server-tag-code-field{display:flex;flex-direction:column;gap:8px;cursor:text}
 .nexora-server-tag-settings .nexora-server-tag-code-field input{display:block;width:100%;min-height:42px;box-sizing:border-box;padding:11px 13px;border:1px solid #665080;border-radius:8px;background:#171321;color:#fff;font-size:15px;font-weight:800;letter-spacing:3px;cursor:text;pointer-events:auto;user-select:text}
 .nexora-server-tag-settings .nexora-server-tag-code-field input:focus{outline:2px solid #9271c6;outline-offset:2px;border-color:#b89be5}
+
+
+/* Nexora layout fix — keep the server rail filling its grid column.
+   Older fixed 64px rail sizing left an exposed strip of the app background
+   when the desktop grid column was 76px wide. */
+#root > .app-shell > .server-rail {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
