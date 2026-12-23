@@ -20,7 +20,7 @@ create table if not exists public.nexora_community_onboarding_completions (
 create table if not exists public.nexora_community_events (
   id uuid primary key default gen_random_uuid(),
   community_id uuid not null references public.communities(id) on delete cascade,
-  created_by uuid not null references auth.users(id) on delete restrict,
+  created_by uuid not null references auth.users(id) on delete cascade,
   title text not null check (char_length(btrim(title)) between 1 and 120),
   description text not null default '' check (char_length(description) <= 3000),
   starts_at timestamptz not null,
