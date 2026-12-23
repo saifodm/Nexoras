@@ -22,9 +22,16 @@ export default function NexoraCommunitySuite({ supabase, communityId, communityN
   const [backupLabel, setBackupLabel] = useState('Manual backup')
   const [busyBackupId, setBusyBackupId] = useState('')
   const [analytics, setAnalytics] = useState(null)
+  const [currentUserId, setCurrentUserId] = useState(null)
+  const [onboardingComplete, setOnboardingComplete] = useState(false)
 
   const notify = message => onNotice?.(message)
   const loadOnboarding = useCallback(async () => {
+    const { data: userResult } = await supabase.auth.getUser()
+    const userId = userResult?.user?.id || null
+    setCurrentUserId(userId)
+    const { data: completion } = userId ? await supabase.from('nexora_community_onboarding_completions').select('accepted_rules_at').eq('community_id', communityId).eq('user_id', userId).maybeSingle() : { data: null }
+    setOnboardingComplete(Boolean(completion?.accepted_rules_at))
     const { data, error } = await supabase.from('nexora_community_onboarding').select('*').eq('community_id', communityId).maybeSingle()
     if (error) { notify('Could not load onboarding settings: ' + error.message); return }
     const next = { ...emptyOnboarding, ...(data || {}) }
@@ -75,6 +82,11 @@ export default function NexoraCommunitySuite({ supabase, communityId, communityN
     setSavingOnboarding(false)
     if (error) notify('Could not save onboarding: ' + error.message)
     else { setOnboarding(current => ({ ...current, rules })); notify('Onboarding settings saved.') }
+  }
+  async function completeOnboarding() {
+    const { error } = await supabase.rpc('nexora_community_complete_onboarding', { _community_id: communityId })
+    if (error) notify('Could not record onboarding: ' + error.message)
+    else { setOnboardingComplete(true); notify('Rules acknowledgement saved.') }
   }
   async function createEvent(event) {
     event.preventDefault()
@@ -139,7 +151,8 @@ export default function NexoraCommunitySuite({ supabase, communityId, communityN
         <label className="nexora-suite-toggle"><span><strong>Require rules acknowledgement</strong><small>Store a member's acknowledgement when they complete onboarding.</small></span><input type="checkbox" checked={onboarding.require_rules_acceptance} onChange={e => setOnboarding(v => ({...v,require_rules_acceptance:e.target.checked}))}/></label>
         <button type="submit" disabled={savingOnboarding}>{savingOnboarding ? 'Saving…' : 'Save onboarding'}</button>
       </form> : <div className="nexora-suite-readonly"><h3>{onboarding.welcome_title}</h3><p>{onboarding.welcome_message || 'Welcome to the community.'}</p><ol>{(onboarding.rules || []).map((rule,index) => <li key={index}>{rule}</li>)}</ol></div>}
-      <p className="nexora-suite-muted">This creates and stores the community's onboarding configuration. It does not block membership entry; connect it to your join/invite flow in a follow-up before enforcing mandatory acceptance.</p>
+      {onboarding.require_rules_acceptance && <div className="nexora-suite-ack">{onboardingComplete ? <><CheckCircle2 size={17}/> Rules acknowledgement recorded for this account.</> : <><span>Have you read the rules?</span><button type="button" onClick={completeOnboarding} disabled={!currentUserId}>I have read the rules</button></>}</div>}
+      <p className="nexora-suite-muted">Acknowledgements are saved per member. The current join flow is not blocked; mandatory pre-join gating requires a separate invite/join-flow change.</p>
     </div>}
     {tab === 'events' && <div className="nexora-suite-panel">
       <div className="nexora-suite-section-title"><div><h2>Community events</h2><p>Schedule meetups and let members RSVP.</p></div><span className="nexora-suite-tag">{upcoming.length} UPCOMING</span></div>
