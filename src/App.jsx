@@ -5852,7 +5852,7 @@ export default function App() {
 
   useEffect(() => {
     if (mainView === 'admin' && adminTab === 'overview' && ['owner', 'admin', 'moderator'].includes(userRole)) loadAdminAnalytics()
-  }, [session, mainView, adminTab, userRole])
+  }, [session, mainView, adminTab, userRole, staffPermissions])
 
   async function loadBotCampaigns() {
     if (!session?.user?.id || !canAccessStaffTab('bot')) return
@@ -5938,32 +5938,33 @@ export default function App() {
 
   useEffect(() => {
     if (mainView === 'admin' && adminTab === 'communities' && ['owner','admin','moderator'].includes(userRole)) loadAdminCommunities()
-  }, [session, mainView, adminTab, userRole])
+  }, [session, mainView, adminTab, userRole, staffPermissions])
 
   useEffect(() => {
     if (mainView === 'admin' && adminTab === 'communities' && selectedAdminCommunityId && ['owner','admin','moderator'].includes(userRole)) loadAdminCommunityDetails(selectedAdminCommunityId)
-  }, [session, mainView, adminTab, selectedAdminCommunityId, userRole])
+  }, [session, mainView, adminTab, selectedAdminCommunityId, userRole, staffPermissions])
 
   async function loadGlobalModeration() {
     if (!session || !(canAccessStaffTab('moderation') || canAccessStaffTab('audit'))) return
     setModerationLoading(true)
     setReportsLoading(true)
+    const canModerate = canAccessStaffTab('moderation')
+    const canAudit = canAccessStaffTab('audit')
     const [warningsResult, bansResult, auditResult, reportsResult] = await Promise.all([
-      supabase.from('nexora_global_warnings')
+      canModerate ? supabase.from('nexora_global_warnings')
         .select('id, user_id, issued_by, reason, created_at, expires_at, revoked_at, revoked_by')
-        .order('created_at', { ascending: false }).limit(100),
-      supabase.from('nexora_global_bans')
+        .order('created_at', { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
+      canModerate ? supabase.from('nexora_global_bans')
         .select('id, user_id, banned_by, reason, created_at, expires_at, revoked_at, revoked_by')
-        .order('created_at', { ascending: false }).limit(100),
-      supabase.from('nexora_global_audit_logs')
+        .order('created_at', { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
+      canAudit ? supabase.from('nexora_global_audit_logs')
         .select('id, actor_id, target_user_id, action, reason, details, created_at')
-        .order('created_at', { ascending: false }).limit(100)
-,
-      supabase.from('nexora_global_reports')
+        .order('created_at', { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
+      canModerate ? supabase.from('nexora_global_reports')
         .select('id, reporter_id, reported_user_id, context_type, message_id, content_snapshot, reason, status, resolution_note, reviewed_by, reviewed_at, created_at')
-        .order('created_at', { ascending: false }).limit(200)
+        .order('created_at', { ascending: false }).limit(200) : Promise.resolve({ data: [], error: null })
     ])
-    if (warningsResult.error || bansResult.error || auditResult.error) {
+    if ((canModerate && (warningsResult.error || bansResult.error)) || (canAudit && auditResult.error)) {
       const firstError = warningsResult.error || bansResult.error || auditResult.error
       setNotice(`Could not load global moderation data: ${firstError.message}`)
     }
@@ -7359,7 +7360,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   {!allMembers.some(member => `${member.display_name || ''} ${member.user_tag || ''}`.toLowerCase().includes(roleSearch.toLowerCase())) && <p className="nexora-friends-empty">No members found.</p>}
                 </div>
               </section> : adminTab === 'permissions' ? <section className="nexora-admin-permissions-page">
-                <div className="nexora-admin-section-heading"><div><span>ACCESS CONTROL</span><h2>Roles &amp; Permissions</h2><p>Understand platform access levels and who can perform sensitive actions.</p></div><button type="button" className="nexora-admin-refresh" onClick={() => setAdminTab('members')}><Users size={15}/> Manage members</button></div>
+                <div className="nexora-admin-section-heading"><div><span>ACCESS CONTROL</span><h2>Roles &amp; Permissions</h2><p>Review platform roles. The Owner can configure Admin and Moderator dashboard access in Staff Permissions.</p></div><div className="nexora-admin-header-actions"><button type="button" className="nexora-admin-refresh" onClick={() => setAdminTab('members')}><Users size={15}/> Manage members</button>{userRole === 'owner' && <button type="button" className="nexora-admin-refresh" onClick={() => setAdminTab('staff-permissions')}><Lock size={15}/> Staff Permissions</button>}</div></div>
                 <div className="nexora-admin-permission-role-grid">
                   {[
                     {key:'owner',title:'Owner',description:'Full platform ownership and final authority',tone:'owner'},
@@ -7373,7 +7374,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   </article>)}
                 </div>
                 <section className="nexora-admin-permission-matrix">
-                  <div className="nexora-admin-card-heading"><div><ShieldCheck size={19}/><strong>Platform permission matrix</strong></div><span>CURRENT ACCESS RULES</span></div>
+                  <div className="nexora-admin-card-heading"><div><ShieldCheck size={19}/><strong>Platform permission matrix</strong></div><span>DEFAULT ACCESS · OWNER CONFIGURABLE</span></div>
                   <div className="nexora-admin-permission-table-wrap"><table className="nexora-admin-permission-table">
                     <thead><tr><th>Capability</th><th>Owner</th><th>Admin</th><th>Moderator</th><th>Member</th></tr></thead>
                     <tbody>
@@ -7382,7 +7383,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                         ['Inspect communities',1,1,1,0],
                         ['Review and resolve reports',1,1,1,0],
                         ['View global audit logs',1,1,1,0],
-                        ['Issue or revoke global moderation',1,1,0,0],
+                        ['Issue or revoke global moderation',1,1,1,0],
                         ['Manage official badges',1,1,0,0],
                         ['Send Nexora Bot announcements',1,1,0,0],
                         ['Change platform staff roles',1,0,0,0]
