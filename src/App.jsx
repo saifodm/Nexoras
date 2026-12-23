@@ -2003,6 +2003,44 @@ export default function App() {
     setWarningAcknowledgingId('')
   }
 
+  async function handleServerInviteGoToServer(invite) {
+    if (!invite?.community_id || !session?.user?.id) return
+    const existingCommunity = communities.find(community => community.id === invite.community_id)
+    if (existingCommunity) {
+      setActiveCommunityId(existingCommunity.id)
+      setHomeMode(false)
+      setMainView('channels')
+      setCommunityModal(false)
+      setInviteInput('')
+      return
+    }
+    const { data: membership, error: membershipError } = await supabase
+      .from('community_members')
+      .select('community_id')
+      .eq('community_id', invite.community_id)
+      .eq('user_id', session.user.id)
+      .maybeSingle()
+    if (!membershipError && membership) {
+      const { data: community } = await supabase
+        .from('communities')
+        .select('id, name, owner_id, created_at, description, icon_url, banner_url')
+        .eq('id', invite.community_id)
+        .maybeSingle()
+      if (community) {
+        setCommunities(current => current.some(item => item.id === community.id) ? current : [...current, community])
+        setActiveCommunityId(community.id)
+        setHomeMode(false)
+        setMainView('channels')
+        setCommunityModal(false)
+        setInviteInput('')
+        return
+      }
+    }
+    setInviteInput('nexora://invite/' + invite.code)
+    setCommunityMode('join')
+    setCommunityModal(true)
+  }
+
   function renderMessageContent(content) {
     if (content?.startsWith('GIF:')) return <img className="nexora-message-gif" src={content.slice(4)} alt="GIF" loading="lazy" />
     if (content?.startsWith('STICKER:')) {
@@ -2012,7 +2050,7 @@ export default function App() {
     if (content?.startsWith('NEXORA_SERVER_INVITE:')) {
       try {
         const invite = JSON.parse(content.slice('NEXORA_SERVER_INVITE:'.length))
-        return <NexoraServerInviteCard invite={invite} onJoin={() => { setInviteInput('nexora://invite/' + invite.code); setCommunityMode('join'); setCommunityModal(true) }} />
+        return <NexoraServerInviteCard invite={invite} onJoin={() => handleServerInviteGoToServer(invite)} />
       } catch { return <span>Server invitation unavailable</span> }
     }
     return <FormattedMessage content={content || ''} members={allMembers} customEmojis={communityAssets.filter(asset => asset.kind === 'emoji')} onMentionClick={(member, event) => openMemberProfilePreview(member, event, true)} onMentionContextMenu={(member, event) => openMemberContextMenu(member, event, true)} onInviteClick={code => { setInviteInput('nexora://invite/' + code); setCommunityMode('join'); setCommunityModal(true) }} />
