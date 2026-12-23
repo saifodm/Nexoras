@@ -18,6 +18,7 @@ import NexoraAdminControlCenter from './components/NexoraAdminControlCenter'
 import NexoraSupportCenter from './components/NexoraSupportCenter'
 import NexoraAdminOperations from './components/NexoraAdminOperations'
 import NexoraAdminAuditLogs from './components/NexoraAdminAuditLogs'
+import NexoraAdminSecurityCenter from './components/NexoraAdminSecurityCenter'
 import NexoraStaffPermissions from './components/NexoraStaffPermissions'
 import NexoraSocialDiscovery from './components/NexoraSocialDiscovery'
 import useNexoraPlatformFlags from './hooks/useNexoraPlatformFlags'
@@ -781,6 +782,7 @@ export default function App() {
   const [globalWarnings, setGlobalWarnings] = useState([])
   const [globalBans, setGlobalBans] = useState([])
   const [globalAuditLogs, setGlobalAuditLogs] = useState([])
+  const [securityFeedLive, setSecurityFeedLive] = useState(false)
   const [moderationTargetId, setModerationTargetId] = useState('')
   const [globalModerationReason, setGlobalModerationReason] = useState('')
   const [moderationExpiresAt, setModerationExpiresAt] = useState('')
@@ -5789,7 +5791,7 @@ export default function App() {
   useEffect(() => {
     if (mainView !== 'admin' || !['admin', 'moderator'].includes(userRole) || !staffPermissions) return
     if (adminTab === 'permissions' || (adminTab === 'staff-permissions' && userRole === 'owner') || canAccessStaffTab(adminTab)) return
-    const fallback = ['overview', 'communities', 'moderation', 'audit', 'members', 'support', 'operations', 'control', 'badges', 'bot']
+    const fallback = ['overview', 'communities', 'moderation', 'audit', 'security', 'members', 'support', 'operations', 'control', 'badges', 'bot']
       .find(tab => canAccessStaffTab(tab))
     setAdminTab(fallback || 'permissions')
     setNotice('Your access to that Admin Dashboard section has been changed.')
@@ -5983,9 +5985,22 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (mainView !== 'admin' || !['moderation', 'audit'].includes(adminTab)) return
+    if (mainView !== 'admin' || adminTab !== 'security' || !canAccessStaffTab('audit')) return
+    const subscription = supabase.channel('nexora-security-audit-live')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nexora_global_audit_logs' }, payload => {
+        if (payload?.new?.id) setGlobalAuditLogs(current => [payload.new, ...current.filter(item => item.id !== payload.new.id)].slice(0, 100))
+      })
+      .subscribe(status => setSecurityFeedLive(status === 'SUBSCRIBED'))
+    return () => {
+      setSecurityFeedLive(false)
+      supabase.removeChannel(subscription)
+    }
+  }, [mainView, adminTab, userRole, staffPermissions])
+
+  useEffect(() => {
+    if (mainView !== 'admin' || !['moderation', 'audit', 'security'].includes(adminTab)) return
     if (adminTab === 'moderation' && !canAccessStaffTab('moderation')) return
-    if (adminTab === 'audit' && !canAccessStaffTab('audit')) return
+    if (['audit', 'security'].includes(adminTab) && !canAccessStaffTab('audit')) return
     loadGlobalModeration()
   }, [session, mainView, adminTab, userRole, staffPermissions])
 
@@ -7259,7 +7274,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <span className="nexora-admin-nav-label">ADMIN TOOLS</span>
               <button className={adminTab === 'permissions' ? 'active' : ''} onClick={() => setAdminTab('permissions')}><ShieldCheck size={17}/> Roles &amp; Permissions</button>
               {canAccessStaffTab('moderation') && <button className={adminTab === 'moderation' ? 'active' : ''} onClick={() => setAdminTab('moderation')}><Gavel size={17}/> Moderation</button>}
-              {canAccessStaffTab('audit') && <button className={adminTab === 'audit' ? 'active' : ''} onClick={() => setAdminTab('audit')}><ClipboardList size={17}/> Audit Logs</button>}
+              {canAccessStaffTab('audit') && <><button className={adminTab === 'audit' ? 'active' : ''} onClick={() => setAdminTab('audit')}><ClipboardList size={17}/> Audit Logs</button><button className={adminTab === 'security' ? 'active' : ''} onClick={() => setAdminTab('security')}><ShieldAlert size={17}/> Security Center</button></>}
               {canAccessStaffTab('bot') && <button className={adminTab === 'bot' ? 'active' : ''} onClick={() => { setAdminTab('bot'); loadBotCampaigns() }}><MessageCircle size={17}/> Nexora Bot</button>}
               {userRole === 'owner' && <button className={adminTab === 'staff-permissions' ? 'active' : ''} onClick={() => setAdminTab('staff-permissions')}><Lock size={17}/> Staff Permissions</button>}
               <div className="nexora-admin-nav-footer">
@@ -7270,7 +7285,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             </aside>
 
             <main className="nexora-admin-main">
-              {adminTab === 'staff-permissions' && userRole === 'owner' ? <NexoraStaffPermissions supabase={supabase} onNotice={setNotice}/> : adminTab === 'operations' ? <NexoraAdminOperations supabase={supabase} userId={session?.user?.id} userRole={userRole} staffPermissions={staffPermissions} onNotice={setNotice} onOpenTab={setAdminTab}/> : adminTab === 'support' ? <NexoraSupportCenter supabase={supabase} userId={session?.user?.id} userRole={userRole} staffPermissions={staffPermissions} isAdminView onNotice={setNotice}/> : adminTab === 'control' ? <NexoraAdminControlCenter supabase={supabase} allMembers={allMembers} onlineCount={onlineCount} adminRoles={adminRoles} adminAnalytics={adminAnalytics}/> : adminTab === 'overview' ? <>
+              {adminTab === 'staff-permissions' && userRole === 'owner' ? <NexoraStaffPermissions supabase={supabase} onNotice={setNotice}/> : adminTab === 'security' ? <NexoraAdminSecurityCenter entries={globalAuditLogs} members={allMembers} loading={moderationLoading} onRefresh={loadGlobalModeration} live={securityFeedLive} /> : adminTab === 'operations' ? <NexoraAdminOperations supabase={supabase} userId={session?.user?.id} userRole={userRole} staffPermissions={staffPermissions} onNotice={setNotice} onOpenTab={setAdminTab}/> : adminTab === 'support' ? <NexoraSupportCenter supabase={supabase} userId={session?.user?.id} userRole={userRole} staffPermissions={staffPermissions} isAdminView onNotice={setNotice}/> : adminTab === 'control' ? <NexoraAdminControlCenter supabase={supabase} allMembers={allMembers} onlineCount={onlineCount} adminRoles={adminRoles} adminAnalytics={adminAnalytics}/> : adminTab === 'overview' ? <>
                 <div className="nexora-admin-section-heading">
                   <div><span>OVERVIEW</span><h2>Dashboard</h2><p>Here's what's happening across Nexora.</p></div>
                   <div className="nexora-admin-live-pill"><i/> Live overview</div>
