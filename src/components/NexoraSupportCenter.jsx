@@ -100,7 +100,7 @@ export default function NexoraSupportCenter({ supabase, userId, userRole = 'memb
             const flag = flags.find(item => item.flag_key === key)
             return <article key={key} className="nexora-support-flag">
               <div><strong>{title}</strong><small>{flag?.description || description}</small></div>
-              <button type="button" className={flag?.enabled ? 'enabled' : ''} disabled={!flag || !canManageFlags || busy} onClick={() => toggleFlag(flag)} title={!canManageFlags ? 'Owner or Admin access required' : 'Toggle feature flag'}>
+              <button type="button" className={flag?.enabled ? 'enabled' : ''} disabled={!flag || !canManageFlags || busy} onClick={() => toggleFlag(flag)} title={!canManageFlags ? 'Feature Controls permission required' : 'Toggle feature flag'}>
                 {flag?.enabled ? <ToggleRight size={25}/> : <ToggleLeft size={25}/>}<span>{flag ? flag.enabled ? 'Enabled' : 'Disabled' : 'Unavailable'}</span>
               </button>
             </article>
