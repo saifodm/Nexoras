@@ -2198,7 +2198,28 @@ export default function App() {
     if (activeDm.status === 'pending' && !isPendingOutgoing) { setNotice('Accept this message request before replying.'); return }
     if (isPendingOutgoing && dmMessages.length > 0) { setNotice('Your message request has already been sent. Wait for them to accept.'); return }
     setDmBusy(true)
-    const payload = { conversation_id: activeDm.id, sender_id: session.user.id, content }
+    let messageContent = content
+    const inviteMatch = content.match(/(?:^|\\s)nexora:\/\/invite\/([a-f0-9]{32})(?:$|\\s)/i)
+    if (inviteMatch && activeCommunityId && activeCommunity) {
+      const inviteCode = inviteMatch[1]
+      const { data: availableInvites } = await supabase.rpc('nexora_list_community_invites', { _community_id: activeCommunityId })
+      const matchingInvite = (availableInvites || []).find(invite => String(invite.code || '').toLowerCase() === inviteCode.toLowerCase())
+      if (matchingInvite) {
+        const invitePayload = {
+          version: 1,
+          code: inviteCode,
+          community_id: activeCommunityId,
+          name: activeCommunity.name || 'Nexora Server',
+          icon_url: activeCommunity.icon_url || '',
+          banner_url: activeCommunity.banner_url || '',
+          member_count: communityMemberIds.length,
+          online_count: communityMemberIds.filter(id => onlineIds.has(id)).length,
+          created_at: activeCommunity.created_at || null
+        }
+        messageContent = 'NEXORA_SERVER_INVITE:' + JSON.stringify(invitePayload)
+      }
+    }
+    const payload = { conversation_id: activeDm.id, sender_id: session.user.id, content: messageContent }
     if (activeDm.status === 'accepted' && dmReplyTo?.id) payload.reply_to_id = dmReplyTo.id
     const { data, error } = await supabase.from('dm_messages').insert(payload)
       .select('id, conversation_id, sender_id, content, created_at, edited_at, reply_to_id').single()
