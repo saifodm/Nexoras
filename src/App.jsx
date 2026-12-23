@@ -997,12 +997,17 @@ export default function App() {
     async function load() {
       const [{ data: profileData, error: profileError }, { data: communityData, error: communityError }, { data: membershipData, error: membershipError }] = await Promise.all([
         supabase.from('profiles').select('id, public_id, display_name, user_tag, avatar_url, avatar_decoration, profile_theme, profile_effect, banner_url, banner_position_x, banner_position_y, banner_zoom, status, last_seen, about_me, custom_status, profile_showcase').eq('id', session.user.id).maybeSingle(),
-        supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url, server_tag, server_tag_icon_url, is_public').order('created_at', { ascending: true })
+        supabase.from('communities').select('id, name, owner_id, created_at, description, icon_url, banner_url, server_tag, server_tag_icon_url, is_public').order('created_at', { ascending: true }),
+        supabase.from('community_members').select('community_id').eq('user_id', session.user.id)
       ])
       if (cancelled) return
       if (profileError) setNotice(`Could not load profile: ${profileError.message}`)
       if (communityError) setNotice(`Could not load communities: ${communityError.message}`)
-      const nextCommunities = communityData || []
+      if (membershipError) setNotice(`Could not load your server memberships: ${membershipError.message}`)
+      const membershipIds = new Set((membershipData || []).map(row => row.community_id).filter(Boolean))
+      const nextCommunities = (communityData || []).filter(community =>
+        membershipIds.has(community.id) || community.owner_id === session.user.id
+      )
       setCommunities(nextCommunities)
       setActiveCommunityId(current => current && nextCommunities.some(c => c.id === current) ? current : nextCommunities[0]?.id || null)
       const { data: membersData, error: membersError } = await supabase
