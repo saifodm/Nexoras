@@ -43,7 +43,7 @@
 @keyframes nexoraStudioAurora{from{transform:translate(-8%,5%) rotate(-8deg)}to{transform:translate(8%,-5%) rotate(8deg)}}
 @keyframes nexoraStudioGradient{from{background-position:0% 50%}to{background-position:100% 50%}}
 @keyframes nexoraStudioPulse{0%,100%{opacity:.2;transform:scale(.96)}50%{opacity:.65;transform:scale(1.04)}}
-html[data-nexora-motion="aurora"] .app-shell:before,html[data-nexora-motion="gradient"] .app-shell:before,html[data-nexora-motion="pulse"] .app-shell:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.12;background:radial-gradient(ellipse at 20% 20%,var(--nexora-accent,#8b7cff),transparent 55%),radial-gradient(ellipse at 80% 75%,#3c82c4,transparent 52%);animation:nexoraAppAtmosphere var(--nexora-motion-duration,12s) ease-in-out infinite alternate}
+html[data-nexora-motion="aurora"] .app-shell:before,html[data-nexora-motion="gradient"] .app-shell:before,html[data-nexora-motion="pulse"] .app-shell:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.12;background:radial-gradient(ellipse at 20% 20%,var(--nexora-accent,#8b7cff),transparent 55%),radial-gradient(ellipse at 80% 75%,#3c82c4,transparent 52%);animation:nexoraAppAtmosphere var(--nexora-motion-duration,12s) ease-in-out infinite alternate}
 html[data-nexora-motion-speed="slow"]{--nexora-motion-duration:20s}
 html[data-nexora-motion-speed="normal"]{--nexora-motion-duration:12s}
 html[data-nexora-motion-speed="fast"]{--nexora-motion-duration:6s}
@@ -53,3 +53,6 @@ html[data-nexora-motion="pulse"] .app-shell:before{animation-name:nexoraAppPulse
 @keyframes nexoraAppGradient{from{background-position:0% 0%}to{background-position:100% 100%}}
 @keyframes nexoraAppPulse{0%,100%{opacity:.06}50%{opacity:.18}}
 @media(prefers-reduced-motion:reduce){.nexora-theme-studio-preview:before,.app-shell:before{animation:none!important}}
+
+html[data-nexora-motion]:not([data-nexora-motion="none"]) .app-shell{position:relative;isolation:isolate}html[data-nexora-motion]:not([data-nexora-motion="none"]) .app-shell>*{position:relative;z-index:1}
+@media(prefers-reduced-motion:reduce){html[data-nexora-motion] .app-shell:before{display:none!important}}
