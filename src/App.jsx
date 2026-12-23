@@ -1839,10 +1839,14 @@ export default function App() {
       {emojiPicker === `${kind}:${messageId}` && <div className="nexora-emoji-popover nexora-reaction-emoji-picker">
         <input className="nexora-emoji-search" value={emojiSearch} onChange={event => setEmojiSearch(event.target.value)} placeholder="Search emojis…"/>
         <div className="nexora-community-emoji-grid">{emojiChoices.filter(emoji => !emojiSearch || emoji.includes(emojiSearch)).map(emoji => <button type="button" key={emoji} title={emoji} onClick={() => { toggleReaction(messageId, emoji, kind); setEmojiPicker('') }}>{emoji}</button>)}</div>
-        {communityAssets.filter(asset => asset.kind === 'emoji' && (!emojiSearch || asset.name.toLowerCase().includes(emojiSearch.toLowerCase()))).length > 0 && <>
-          <div className="nexora-community-assets-heading">EMOJIS FROM YOUR SERVERS</div>
-          <div className="nexora-community-emoji-grid">{communityAssets.filter(asset => asset.kind === 'emoji' && (!emojiSearch || asset.name.toLowerCase().includes(emojiSearch.toLowerCase()))).map(asset => <button type="button" key={asset.id} title={`:${asset.name}: · ${communities.find(community => community.id === asset.community_id)?.name || 'Server'}`} onClick={() => { toggleReaction(messageId, `CUSTOM_EMOJI:${asset.id}`, kind); setEmojiPicker('') }}><img src={asset.image_url} alt={asset.name}/></button>)}</div>
-        </>}
+        {communities.map(community => {
+          const serverEmojis = communityAssets.filter(asset => asset.kind === 'emoji' && asset.community_id === community.id && (!emojiSearch || asset.name.toLowerCase().includes(emojiSearch.toLowerCase())))
+          if (!serverEmojis.length) return null
+          return <section className="nexora-emoji-server-section" key={community.id}>
+            <div className="nexora-emoji-server-heading"><span className="nexora-emoji-server-icon">{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'S').slice(0, 1).toUpperCase()}</span><strong>{community.name || 'Server'}</strong></div>
+            <div className="nexora-community-emoji-grid">{serverEmojis.map(asset => <button type="button" key={asset.id} title={`:${asset.name}:`} onClick={() => { toggleReaction(messageId, `CUSTOM_EMOJI:${asset.id}`, kind); setEmojiPicker('') }}><img src={asset.image_url} alt={asset.name}/></button>)}</div>
+          </section>
+        })}
       </div>}
     </div>
   }
@@ -2040,10 +2044,14 @@ export default function App() {
       {emojiPicker === `composer:${kind}` && <div className="nexora-composer-emoji-popover nexora-community-emoji-picker">
         <input className="nexora-emoji-search" value={emojiSearch} onChange={event => setEmojiSearch(event.target.value)} placeholder="Search emojis and stickers…"/>
         <div className="nexora-community-emoji-grid">{emojiChoices.filter(emoji => !emojiSearch || emoji.includes(emojiSearch)).map(emoji => <button type="button" key={emoji} onClick={() => { kind === 'channel' ? setDraft(value => value + emoji) : setDmDraft(value => value + emoji); setEmojiPicker('') }}>{emoji}</button>)}</div>
-        {communityAssets.filter(asset => asset.kind === 'emoji' && (!emojiSearch || asset.name.toLowerCase().includes(emojiSearch.toLowerCase()))).length > 0 && <>
-          <div className="nexora-community-assets-heading">EMOJIS FROM YOUR SERVERS</div>
-          <div className="nexora-community-emoji-grid">{communityAssets.filter(asset => asset.kind === 'emoji' && (!emojiSearch || asset.name.toLowerCase().includes(emojiSearch.toLowerCase()))).map(asset => <button type="button" key={asset.id} title={`:${asset.name}: · ${communities.find(community => community.id === asset.community_id)?.name || 'Server'}`} onClick={() => { kind === 'channel' ? setDraft(value => value + `<:nexora:${asset.id}:>`) : setDmDraft(value => value + `<:nexora:${asset.id}:>`); setEmojiPicker('') }}><img src={asset.image_url} alt={asset.name}/></button>)}</div>
-        </>}
+        {communities.map(community => {
+          const serverEmojis = communityAssets.filter(asset => asset.kind === 'emoji' && asset.community_id === community.id && (!emojiSearch || asset.name.toLowerCase().includes(emojiSearch.toLowerCase())))
+          if (!serverEmojis.length) return null
+          return <section className="nexora-emoji-server-section" key={community.id}>
+            <div className="nexora-emoji-server-heading"><span className="nexora-emoji-server-icon">{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'S').slice(0, 1).toUpperCase()}</span><strong>{community.name || 'Server'}</strong></div>
+            <div className="nexora-community-emoji-grid">{serverEmojis.map(asset => <button type="button" key={asset.id} title={`:${asset.name}:`} onClick={() => { kind === 'channel' ? setDraft(value => value + `<:nexora:${asset.id}:>`) : setDmDraft(value => value + `<:nexora:${asset.id}:>`); setEmojiPicker('') }}><img src={asset.image_url} alt={asset.name}/></button>)}</div>
+          </section>
+        })}
         {kind === 'channel' && activeCommunityId && communityAssets.some(asset => asset.kind === 'sticker' && asset.community_id === activeCommunityId) && <><div className="nexora-community-assets-heading">STICKERS FROM THIS SERVER</div><div className="nexora-community-sticker-grid">{communityAssets.filter(asset => asset.kind === 'sticker' && asset.community_id === activeCommunityId && (!emojiSearch || asset.name.toLowerCase().includes(emojiSearch.toLowerCase()))).map(asset => <button type="button" key={asset.id} title={asset.name} onClick={() => { setDraft(`STICKER:${asset.id}`); setEmojiPicker('') }}><img src={asset.image_url} alt={asset.name}/></button>)}</div></>}
         {kind === 'channel' && activeCommunityId && canManageCommunityAssets && <><div className="nexora-community-asset-actions"><button type="button" onClick={() => { setCommunityAssetUploadKind('emoji'); communityAssetInputRef.current?.click() }}>＋ Add emoji</button><button type="button" onClick={() => { setCommunityAssetUploadKind('sticker'); communityAssetInputRef.current?.click() }}>＋ Add sticker</button><button type="button" onClick={() => communityAssetArchiveInputRef.current?.click()}>＋ Import RAR</button><input ref={communityAssetInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={uploadCommunityAsset}/><input ref={communityAssetArchiveInputRef} type="file" accept=".rar,application/vnd.rar,application/x-rar-compressed" hidden onChange={importCommunityAssetArchive}/></div><small className="nexora-community-assets-hint">PNG, JPG, WebP or animated GIF · up to 2 MB each.</small>{communityAssetUploading && <small className="nexora-community-assets-hint">Uploading…</small>}</>}
       </div>}
