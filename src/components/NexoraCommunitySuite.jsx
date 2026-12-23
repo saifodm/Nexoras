@@ -61,7 +61,7 @@ export default function NexoraCommunitySuite({ supabase, communityId, communityN
   }, [supabase, communityId])
   const loadAutomod = useCallback(async () => {
     const [settings, events] = await Promise.all([
-      supabase.from('nexora_automod_settings').select('block_invites,block_external_links,block_banned_words,anti_spam,max_messages_per_10_seconds').eq('community_id', communityId).maybeSingle(),
+      supabase.from('nexora_automod_settings').select('block_invites,block_external_links,block_banned_words,anti_spam,max_messages_per_10_seconds,block_mass_mentions,max_mentions_per_message').eq('community_id', communityId).maybeSingle(),
       supabase.from('nexora_automod_events').select('id,rule_key,reason,created_at').eq('community_id', communityId).order('created_at', { ascending: false }).limit(12)
     ])
     if (settings.error || events.error) { notify('Could not load AutoMod overview: ' + (settings.error || events.error).message); return }
@@ -116,6 +116,15 @@ export default function NexoraCommunitySuite({ supabase, communityId, communityN
     const { error } = await supabase.rpc('nexora_community_rsvp_event', { _event_id: eventId, _response: response })
     if (error) notify('Could not save RSVP: ' + error.message)
     else { notify(response === 'going' ? 'You are marked as going.' : 'You are marked as interested.'); await loadEvents() }
+  }
+  async function saveAdvancedAutoMod() {
+    const { error } = await supabase.rpc('nexora_automod_save_advanced_settings', {
+      _community_id: communityId,
+      _block_mass_mentions: Boolean(automodSettings?.block_mass_mentions),
+      _max_mentions_per_message: Number(automodSettings?.max_mentions_per_message) || 5
+    })
+    if (error) notify('Could not save advanced AutoMod: ' + error.message)
+    else notify('Mass-mention protection saved.')
   }
   async function createBackup() {
     setBusyBackupId('create')
@@ -180,6 +189,7 @@ export default function NexoraCommunitySuite({ supabase, communityId, communityN
       <div className="nexora-suite-section-title"><div><h2>AutoMod overview</h2><p>Review the protections already configured for this community.</p></div><span className="nexora-suite-tag">EXISTING RULE ENGINE</span></div>
       <div className="nexora-suite-metrics">{[['Invite links',automodSettings?.block_invites],['External links',automodSettings?.block_external_links],['Blocked words',automodSettings?.block_banned_words],['Anti-spam',automodSettings?.anti_spam]].map(([label,enabled]) => <article key={label}><strong>{enabled ? 'On' : 'Off'}</strong><span>{label}</span></article>)}</div>
       <p className="nexora-suite-muted">Spam threshold: {automodSettings?.max_messages_per_10_seconds || 6} messages per 10 seconds. Existing message filtering remains in place.</p>
+      <div className="nexora-suite-advanced-rule"><label><span><strong>Block mass mentions</strong><small>Stop messages that contain too many @everyone, @here, or direct user mentions.</small></span><input type="checkbox" checked={Boolean(automodSettings?.block_mass_mentions)} onChange={e => setAutomodSettings(v => ({...v,block_mass_mentions:e.target.checked}))}/></label><label>MENTION LIMIT<input type="number" min="2" max="20" value={automodSettings?.max_mentions_per_message || 5} onChange={e => setAutomodSettings(v => ({...v,max_mentions_per_message:e.target.value}))}/></label><button type="button" className="nexora-suite-manage-button" onClick={saveAdvancedAutoMod}>Save advanced protection</button></div>
       <button type="button" className="nexora-suite-manage-button" onClick={onOpenAutoMod}>Open AutoMod rule settings</button>
       <div className="nexora-suite-event-list">{automodEvents.map(item => <article key={item.id}><div className="nexora-suite-backup-icon"><ShieldCheck size={18}/></div><div className="nexora-suite-event-copy"><h3>{String(item.rule_key || 'rule').replaceAll('_',' ')}</h3><p>{item.reason}</p><small>{new Date(item.created_at).toLocaleString()}</small></div></article>)}{!automodEvents.length && <p className="nexora-suite-muted">No AutoMod events have been recorded recently.</p>}</div>
     </div>}
