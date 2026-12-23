@@ -98,6 +98,6 @@ export default function NexoraStaffPermissions({ supabase, onNotice = () => {} }
         <footer><span>{changed[role] ? 'Unsaved changes' : 'All changes saved'}</span><button type="button" onClick={() => save(role)} disabled={!changed[role] || Boolean(savingRole)}>{savingRole === role ? 'Saving…' : <><Save size={15}/> Save {role} permissions</>}</button></footer>
       </article>)}
     </div>}
-    <p className="nexora-staff-permissions-footnote"><Check size={14}/> Sensitive reads and writes are also checked by Supabase policies and permission-aware database functions. Hiding a dashboard section is not the only security layer.</p>
+    <p className="nexora-staff-permissions-footnote"><Check size={14}/> Sensitive table access and database functions also enforce permissions. The separately deployed global moderation Edge Function must receive the matching manage_moderation check to block direct function calls too.</p>
   </section>
 }
