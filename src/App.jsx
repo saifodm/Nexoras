@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import NexoraServerInviteCard from './components/NexoraServerInviteCard'
 import { createPortal } from 'react-dom'
 import {
   Hash, Plus, Search, Bell, Users, Inbox, Headphones, Sparkles,
@@ -2008,6 +2009,12 @@ export default function App() {
       const sticker = communityAssets.find(asset => asset.id === content.slice(8) && asset.kind === 'sticker')
       return sticker ? <img className="nexora-message-sticker" src={sticker.image_url} alt={sticker.name || 'Community sticker'} loading="lazy" /> : <span className="nexora-sticker-unavailable">Sticker unavailable</span>
     }
+    if (content?.startsWith('NEXORA_SERVER_INVITE:')) {
+      try {
+        const invite = JSON.parse(content.slice('NEXORA_SERVER_INVITE:'.length))
+        return <NexoraServerInviteCard invite={invite} onJoin={() => { setInviteInput('nexora://invite/' + invite.code); setCommunityMode('join'); setCommunityModal(true) }} />
+      } catch { return <span>Server invitation unavailable</span> }
+    }
     return <FormattedMessage content={content || ''} members={allMembers} customEmojis={communityAssets.filter(asset => asset.kind === 'emoji')} onMentionClick={(member, event) => openMemberProfilePreview(member, event, true)} onMentionContextMenu={(member, event) => openMemberContextMenu(member, event, true)} onInviteClick={code => { setInviteInput('nexora://invite/' + code); setCommunityMode('join'); setCommunityModal(true) }} />
   }
 
@@ -2743,11 +2750,21 @@ export default function App() {
       setNotice('This friend’s message request must be accepted before sending an invite.')
       return
     }
-    const message = 'Join ' + (activeCommunity?.name || 'my Nexora server') + ' on Nexora: ' + serverInviteLink
+    const invitePayload = {
+      version: 1,
+      code: serverInviteLink.split('/').pop(),
+      community_id: activeCommunityId,
+      name: activeCommunity?.name || 'Nexora Server',
+      icon_url: activeCommunity?.icon_url || '',
+      banner_url: activeCommunity?.banner_url || '',
+      member_count: communityMemberIds.length,
+      online_count: communityMemberIds.filter(id => onlineIds.has(id)).length,
+      created_at: activeCommunity?.created_at || null
+    }
     const { error } = await supabase.from('dm_messages').insert({
       conversation_id: conversation.id,
       sender_id: me,
-      content: message
+      content: 'NEXORA_SERVER_INVITE:' + JSON.stringify(invitePayload)
     })
     setServerInviteSendingId('')
     if (error) { setNotice(`Could not send server invite: ${error.message}`); return }
