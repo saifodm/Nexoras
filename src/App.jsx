@@ -2190,6 +2190,20 @@ export default function App() {
     setProfileDmBusy(false)
   }
 
+  async function getServerInviteCounts(communityId) {
+    const { data: memberships, error } = await supabase
+      .from('community_members')
+      .select('user_id')
+      .eq('community_id', communityId)
+    if (error) throw error
+    const memberIds = [...new Set((memberships || []).map(member => member.user_id).filter(Boolean))]
+    const onlineUserIds = new Set((onlineMembers || []).map(member => member.user_id).filter(Boolean))
+    return {
+      member_count: memberIds.length,
+      online_count: memberIds.filter(userId => onlineUserIds.has(userId)).length
+    }
+  }
+
   async function sendDirectMessage(event) {
     event.preventDefault()
     const content = dmDraft.trim()
@@ -2205,18 +2219,24 @@ export default function App() {
       const { data: availableInvites } = await supabase.rpc('nexora_list_community_invites', { _community_id: activeCommunityId })
       const matchingInvite = (availableInvites || []).find(invite => String(invite.code || '').toLowerCase() === inviteCode.toLowerCase())
       if (matchingInvite) {
-        const invitePayload = {
-          version: 1,
-          code: inviteCode,
-          community_id: activeCommunityId,
-          name: activeCommunity.name || 'Nexora Server',
-          icon_url: activeCommunity.icon_url || '',
-          banner_url: activeCommunity.banner_url || '',
-          member_count: communityMemberIds.length,
-          online_count: communityMemberIds.filter(id => onlineIds.has(id)).length,
-          created_at: activeCommunity.created_at || null
+        try {
+          const counts = await getServerInviteCounts(activeCommunityId)
+          const invitePayload = {
+            version: 1,
+            code: inviteCode,
+            community_id: activeCommunityId,
+            name: activeCommunity.name || 'Nexora Server',
+            icon_url: activeCommunity.icon_url || '',
+            banner_url: activeCommunity.banner_url || '',
+            ...counts,
+            created_at: activeCommunity.created_at || null
+          }
+          messageContent = 'NEXORA_SERVER_INVITE:' + JSON.stringify(invitePayload)
+        } catch (countError) {
+          setNotice('Could not load server invite statistics: ' + countError.message)
+          setDmBusy(false)
+          return
         }
-        messageContent = 'NEXORA_SERVER_INVITE:' + JSON.stringify(invitePayload)
       }
     }
     const payload = { conversation_id: activeDm.id, sender_id: session.user.id, content: messageContent }
@@ -2771,6 +2791,14 @@ export default function App() {
       setNotice('This friend’s message request must be accepted before sending an invite.')
       return
     }
+    let inviteCounts
+    try {
+      inviteCounts = await getServerInviteCounts(activeCommunityId)
+    } catch (countError) {
+      setServerInviteSendingId('')
+      setNotice('Could not load server invite statistics: ' + countError.message)
+      return
+    }
     const invitePayload = {
       version: 1,
       code: serverInviteLink.split('/').pop(),
@@ -2778,8 +2806,7 @@ export default function App() {
       name: activeCommunity?.name || 'Nexora Server',
       icon_url: activeCommunity?.icon_url || '',
       banner_url: activeCommunity?.banner_url || '',
-      member_count: communityMemberIds.length,
-      online_count: communityMemberIds.filter(id => onlineIds.has(id)).length,
+      ...inviteCounts,
       created_at: activeCommunity?.created_at || null
     }
     const { error } = await supabase.from('dm_messages').insert({
