@@ -191,7 +191,7 @@ begin
     'community_id',_community_id,
     'created_at',now(),
     'categories',coalesce((select jsonb_agg(to_jsonb(c) order by c.position) from public.community_channel_categories c where c.community_id=_community_id),'[]'::jsonb),
-    'channels',coalesce((select jsonb_agg(jsonb_build_object('name',c.name,'type',c.type,'category_id',c.category_id,'position',c.position) order by c.created_at) from public.channels c where c.community_id=_community_id),'[]'::jsonb)
+    'channels',coalesce((select jsonb_agg(jsonb_build_object('name',c.name,'type',c.type,'category_id',c.category_id,'position',c.position,'description',c.description,'user_limit',c.user_limit,'bitrate',c.bitrate) order by c.created_at) from public.channels c where c.community_id=_community_id),'[]'::jsonb)
   ) into v_snapshot;
   insert into public.nexora_community_backups(community_id,created_by,label,snapshot)
   values (_community_id,auth.uid(),left(coalesce(nullif(btrim(_label),''),'Manual backup'),100),v_snapshot)
@@ -231,12 +231,16 @@ begin
   for v_channel in select value from jsonb_array_elements(coalesce(v_backup.snapshot->'channels','[]'::jsonb))
   loop
     if not exists (select 1 from public.channels where community_id=v_backup.community_id and lower(name)=lower(v_channel->>'name')) then
-      insert into public.channels(name,type,created_by,community_id,category_id)
+      insert into public.channels(name,type,created_by,community_id,category_id,position,description,user_limit,bitrate)
       values (
         left(coalesce(v_channel->>'name','restored-channel'),80),
         case when v_channel->>'type' in ('text','voice','stage') then v_channel->>'type' else 'text' end,
         auth.uid(),v_backup.community_id,
-        case when v_channel->>'category_id' is null then null else (v_map->>(v_channel->>'category_id'))::uuid end
+        case when v_channel->>'category_id' is null then null else (v_map->>(v_channel->>'category_id'))::uuid end,
+        greatest(coalesce((v_channel->>'position')::integer,0),0),
+        coalesce(v_channel->>'description',''),
+        greatest(coalesce((v_channel->>'user_limit')::integer,0),0),
+        greatest(coalesce((v_channel->>'bitrate')::integer,64000),8000)
       );
       v_added := v_added + 1;
     end if;
