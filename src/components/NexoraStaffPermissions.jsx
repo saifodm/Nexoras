@@ -11,7 +11,8 @@ const PERMISSIONS = [
   { key: 'communities', title: 'Communities', description: 'Inspect communities, channels, memberships and community history.' },
   { key: 'members', title: 'Members', description: 'Browse member accounts and staff role assignments.' },
   { key: 'badges', title: 'Badges & XP', description: 'Award or revoke official profile badges.' },
-  { key: 'moderation', title: 'Moderation', description: 'Review reports and inspect global warnings and bans.' },
+  { key: 'moderation', title: 'Moderation Review', description: 'Review member reports and inspect global warnings and bans.' },
+  { key: 'manage_moderation', title: 'Issue / Revoke Global Moderation', description: 'Issue or revoke platform-wide warnings and bans.' },
   { key: 'audit', title: 'Audit Logs', description: 'Read global platform audit events.' },
   { key: 'bot', title: 'Nexora Bot', description: 'View campaign history and send official Bot announcements.' }
 ]
