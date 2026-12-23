@@ -5761,7 +5761,7 @@ export default function App() {
   }, [session, mainView, userRole])
 
   useEffect(() => {
-    if (!session?.user?.id || !['admin', 'moderator'].includes(userRole)) {
+    if (!session?.user?.id || mainView !== 'admin' || !['admin', 'moderator'].includes(userRole)) {
       setStaffPermissions(null)
       return
     }
@@ -5780,7 +5780,7 @@ export default function App() {
       }
     })
     return () => { cancelled = true }
-  }, [session?.user?.id, userRole])
+  }, [session?.user?.id, userRole, mainView, adminTab])
 
   function canAccessStaffTab(tab) {
     return userRole === 'owner' || staffPermissions?.[tab] === true
