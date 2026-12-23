@@ -9614,3 +9614,56 @@ html[data-nexora-theme] #root > .app-shell :is(button,a):focus-visible {
   max-width: 100% !important;
   box-sizing: border-box !important;
 }
+
+
+/* Plus Max custom theme — apply the selected palette to every primary workspace surface. */
+html[data-nexora-theme="custom"] .app-shell {
+  --nx-app-bg: var(--nexora-user-background, #171824);
+  --nx-rail-bg: color-mix(in srgb, var(--nexora-user-background, #171824) 76%, #000);
+  --nx-sidebar-bg: color-mix(in srgb, var(--nexora-user-background, #171824) 88%, #000);
+  --nx-panel-bg: color-mix(in srgb, var(--nexora-user-background, #171824) 94%, #000);
+  --nx-surface: color-mix(in srgb, var(--nexora-user-background, #171824) 84%, #fff 16%);
+  --nx-surface-raised: color-mix(in srgb, var(--nexora-user-background, #171824) 78%, #fff 22%);
+  --nx-surface-hover: color-mix(in srgb, var(--nexora-user-background, #171824) 70%, #fff 30%);
+  --nx-input-bg: color-mix(in srgb, var(--nexora-user-background, #171824) 82%, #000 18%);
+  --nx-border: color-mix(in srgb, var(--nexora-user-background, #171824) 72%, #fff 28%);
+  --nx-border-strong: color-mix(in srgb, var(--nexora-user-background, #171824) 58%, #fff 42%);
+  --nx-accent: var(--nexora-user-accent, #8b7cff);
+}
+html[data-nexora-theme="custom"] #root > .app-shell > .server-rail {
+  background: var(--nx-rail-bg) !important;
+  border-right-color: var(--nx-border) !important;
+}
+html[data-nexora-theme="custom"] #root > .app-shell > .channel-sidebar {
+  background: var(--nx-sidebar-bg) !important;
+  border-right-color: var(--nx-border) !important;
+}
+html[data-nexora-theme="custom"] #root > .app-shell > .chat-panel {
+  background: var(--nx-panel-bg) !important;
+}
+html[data-nexora-theme="custom"] #root > .app-shell > .member-sidebar {
+  background: var(--nx-sidebar-bg) !important;
+  border-left-color: var(--nx-border) !important;
+}
+html[data-nexora-theme="custom"] #root > .app-shell .chat-header,
+html[data-nexora-theme="custom"] #root > .app-shell .workspace-switch,
+html[data-nexora-theme="custom"] #root > .app-shell .user-panel {
+  background: var(--nx-sidebar-bg) !important;
+  border-color: var(--nx-border) !important;
+}
+html[data-nexora-theme="custom"] #root > .app-shell .sidebar-search,
+html[data-nexora-theme="custom"] #root > .app-shell .composer,
+html[data-nexora-theme="custom"] #root > .app-shell .community-summary {
+  background: var(--nx-surface) !important;
+  border-color: var(--nx-border) !important;
+}
+html[data-nexora-theme="custom"] #root > .app-shell .channel-link.active,
+html[data-nexora-theme="custom"] #root > .app-shell .server-icon.selected {
+  background: color-mix(in srgb, var(--nx-accent) 24%, var(--nx-surface)) !important;
+  box-shadow: inset 3px 0 var(--nx-accent);
+}
+html[data-nexora-theme="custom"] #root > .app-shell .server-icon:not(.selected):hover,
+html[data-nexora-theme="custom"] #root > .app-shell .channel-link:hover,
+html[data-nexora-theme="custom"] #root > .app-shell .header-actions button:hover {
+  background: var(--nx-surface-hover) !important;
+}
