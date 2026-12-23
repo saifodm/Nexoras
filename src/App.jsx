@@ -628,7 +628,7 @@ export default function App() {
   })
   useEffect(() => {
     const allowedTheme = ['dark', 'midnight', 'amoled', 'lavender', 'custom'].includes(appearanceSettings.theme) ? appearanceSettings.theme : 'dark'
-    document.documentElement.dataset.nexoraTheme = allowedTheme === 'custom' ? 'dark' : allowedTheme
+    document.documentElement.dataset.nexoraTheme = allowedTheme
     try { localStorage.setItem('nexora-appearance-settings', JSON.stringify(appearanceSettings)) } catch {}
     return () => { delete document.documentElement.dataset.nexoraTheme }
   }, [appearanceSettings])
