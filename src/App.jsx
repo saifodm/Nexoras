@@ -6044,7 +6044,7 @@ export default function App() {
   }
 
   async function submitGlobalModeration(action) {
-    if (!canAccessStaffTab('moderation')) return
+    if (!canAccessStaffTab('manage_moderation')) return
     if (!moderationTargetId || !globalModerationReason.trim()) {
       setNotice('Choose a member and enter a reason before continuing.')
       return
@@ -6078,7 +6078,7 @@ export default function App() {
   }
 
   async function revokeGlobalModeration(action, recordId) {
-    if (!canAccessStaffTab('moderation') || !recordId) return
+    if (!canAccessStaffTab('manage_moderation') || !recordId) return
     setGlobalModerationBusy(true)
     try {
       const { data, error } = await supabase.functions.invoke('nexora-moderation', {
@@ -7385,7 +7385,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                         ['Inspect communities',1,1,1,0],
                         ['Review and resolve reports',1,1,1,0],
                         ['View global audit logs',1,1,1,0],
-                        ['Issue or revoke global moderation',1,1,1,0],
+                        ['Issue or revoke global moderation',1,1,0,0],
                         ['Manage official badges',1,1,0,0],
                         ['Send Nexora Bot announcements',1,1,0,0],
                         ['Change platform staff roles',1,0,0,0]
