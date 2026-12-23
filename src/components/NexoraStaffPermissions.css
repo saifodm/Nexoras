@@ -1,0 +1,36 @@
+.nexora-staff-permissions{display:flex;flex-direction:column;gap:20px;min-width:0;color:var(--text-primary,#f4f4f7)}
+.nexora-staff-permissions-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.nexora-staff-permissions-heading>div>span{font-size:10px;font-weight:800;letter-spacing:.14em;color:#a78bfa}
+.nexora-staff-permissions-heading h2{margin:6px 0;font-size:25px}
+.nexora-staff-permissions-heading p{margin:0;color:var(--text-muted,#9ca3af);font-size:13px;line-height:1.55;max-width:680px}
+.nexora-staff-permissions-heading>button,.nexora-staff-permission-card footer button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(167,139,250,.28);border-radius:9px;padding:10px 13px;background:rgba(139,92,246,.13);color:inherit;font-weight:700;cursor:pointer}
+.nexora-staff-permissions-heading>button:disabled,.nexora-staff-permission-card footer button:disabled{opacity:.45;cursor:not-allowed}
+.nexora-staff-permissions-owner-note{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid rgba(139,92,246,.28);border-radius:12px;background:rgba(139,92,246,.09)}
+.nexora-staff-permissions-owner-note>svg:first-child{color:#a78bfa;flex-shrink:0}
+.nexora-staff-permissions-owner-note>svg:last-child{margin-left:auto;color:#34d399;flex-shrink:0}
+.nexora-staff-permissions-owner-note span{display:flex;flex-direction:column;gap:3px}
+.nexora-staff-permissions-owner-note strong{font-size:13px}
+.nexora-staff-permissions-owner-note small,.nexora-staff-permission-row small{color:var(--text-muted,#9ca3af);font-size:11px;line-height:1.45}
+.nexora-staff-permissions-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.nexora-staff-permission-card{border:1px solid var(--border-color,rgba(255,255,255,.09));background:var(--panel-background,rgba(255,255,255,.025));border-radius:14px;overflow:hidden;min-width:0}
+.nexora-staff-permission-card-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:17px;border-bottom:1px solid var(--border-color,rgba(255,255,255,.08))}
+.nexora-staff-permission-card-heading>div{display:flex;align-items:center;gap:11px}
+.nexora-staff-permission-card-heading>div>span{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:rgba(139,92,246,.15);color:#a78bfa}
+.nexora-staff-permission-card-heading h3{margin:0 0 3px;font-size:16px}
+.nexora-staff-permission-card-heading p{margin:0;color:var(--text-muted,#9ca3af);font-size:11px}
+.nexora-staff-permission-card-heading>b{font-size:10px;white-space:nowrap;color:var(--text-muted,#9ca3af)}
+.nexora-staff-permission-list{padding:4px 16px}
+.nexora-staff-permission-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--border-color,rgba(255,255,255,.06));cursor:pointer}
+.nexora-staff-permission-row:last-child{border-bottom:0}
+.nexora-staff-permission-row>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.nexora-staff-permission-row strong{font-size:12px}
+.nexora-staff-permission-row input{width:17px;height:17px;accent-color:#8b5cf6;flex-shrink:0;cursor:pointer}
+.nexora-staff-permission-card footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-top:1px solid var(--border-color,rgba(255,255,255,.08))}
+.nexora-staff-permission-card footer>span{font-size:11px;color:var(--text-muted,#9ca3af)}
+.nexora-staff-permission-card footer button{font-size:11px;padding:9px 11px}
+.nexora-staff-permissions-footnote{display:flex;align-items:flex-start;gap:8px;margin:0;color:var(--text-muted,#9ca3af);font-size:11px;line-height:1.5}
+.nexora-staff-permissions-footnote svg{color:#34d399;flex-shrink:0;margin-top:1px}
+.nexora-staff-permissions-error{padding:12px;border:1px solid rgba(248,113,113,.35);border-radius:9px;color:#fca5a5;font-size:12px}
+.nexora-staff-permissions-empty{padding:30px;text-align:center;color:var(--text-muted,#9ca3af)}
+@media(max-width:900px){.nexora-staff-permissions-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.nexora-staff-permissions-heading{flex-direction:column}.nexora-staff-permission-card footer{align-items:flex-start;flex-direction:column}.nexora-staff-permission-card footer button{width:100%}}
