@@ -13,7 +13,7 @@ function StatCard({ metric, value, loading }) {
   return <article className="nexora-ops-stat"><span><Icon size={17}/></span><div><small>{metric.label}</small><strong>{loading ? '…' : Number(value || 0).toLocaleString()}</strong></div></article>
 }
 
-export default function NexoraAdminOperations({ supabase, userId, userRole, onNotice = () => {}, onOpenTab = () => {} }) {
+export default function NexoraAdminOperations({ supabase, userId, userRole, staffPermissions = {}, onNotice = () => {}, onOpenTab = () => {} }) {
   const [tab, setTab] = useState('analytics')
   const [loading, setLoading] = useState(false)
   const [counts, setCounts] = useState({})
@@ -26,7 +26,7 @@ export default function NexoraAdminOperations({ supabase, userId, userRole, onNo
   const [confirmBroadcast, setConfirmBroadcast] = useState(false)
   const [sending, setSending] = useState(false)
   const [campaigns, setCampaigns] = useState([])
-  const canBroadcast = ['owner', 'admin'].includes(userRole)
+  const canBroadcast = userRole === 'owner' || staffPermissions.bot === true
 
   async function loadAnalytics() {
     setLoading(true)
@@ -117,7 +117,7 @@ export default function NexoraAdminOperations({ supabase, userId, userRole, onNo
     <nav className="nexora-ops-tabs">
       <button type="button" className={tab === 'analytics' ? 'active' : ''} onClick={() => setTab('analytics')}><TrendingUp size={15}/> Analytics</button>
       <button type="button" className={tab === 'members' ? 'active' : ''} onClick={() => setTab('members')}><Users size={15}/> Member directory</button>
-      <button type="button" className={tab === 'announcements' ? 'active' : ''} onClick={() => setTab('announcements')}><Megaphone size={15}/> Announcements</button>
+      {canBroadcast && <button type="button" className={tab === 'announcements' ? 'active' : ''} onClick={() => setTab('announcements')}><Megaphone size={15}/> Announcements</button>}
     </nav>
 
     {tab === 'analytics' && <>
@@ -137,7 +137,7 @@ export default function NexoraAdminOperations({ supabase, userId, userRole, onNo
       <div className="nexora-ops-actions"><button type="button" onClick={() => onOpenTab('members')}>Open full member management <ArrowRight size={15}/></button><button type="button" onClick={() => onOpenTab('moderation')}>Open moderation <ShieldCheck size={15}/></button></div>
     </section>}
 
-    {tab === 'announcements' && <div className="nexora-ops-announcement-layout">
+    {tab === 'announcements' && canBroadcast && <div className="nexora-ops-announcement-layout">
       <section className="nexora-ops-panel"><div className="nexora-ops-panel-heading"><div><h3><Megaphone size={17}/> Global announcement</h3><p>Send an official Nexora Bot message to every member.</p></div></div>
         {!canBroadcast ? <div className="nexora-ops-empty">Only Owners and Admins can send platform-wide announcements.</div> : <>
           <label className="nexora-ops-field">Title (optional)<input value={title} onChange={event => setTitle(event.target.value)} maxLength={120} placeholder="What's new in Nexora?"/></label>
