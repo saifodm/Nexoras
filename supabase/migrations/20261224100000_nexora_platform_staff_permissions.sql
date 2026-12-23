@@ -94,7 +94,7 @@ declare
   v_matrix jsonb;
 begin
   select role into v_role from public.nexora_user_roles where user_id = auth.uid();
-  if auth.uid() is null or v_role <> 'owner' then
+  if auth.uid() is null or coalesce(v_role, '') <> 'owner' then
     raise exception 'Only the Nexora Owner can manage platform staff permissions.';
   end if;
   select coalesce(jsonb_object_agg(role, permissions), '{}'::jsonb)
@@ -122,10 +122,10 @@ begin
   if auth.uid() is null or v_actor_role <> 'owner' then
     raise exception 'Only the Nexora Owner can change platform staff permissions.';
   end if;
-  if _role not in ('admin', 'moderator') then
+  if _role is null or _role not in ('admin', 'moderator') then
     raise exception 'Only Admin and Moderator permissions can be configured.';
   end if;
-  if jsonb_typeof(_permissions) <> 'object' then
+  if _permissions is null or jsonb_typeof(_permissions) <> 'object' then
     raise exception 'Permissions must be supplied as an object.';
   end if;
 
@@ -174,6 +174,12 @@ create policy "Nexora staff permission gate support update"
   using (public.nexora_staff_can('support'))
   with check (public.nexora_staff_can('support'));
 
+drop policy if exists "Platform admins can manage feature flags" on public.nexora_platform_feature_flags;
+create policy "Platform staff with feature permission can manage flags"
+  on public.nexora_platform_feature_flags for all to authenticated
+  using (public.nexora_staff_can('features'))
+  with check (public.nexora_staff_can('features'));
+
 drop policy if exists "Nexora staff permission gate feature insert" on public.nexora_platform_feature_flags;
 create policy "Nexora staff permission gate feature insert"
   on public.nexora_platform_feature_flags as restrictive for insert to authenticated
@@ -213,14 +219,17 @@ grant execute on function public.nexora_bot_is_staff() to authenticated;
 do $$
 begin
   if to_regclass('public.nexora_global_audit_logs') is not null then
+    execute 'alter table public.nexora_global_audit_logs enable row level security';
     execute 'drop policy if exists "Nexora staff permission gate audit read" on public.nexora_global_audit_logs';
     execute 'create policy "Nexora staff permission gate audit read" on public.nexora_global_audit_logs as restrictive for select to authenticated using (public.nexora_staff_can(''audit''))';
   end if;
   if to_regclass('public.nexora_global_warnings') is not null then
+    execute 'alter table public.nexora_global_warnings enable row level security';
     execute 'drop policy if exists "Nexora staff permission gate warnings read" on public.nexora_global_warnings';
     execute 'create policy "Nexora staff permission gate warnings read" on public.nexora_global_warnings as restrictive for select to authenticated using (public.nexora_staff_can(''moderation''))';
   end if;
   if to_regclass('public.nexora_global_bans') is not null then
+    execute 'alter table public.nexora_global_bans enable row level security';
     execute 'drop policy if exists "Nexora staff permission gate bans read" on public.nexora_global_bans';
     execute 'create policy "Nexora staff permission gate bans read" on public.nexora_global_bans as restrictive for select to authenticated using (public.nexora_staff_can(''moderation''))';
   end if;
