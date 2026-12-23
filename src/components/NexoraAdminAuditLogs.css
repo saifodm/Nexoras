@@ -1,0 +1,15 @@
+.nexora-admin-audit-enhanced { display:flex; flex-direction:column; gap:16px; }
+.nexora-audit-header-actions { display:flex; align-items:center; gap:8px; }
+.nexora-audit-header-actions button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:36px; padding:0 12px; border:1px solid rgba(168,145,220,.2); border-radius:9px; background:rgba(255,255,255,.035); color:#e8e0f7; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+.nexora-audit-header-actions button:disabled { opacity:.45; cursor:not-allowed; }
+.nexora-audit-header-actions .nexora-audit-export { background:rgba(133,94,220,.2); border-color:rgba(160,126,235,.35); }
+.nexora-audit-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.nexora-audit-summary article { min-width:0; padding:13px 15px; border:1px solid rgba(160,139,204,.14); border-radius:12px; background:rgba(255,255,255,.025); }
+.nexora-audit-summary article span { display:flex; align-items:center; gap:7px; color:#a99dbb; font-size:11px; }
+.nexora-audit-summary article strong { display:block; margin-top:8px; color:#f5f0ff; font-size:22px; font-weight:800; }
+.nexora-audit-toolbar { display:grid; grid-template-columns:minmax(220px,1fr) minmax(150px,190px) minmax(140px,170px); gap:9px; }
+.nexora-audit-search { display:flex; align-items:center; gap:8px; min-width:0; padding:0 11px; border:1px solid rgba(160,139,204,.2); border-radius:9px; background:rgba(255,255,255,.03); color:#9e91b4; }
+.nexora-audit-search input { width:100%; min-width:0; height:38px; border:0; outline:0; background:transparent; color:#f3edff; font:inherit; font-size:12px; }
+.nexora-audit-toolbar select { min-width:0; height:40px; padding:0 10px; border:1px solid rgba(160,139,204,.2); border-radius:9px; background:#171321; color:#e9e1f7; font:inherit; font-size:12px; }
+.nexora-audit-footnote { margin:0; color:#9288a4; font-size:11px; line-height:1.5; }
+@media (max-width:720px) { .nexora-audit-toolbar { grid-template-columns:1fr 1fr; } .nexora-audit-search { grid-column:1/-1; } .nexora-audit-summary { gap:7px; } .nexora-audit-summary article { padding:10px; } .nexora-audit-summary article strong { font-size:18px; } .nexora-audit-header-actions { flex-wrap:wrap; } }
