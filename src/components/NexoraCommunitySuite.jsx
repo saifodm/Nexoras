@@ -8,7 +8,7 @@ const dateTimeLocal = value => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 
-export default function NexoraCommunitySuite({ supabase, communityId, communityName, canManage, voiceStatus = 'disconnected', joinedVoiceChannelId, onNotice, onOpenAutoMod }) {
+export default function NexoraCommunitySuite({ supabase, communityId, communityName, canManage, voiceStatus = 'disconnected', joinedVoiceChannelId, voiceMemberCount = 0, liveShareCount = 0, microphoneMuted = false, deafened = false, onNotice, onOpenAutoMod }) {
   const [tab, setTab] = useState('onboarding')
   const [loading, setLoading] = useState(false)
   const [onboarding, setOnboarding] = useState(emptyOnboarding)
@@ -205,7 +205,7 @@ export default function NexoraCommunitySuite({ supabase, communityId, communityN
     </div>}
     {tab === 'voice' && <div className="nexora-suite-panel">
       <div className="nexora-suite-section-title"><div><h2>Voice & streaming health</h2><p>Live diagnostics for the current client session.</p></div><span className="nexora-suite-tag">CLIENT STATUS</span></div>
-      <div className="nexora-suite-voice-grid"><article><span>VOICE CONNECTION</span><strong className={voiceStatus === 'connected' ? 'good' : ''}>{voiceStatus || 'Unknown'}</strong></article><article><span>ACTIVE VOICE ROOM</span><strong>{joinedVoiceChannelId ? 'Connected to room' : 'Not in a voice room'}</strong></article><article><span>SCREEN SHARING</span><strong>{typeof navigator !== 'undefined' && navigator.mediaDevices?.getDisplayMedia ? 'Supported by this client' : 'Unavailable in this client'}</strong></article><article><span>MICROPHONE API</span><strong>{typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia ? 'Available' : 'Unavailable'}</strong></article></div>
+      <div className="nexora-suite-voice-grid"><article><span>VOICE CONNECTION</span><strong className={voiceStatus === 'connected' ? 'good' : ''}>{voiceStatus || 'Unknown'}</strong></article><article><span>ACTIVE VOICE ROOM</span><strong>{joinedVoiceChannelId ? 'Connected to room' : 'Not in a voice room'}</strong></article><article><span>VOICE PARTICIPANTS</span><strong>{Number(voiceMemberCount || 0).toLocaleString()}</strong></article><article><span>LIVE SCREEN SHARES</span><strong>{Number(liveShareCount || 0).toLocaleString()}</strong></article><article><span>MICROPHONE</span><strong>{microphoneMuted ? 'Muted' : 'Unmuted'}</strong></article><article><span>AUDIO OUTPUT</span><strong>{deafened ? 'Deafened' : 'Enabled'}</strong></article><article><span>SCREEN SHARING API</span><strong>{typeof navigator !== 'undefined' && navigator.mediaDevices?.getDisplayMedia ? 'Supported by this client' : 'Unavailable in this client'}</strong></article><article><span>MICROPHONE API</span><strong>{typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia ? 'Available' : 'Unavailable'}</strong></article></div>
       <p className="nexora-suite-muted">Diagnostics do not request microphone or screen permissions. Existing voice connection and screen-share behavior is unchanged.</p>
     </div>}
   </section>
