@@ -6478,7 +6478,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                 <button type="button" className={appearanceSettings.theme === 'custom' ? 'nexora-appearance-apply is-active' : 'nexora-appearance-apply'} onClick={() => updateAppearance('theme', 'custom')}>{appearanceSettings.theme === 'custom' ? 'Custom appearance active' : 'Apply custom appearance'}</button>
               </> : <div className="nexora-appearance-locked"><div><strong>Unlock your own Nexora look</strong><p>Custom accent colors and background colors are exclusive to Nexora Plus Max.</p></div><span><Lock size={15}/> Plus Max required</span></div>}
             </section>
-            {isNexoraPlusMax && <PlusMaxThemeStudio userId={session.user.id} appearanceSettings={appearanceSettings} updateAppearance={updateAppearance} onNotice={setNotice}/>}
+            {isNexoraPlusMax && <PlusMaxThemeStudio key={session.user.id} userId={session.user.id} appearanceSettings={appearanceSettings} updateAppearance={updateAppearance} onNotice={setNotice}/>}
             <div className="nexora-appearance-footer"><button type="button" onClick={() => setAppearanceSettings({ theme: 'dark', accent: '#8b7cff', background: '#171824' })}> <RefreshCw size={14}/> Reset appearance</button><span>Theme preferences stay on this device.</span></div>
           </section> : userSettingsTab === 'premium' ? <section className="nexora-voice-settings-content nexora-plus-settings-content nexora-membership-center">
             <div className="nexora-voice-settings-heading"><span>MEMBERSHIP CENTER</span><h1>Your Nexora membership</h1><p>Manage your plan, explore Plus and Plus Max benefits, and review membership activity. Checkout is not connected yet.</p></div>
