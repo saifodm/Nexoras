@@ -5788,7 +5788,7 @@ export default function App() {
 
   useEffect(() => {
     if (mainView !== 'admin' || !['admin', 'moderator'].includes(userRole) || !staffPermissions) return
-    if (adminTab === 'permissions' || adminTab === 'staff-permissions' || canAccessStaffTab(adminTab)) return
+    if (adminTab === 'permissions' || (adminTab === 'staff-permissions' && userRole === 'owner') || canAccessStaffTab(adminTab)) return
     const fallback = ['overview', 'communities', 'moderation', 'audit', 'members', 'support', 'operations', 'control', 'badges', 'bot']
       .find(tab => canAccessStaffTab(tab))
     setAdminTab(fallback || 'permissions')
@@ -5840,7 +5840,9 @@ export default function App() {
     setAdminAnalyticsLoading(true)
     const [communitiesResult, auditResult] = await Promise.all([
       supabase.from('communities').select('id, created_at').order('created_at', { ascending: false }),
-      supabase.from('nexora_global_audit_logs').select('id, actor_id, target_user_id, action, reason, created_at').order('created_at', { ascending: false }).limit(200)
+      canAccessStaffTab('audit')
+        ? supabase.from('nexora_global_audit_logs').select('id, actor_id, target_user_id, action, reason, created_at').order('created_at', { ascending: false }).limit(200)
+        : Promise.resolve({ data: [], error: null })
     ])
     if (communitiesResult.error || auditResult.error) {
       const firstError = communitiesResult.error || auditResult.error
