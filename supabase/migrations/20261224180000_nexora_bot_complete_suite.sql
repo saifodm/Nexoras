@@ -173,3 +173,58 @@ begin
 end $$;
 revoke all on function public.nexora_bot_run_command(uuid,text) from public,anon;
 grant execute on function public.nexora_bot_run_command(uuid,text) to authenticated;
+
+
+-- Publish configured welcome/goodbye messages automatically when members join or leave.
+create or replace function public.nexora_bot_member_lifecycle_message()
+returns trigger language plpgsql security definer set search_path=public as $$
+declare v_community uuid; v_user uuid; v_server text; v_name text; v_enabled boolean; v_template text; v_channel uuid; v_actor uuid;
+begin
+ if tg_op='INSERT' then v_community:=new.community_id; v_user:=new.user_id; else v_community:=old.community_id; v_user:=old.user_id; end if;
+ if not exists(select 1 from public.community_bots where community_id=v_community and bot_key='nexora-bot') then
+   if tg_op='INSERT' then return new; else return old; end if;
+ end if;
+ select name into v_server from public.communities where id=v_community;
+ select display_name into v_name from public.profiles where id=v_user;
+ select case when tg_op='INSERT' then welcome_enabled else goodbye_enabled end,
+        case when tg_op='INSERT' then welcome_message else goodbye_message end
+ into v_enabled,v_template from public.nexora_bot_settings where community_id=v_community;
+ if coalesce(v_enabled,false) then
+   select id into v_channel from public.channels where community_id=v_community and type='text' order by created_at asc limit 1;
+   if v_channel is not null then
+     v_actor:=v_user;
+     insert into public.messages(channel_id,user_id,content,bot_key)
+     values(v_channel,v_actor,replace(replace(coalesce(v_template,''),'{user}',coalesce(v_name,'A member')),'{server}',coalesce(v_server,'the server')),'nexora-bot');
+   end if;
+ end if;
+ if tg_op='INSERT' then return new; else return old; end if;
+end $$;
+drop trigger if exists nexora_bot_welcome_after_member_insert on public.community_members;
+create trigger nexora_bot_welcome_after_member_insert after insert on public.community_members for each row execute function public.nexora_bot_member_lifecycle_message();
+drop trigger if exists nexora_bot_goodbye_before_member_delete on public.community_members;
+create trigger nexora_bot_goodbye_before_member_delete before delete on public.community_members for each row execute function public.nexora_bot_member_lifecycle_message();
+revoke all on function public.nexora_bot_member_lifecycle_message() from public,anon,authenticated;
+
+update public.nexora_bot_catalog
+set commands = '[
+ {"name":"help","description":"Show all Nexora Bot commands","usage":"/help"},
+ {"name":"about","description":"Learn about Nexora Bot","usage":"/about"},
+ {"name":"ping","description":"Check bot availability","usage":"/ping"},
+ {"name":"serverinfo","description":"Show server statistics","usage":"/serverinfo"},
+ {"name":"membercount","description":"Show member count","usage":"/membercount"},
+ {"name":"userinfo","description":"Show member information","usage":"/userinfo user-id"},
+ {"name":"poll","description":"Create a community poll","usage":"/poll Question | Option 1 | Option 2"},
+ {"name":"vote","description":"Vote in a poll","usage":"/vote poll-id option-number"},
+ {"name":"suggest","description":"Submit a suggestion","usage":"/suggest your idea"},
+ {"name":"warn","description":"Warn a member (moderators)","usage":"/warn user-id reason"},
+ {"name":"warnings","description":"View warnings (moderators)","usage":"/warnings user-id"},
+ {"name":"timeout","description":"Timeout a member (moderators)","usage":"/timeout user-id minutes"},
+ {"name":"slowmode","description":"Set channel slowmode (moderators)","usage":"/slowmode seconds"},
+ {"name":"lock","description":"Lock this channel (moderators)","usage":"/lock"},
+ {"name":"unlock","description":"Unlock this channel (moderators)","usage":"/unlock"},
+ {"name":"announce","description":"Post an announcement (moderators)","usage":"/announce message"},
+ {"name":"setwelcome","description":"Configure welcome message (moderators)","usage":"/setwelcome message"},
+ {"name":"setgoodbye","description":"Configure goodbye message (moderators)","usage":"/setgoodbye message"},
+ {"name":"botconfig","description":"View bot automation settings (moderators)","usage":"/botconfig"}
+]'::jsonb
+where bot_key='nexora-bot';
