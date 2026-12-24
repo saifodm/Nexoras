@@ -2728,7 +2728,7 @@ export default function App() {
       .maybeSingle()
     setBotReplyBusy(false)
     if (error || !data?.id) { setNotice('Nexora Bot could not reply: ' + (error?.message || 'message was not accepted')); return }
-    setMessages(previous => [...previous, { ...data, profiles: { display_name: 'Nexora Bot', avatar_url: null } }])
+    setMessages(previous => previous.some(item => item.id === data.id) ? previous : [...previous, { ...data, profiles: { display_name: 'Nexora Bot', avatar_url: null } }])
   }
 
   async function sendMessage(e) {
