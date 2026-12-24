@@ -104,6 +104,13 @@ create table if not exists public.nexora_creator_offers (
   updated_at timestamptz not null default now()
 );
 
+create or replace function public.nexora_group_is_member(_group_id uuid,_user_id uuid)
+returns boolean language sql stable security definer set search_path=public as $
+  select exists(select 1 from public.nexora_group_members m where m.group_id=_group_id and m.user_id=_user_id)
+$;
+revoke all on function public.nexora_group_is_member(uuid,uuid) from public,anon;
+grant execute on function public.nexora_group_is_member(uuid,uuid) to authenticated;
+
 alter table public.nexora_group_conversations enable row level security;
 alter table public.nexora_group_members enable row level security;
 alter table public.nexora_group_messages enable row level security;
@@ -120,7 +127,7 @@ create policy infinity_group_conversation_read on public.nexora_group_conversati
 using(exists(select 1 from public.nexora_group_members m where m.group_id=id and m.user_id=auth.uid()));
 drop policy if exists infinity_group_member_read on public.nexora_group_members;
 create policy infinity_group_member_read on public.nexora_group_members for select to authenticated
-using(exists(select 1 from public.nexora_group_members mine where mine.group_id=group_id and mine.user_id=auth.uid()));
+using(public.nexora_group_is_member(group_id,auth.uid()));
 drop policy if exists infinity_group_message_read on public.nexora_group_messages;
 create policy infinity_group_message_read on public.nexora_group_messages for select to authenticated
 using(exists(select 1 from public.nexora_group_members m where m.group_id=group_id and m.user_id=auth.uid()));
