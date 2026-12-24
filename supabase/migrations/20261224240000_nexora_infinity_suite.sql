@@ -133,7 +133,7 @@ create policy infinity_group_message_read on public.nexora_group_messages for se
 using(exists(select 1 from public.nexora_group_members m where m.group_id=nexora_group_messages.group_id and m.user_id=auth.uid()));
 drop policy if exists infinity_group_message_insert on public.nexora_group_messages;
 create policy infinity_group_message_insert on public.nexora_group_messages for insert to authenticated
-with check(author_id=auth.uid() and exists(select 1 from public.nexora_group_members m where m.group_id=group_id and m.user_id=auth.uid()));
+with check(author_id=auth.uid() and exists(select 1 from public.nexora_group_members m where m.group_id=nexora_group_messages.group_id and m.user_id=auth.uid()));
 
 drop policy if exists infinity_knowledge_read on public.nexora_ai_knowledge_entries;
 create policy infinity_knowledge_read on public.nexora_ai_knowledge_entries for select to authenticated
