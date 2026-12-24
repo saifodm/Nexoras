@@ -20,5 +20,6 @@ function copyUnrarWasm() {
 
 export default defineConfig({
   plugins: [react(), copyUnrarWasm()],
-  server: { host: '127.0.0.1', port: 5173, strictPort: true }
+  server: { host: '127.0.0.1', port: 5173, strictPort: true },
+  build: { rollupOptions: { input: { main: resolve(process.cwd(), 'index.html'), overlay: resolve(process.cwd(), 'nexora-overlay.html') } } }
 })
