@@ -67,7 +67,7 @@ function FloatingWindow({ windowItem, onClose, children }) {
 
 export default function NexoraDesktopExperience(props) {
   const {
-    userId, mainView, setMainView, setHomeMode, setActiveDm, setActiveChannel, setDmTab,
+    userId, mainView, setMainView, setHomeMode, setActiveDm, activeDm, setActiveChannel, setActiveCommunityId, setDmTab,
     dmConversations = [], dmUnreadCounts = {}, friends = [], allMembers = [],
     communities = [], activeCommunityId, joinedVoiceChannelId, voiceMicMuted, voiceDeafened, toggleVoiceMic = () => {}, toggleVoiceDeafen = () => {}, notificationSettings = {},
     updateNotificationSetting = () => {}, appearanceSettings = {},
@@ -148,14 +148,18 @@ export default function NexoraDesktopExperience(props) {
   }, [])
 
   useEffect(() => {
-    const label = VIEW_LABELS[mainView] || mainView
+    const conversation = mainView === 'dm' ? activeDm : null
+    const otherId = conversation ? (conversation.user_one === userId ? conversation.user_two : conversation.user_one) : null
+    const other = otherId ? allMembers.find(member => member.id === otherId) : null
+    const label = conversation ? 'DM · ' + (other?.display_name || 'Conversation') : (VIEW_LABELS[mainView] || mainView)
+    const conversationId = conversation?.id || null
     setHistory(current => {
-      if (current[0]?.view === mainView) return current
-      const next = [{ view: mainView, label, at: Date.now(), community: activeCommunity?.name || '' }, ...current].slice(0, 40)
+      if (current[0]?.view === mainView && current[0]?.conversationId === conversationId) return current
+      const next = [{ view: mainView, label, conversationId, at: Date.now(), community: activeCommunity?.name || '' }, ...current].slice(0, 40)
       safeWrite(storageKey + ':history', next)
       return next
     })
-  }, [mainView, activeCommunity?.name, storageKey])
+  }, [mainView, activeDm?.id, activeCommunity?.name, storageKey, userId, allMembers])
 
   useEffect(() => {
     const onNotification = event => {
@@ -202,7 +206,7 @@ export default function NexoraDesktopExperience(props) {
   }, [userId])
 
   const openFloat = type => {
-    const titles = { notes: 'Quick Notes', friends: 'Friends', activity: 'App Activity' }
+    const titles = { notes: 'Quick Notes', friends: 'Friends', dms: 'Direct Messages', servers: 'Servers', activity: 'App Activity' }
     setFloatWindows(current => current.some(item => item.type === type) ? current : [...current, { type, title: titles[type] }])
   }
   const closeFloat = type => setFloatWindows(current => current.filter(item => item.type !== type))
@@ -290,7 +294,7 @@ export default function NexoraDesktopExperience(props) {
         <button type="button" className="nexora-desktop-secondary" onClick={() => { setNotifications([]); safeWrite(storageKey + ':notifications', []) }}>Clear local notification history</button>
       </div>}
 
-      {panel === 'history' && <div className="nexora-desktop-panel-section"><p>Recently opened places in Nexora on this device.</p><div className="nexora-desktop-history-list">{history.map((item,index) => <button type="button" key={item.at + ':' + index} onClick={() => { if (item.view === 'friends' || item.view === 'dm' || item.view === 'discover') setHomeMode(true); else setHomeMode(false); setMainView(item.view); setPanel('') }}><span><strong>{item.label}</strong><small>{item.community || 'Nexora'} · {new Date(item.at).toLocaleString()}</small></span><ChevronRight size={15}/></button>)}{history.length === 0 && <div className="nexora-desktop-empty">Your recent sections will appear here.</div>}</div><button type="button" className="nexora-desktop-secondary" onClick={() => { setHistory([]); safeWrite(storageKey + ':history', []) }}>Clear history on this device</button></div>}
+      {panel === 'history' && <div className="nexora-desktop-panel-section"><p>Recently opened places in Nexora on this device.</p><div className="nexora-desktop-history-list">{history.map((item,index) => <button type="button" key={item.at + ':' + index} onClick={() => { if (item.view === 'friends' || item.view === 'dm' || item.view === 'discover') setHomeMode(true); else setHomeMode(false); setMainView(item.view); if (item.view === 'dm' && item.conversationId) openConversation(dmConversations.find(row => row.id === item.conversationId)); setPanel('') }}><span><strong>{item.label}</strong><small>{item.community || 'Nexora'} · {new Date(item.at).toLocaleString()}</small></span><ChevronRight size={15}/></button>)}{history.length === 0 && <div className="nexora-desktop-empty">Your recent sections will appear here.</div>}</div><button type="button" className="nexora-desktop-secondary" onClick={() => { setHistory([]); safeWrite(storageKey + ':history', []) }}>Clear history on this device</button></div>}
 
       {panel === 'widgets' && <div className="nexora-desktop-panel-section"><p>Choose the widgets to show in your Nexora desktop panel.</p><div className="nexora-desktop-widget-grid">
         <label className={widgets.clock ? 'enabled' : ''}><Clock3 size={17}/><span><strong>Clock</strong><small>{new Date(now).toLocaleTimeString()}</small></span><input type="checkbox" checked={widgets.clock} onChange={event => setWidgets(current => ({ ...current, clock:event.target.checked }))}/></label>
@@ -305,7 +309,7 @@ export default function NexoraDesktopExperience(props) {
     </section>}
 
     {floatWindows.map(item => <FloatingWindow key={item.type} windowItem={item} onClose={() => closeFloat(item.type)}>
-      {item.type === 'notes' ? <><textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Write a quick note…"/><small>Saved automatically on this device.</small></> : item.type === 'friends' ? <div className="nexora-desktop-float-friends">{friends.slice(0,30).map(id => { const member=allMembers.find(row=>row.id===id); return member ? <div key={id}><span>{member.display_name || 'Nexora friend'}</span><small>{member.status || 'offline'}</small></div> : null })}{friends.length===0 && <p>No friends to show yet.</p>}</div> : <div className="nexora-desktop-float-friends"><strong>{VIEW_LABELS[mainView] || mainView}</strong><small>Current section</small><strong>{activeCommunity?.name || 'Nexora Home'}</strong><small>{communities.length} joined communities</small></div>}
+      {item.type === 'notes' ? <><textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Write a quick note…"/><small>Saved automatically on this device.</small></> : item.type === 'friends' ? <div className="nexora-desktop-float-friends">{friends.slice(0,30).map(id => { const member=allMembers.find(row=>row.id===id); const conversation=dmConversations.find(row=>[row.user_one,row.user_two].includes(id)); return member ? <button type="button" key={id} onClick={() => openConversation(conversation)}><span>{member.display_name || 'Nexora friend'}</span><small>{member.status || 'offline'}</small></button> : null })}{friends.length===0 && <p>No friends to show yet.</p>}</div> : item.type === 'dms' ? <div className="nexora-desktop-float-friends">{dmConversations.slice(0,30).map(conversation => { const otherId=conversation.user_one===userId?conversation.user_two:conversation.user_one; const member=allMembers.find(row=>row.id===otherId); return <button type="button" key={conversation.id} onClick={() => openConversation(conversation)}><span>{member?.display_name || 'Direct conversation'}</span><small>{Number(dmUnreadCounts[conversation.id])>0 ? dmUnreadCounts[conversation.id]+' unread' : 'Open conversation'}</small></button> })}{dmConversations.length===0 && <p>No direct conversations yet.</p>}</div> : item.type === 'servers' ? <div className="nexora-desktop-float-friends">{communities.map(community => <button type="button" key={community.id} onClick={() => { setActiveCommunityId(community.id); setHomeMode(false); setMainView('channels'); closeFloat('servers') }}><span>{community.name}</span><small>{community.id===activeCommunityId?'Current server':'Open server'}</small></button>)}{communities.length===0 && <p>No servers joined yet.</p>}</div> : <div className="nexora-desktop-float-friends"><strong>{VIEW_LABELS[mainView] || mainView}</strong><small>Current section</small><strong>{activeCommunity?.name || 'Nexora Home'}</strong><small>{communities.length} joined communities</small></div>}
     </FloatingWindow>)}
 
     {commandOpen && <div className="nexora-desktop-command-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setCommandOpen(false) }}><section className="nexora-desktop-command" role="dialog" aria-modal="true" aria-label="Nexora command palette"><div className="nexora-desktop-command-search"><Search size={19}/><input className="nexora-desktop-command-input" value={commandQuery} onChange={event => { setCommandQuery(event.target.value); setCommandIndex(0) }} onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); setCommandIndex(index => Math.min(filteredCommands.length-1,index+1)) } if (event.key === 'ArrowUp') { event.preventDefault(); setCommandIndex(index => Math.max(0,index-1)) } if (event.key === 'Enter') { event.preventDefault(); runCommand(filteredCommands[commandIndex]) } }} placeholder="Search pages, settings and actions…"/><kbd>ESC</kbd></div><div className="nexora-desktop-command-results">{filteredCommands.map((item,index) => { const Icon=item.icon; return <button type="button" key={item.id} className={index===commandIndex?'active':''} onMouseEnter={()=>setCommandIndex(index)} onClick={()=>runCommand(item)}><Icon size={17}/><span><strong>{item.label}</strong><small>{item.hint}</small></span><ChevronRight size={15}/></button> })}{filteredCommands.length===0 && <div className="nexora-desktop-empty">No commands match your search.</div>}</div><footer><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Open</span><span><kbd>Ctrl K</kbd> Toggle</span></footer></section></div>}
@@ -315,6 +319,8 @@ export default function NexoraDesktopExperience(props) {
     <div className="nexora-desktop-float-launcher">
       <button type="button" title="Quick Notes" onClick={() => openFloat('notes')}><Plus size={16}/> Note</button>
       <button type="button" title="Floating friends panel" onClick={() => openFloat('friends')}><Users size={16}/></button>
+      <button type="button" title="Floating direct messages" onClick={() => openFloat('dms')}><Bell size={16}/></button>
+      <button type="button" title="Floating servers list" onClick={() => openFloat('servers')}><LayoutDashboard size={16}/></button>
       <button type="button" title="App activity panel" onClick={() => openFloat('activity')}><Activity size={16}/></button>
       <button type="button" title="Recent history" onClick={() => setPanel('history')}><History size={16}/></button>
       <button type="button" title="Privacy Center" onClick={() => setPanel('privacy')}><ShieldCheck size={16}/></button>
