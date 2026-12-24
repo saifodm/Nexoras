@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   Activity, Users, Server, MessageSquare, Crown, Bot, ShieldCheck,
   Database, RefreshCw, AlertTriangle, Sparkles, Radio, HardDrive,
-  CheckCircle2, CircleHelp, TrendingUp, Clock3
+  CheckCircle2, CircleHelp, TrendingUp, Clock3, Music2
 } from 'lucide-react'
 
 const METRICS = [
