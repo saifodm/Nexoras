@@ -9703,3 +9703,36 @@ html[data-nexora-theme="custom"] #root > .app-shell .header-actions button:hover
 .nexora-emoji-server-heading strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .nexora-emoji-server-icon { display:inline-flex; flex:0 0 22px; align-items:center; justify-content:center; width:22px; height:22px; overflow:hidden; border-radius:7px; background:rgba(145,119,216,.2); color:#e7dcff; font-size:11px; font-weight:800; }
 .nexora-emoji-server-icon img { width:100%; height:100%; object-fit:cover; }
+
+
+/* Nexora App Directory */
+.nexora-app-directory-backdrop { z-index: 1200; }
+.nexora-app-directory { width: min(760px, calc(100vw - 32px)); max-height: min(780px, calc(100vh - 40px)); display: flex; flex-direction: column; overflow: hidden; color: var(--text-primary, #f2f3f5); background: var(--background-secondary, #232428); border: 1px solid rgba(255,255,255,.08); border-radius: 16px; box-shadow: 0 24px 80px rgba(0,0,0,.48); }
+.nexora-app-directory-header { display:flex; align-items:flex-start; justify-content:space-between; padding:26px 28px 18px; border-bottom:1px solid rgba(255,255,255,.07); }
+.nexora-app-directory-eyebrow { color:#a5a9ff; font-size:10px; font-weight:800; letter-spacing:1.5px; }
+.nexora-app-directory-header h2 { margin:5px 0 4px; font-size:25px; }
+.nexora-app-directory-header p { margin:0; color:var(--text-muted,#a5a7ad); font-size:13px; }
+.nexora-app-directory-toolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:16px 24px; }
+.nexora-app-directory-toolbar label { display:flex; align-items:center; gap:9px; flex:1; min-width:150px; height:38px; padding:0 12px; background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.09); border-radius:8px; color:#aeb2bb; }
+.nexora-app-directory-toolbar input { width:100%; border:0; outline:0; background:transparent; color:inherit; font:inherit; }
+.nexora-app-directory-filters { display:flex; gap:5px; }
+.nexora-app-directory-filters button { border:0; border-radius:7px; padding:8px 11px; color:#b5b7bf; background:transparent; cursor:pointer; font:inherit; font-size:12px; }
+.nexora-app-directory-filters button.active { color:#fff; background:rgba(120,124,255,.2); }
+.nexora-app-directory-list { overflow:auto; padding:0 24px 16px; }
+.nexora-app-directory-card { display:flex; align-items:center; gap:14px; padding:15px 4px; border-bottom:1px solid rgba(255,255,255,.06); }
+.nexora-app-directory-icon { flex:0 0 52px; width:52px; height:52px; display:grid; place-items:center; border:0; border-radius:14px; color:#fff; cursor:pointer; background:linear-gradient(145deg,#5965d9,#303b82); }
+.nexora-app-directory-icon.music { background:linear-gradient(145deg,#b14bc8,#542b86); }
+.nexora-app-directory-copy { flex:1; min-width:0; }
+.nexora-app-directory-name { display:flex; align-items:center; gap:8px; font-weight:750; font-size:14px; }
+.nexora-app-directory-name em { font-size:9px; font-style:normal; letter-spacing:.6px; color:#9da2ff; background:rgba(125,130,255,.15); padding:3px 5px; border-radius:4px; }
+.nexora-app-directory-copy p { margin:5px 0; color:#b2b5bd; font-size:12px; line-height:1.45; }
+.nexora-app-directory-copy small { color:#858994; font-size:11px; }
+.nexora-app-directory-actions { display:flex; align-items:center; gap:7px; }
+.nexora-app-directory-actions button { padding:8px 12px; border:0; border-radius:7px; background:#5865f2; color:white; cursor:pointer; font:inherit; font-size:12px; font-weight:650; }
+.nexora-app-directory-actions button:disabled { opacity:.45; cursor:not-allowed; }
+.nexora-app-directory-actions .nexora-app-details { background:rgba(255,255,255,.08); color:#ddd; }
+.nexora-app-installed { color:#48cf8a; font-size:12px; font-weight:700; padding:8px 10px; }
+.nexora-app-directory-empty { padding:38px 12px; text-align:center; color:#a7aab2; font-size:13px; }
+.nexora-app-directory-footer { padding:13px 24px; border-top:1px solid rgba(255,255,255,.07); color:#9699a2; font-size:11px; }
+.nexora-app-directory-footer strong { color:#e4e5e9; }
+@media (max-width:620px) { .nexora-app-directory-toolbar { align-items:stretch; flex-direction:column; } .nexora-app-directory-card { align-items:flex-start; flex-wrap:wrap; } .nexora-app-directory-actions { margin-left:66px; } }

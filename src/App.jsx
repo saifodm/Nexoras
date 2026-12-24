@@ -597,6 +597,11 @@ export default function App() {
   const [allMembers, setAllMembers] = useState([])
   const [communityBots, setCommunityBots] = useState([])
   const [selectedBotProfile, setSelectedBotProfile] = useState(null)
+  const [appDirectoryOpen, setAppDirectoryOpen] = useState(false)
+  const [appDirectoryCatalog, setAppDirectoryCatalog] = useState([])
+  const [appDirectoryLoading, setAppDirectoryLoading] = useState(false)
+  const [appDirectorySearch, setAppDirectorySearch] = useState('')
+  const [appDirectoryCategory, setAppDirectoryCategory] = useState('all')
   const [messageReminderTarget, setMessageReminderTarget] = useState(null)
   const [messageReminderAt, setMessageReminderAt] = useState('')
   const [messageReminderSaving, setMessageReminderSaving] = useState(false)
@@ -1241,6 +1246,25 @@ export default function App() {
       .subscribe()
     return () => { cancelled = true; supabase.removeChannel(subscription) }
   }, [session?.user?.id, activeCommunityId, homeMode])
+
+  async function openAppDirectory() {
+    setCommunityMenuOpen(false)
+    setAppDirectoryOpen(true)
+    setAppDirectorySearch('')
+    setAppDirectoryCategory('all')
+    setAppDirectoryLoading(true)
+    const { data, error } = await supabase
+      .from('nexora_bot_catalog')
+      .select('bot_key, name, description, avatar_style, commands, is_official, created_at')
+      .order('name', { ascending: true })
+    setAppDirectoryLoading(false)
+    if (error) {
+      setNotice('Could not load App Directory: ' + error.message)
+      setAppDirectoryCatalog([])
+      return
+    }
+    setAppDirectoryCatalog(data || [])
+  }
 
   async function refreshCommunityBots(communityId = activeCommunityId) {
     if (!communityId) return
@@ -6604,7 +6628,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
               <button type="button" onClick={() => { setMainView('channels'); setModal(true); setCommunityMenuOpen(false) }}><PlusCircle size={17}/> Create Channel</button>
               <button type="button" onClick={() => { setCreateCategoryName(''); setCreateCategoryError(''); setCreateCategoryOpen(true); setCommunityMenuOpen(false) }}><FolderPlus size={17}/> Create Category</button>
               <button type="button" onClick={() => { setNotice('Community events are coming soon'); setCommunityMenuOpen(false) }}><CalendarPlus size={17}/> Create Event</button>
-              <button type="button" onClick={() => { setNotice('Community directory is coming soon'); setCommunityMenuOpen(false) }}><Sparkles size={17}/> App Directory</button>
+              <button type="button" onClick={openAppDirectory}><Sparkles size={17}/> App Directory</button>
               <div className="community-menu-divider"/>
               <button type="button" onClick={() => { setNotice('Notification settings are coming soon'); setCommunityMenuOpen(false) }}><Bell size={17}/> Notification Settings</button>
               <button type="button" onClick={() => { setNotice('Privacy settings are coming soon'); setCommunityMenuOpen(false) }}><ShieldCheck size={17}/> Privacy Settings</button>
@@ -8221,6 +8245,50 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         <button type="button" className="nexora-profile-close" onClick={() => setMessageAppsTarget(null)} aria-label="Close apps">×</button>
         <h2>Apps</h2><p>Apps available in this community.</p>
         {communityBots.length ? communityBots.map(bot => <button type="button" className="nexora-message-app-option" key={bot.bot_key} onClick={() => { setMessageAppsTarget(null); setSelectedBotProfile(bot) }}><span className={`nexora-server-bot-avatar ${bot.avatar_style || 'assistant'}`}>{bot.avatar_style === 'music' ? <Music2 size={20}/> : <Bot size={20}/>}</span><span><strong>{bot.name}</strong><small>{bot.description || 'Community app'}</small></span><ChevronRight size={16}/></button>) : <p>No community apps are installed yet. Add Nexora bots from Server Settings → Bots.</p>}
+      </section>
+    </div>}
+    {appDirectoryOpen && <div className="nexora-profile-backdrop nexora-app-directory-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setAppDirectoryOpen(false) }}>
+      <section className="nexora-app-directory" role="dialog" aria-modal="true" aria-labelledby="nexora-app-directory-title">
+        <header className="nexora-app-directory-header">
+          <div><span className="nexora-app-directory-eyebrow">NEXORA APPS</span><h2 id="nexora-app-directory-title">App Directory</h2><p>Discover apps and add useful tools to your server.</p></div>
+          <button type="button" className="nexora-profile-close" onClick={() => setAppDirectoryOpen(false)} aria-label="Close App Directory"><X size={18}/></button>
+        </header>
+        <div className="nexora-app-directory-toolbar">
+          <label><Search size={16}/><input value={appDirectorySearch} onChange={event => setAppDirectorySearch(event.target.value)} placeholder="Search apps…" /></label>
+          <div className="nexora-app-directory-filters">
+            <button type="button" className={appDirectoryCategory === 'all' ? 'active' : ''} onClick={() => setAppDirectoryCategory('all')}>All apps</button>
+            <button type="button" className={appDirectoryCategory === 'music' ? 'active' : ''} onClick={() => setAppDirectoryCategory('music')}>Music</button>
+            <button type="button" className={appDirectoryCategory === 'utility' ? 'active' : ''} onClick={() => setAppDirectoryCategory('utility')}>Utility</button>
+          </div>
+        </div>
+        <div className="nexora-app-directory-list">
+          {appDirectoryLoading ? <div className="nexora-app-directory-empty">Loading apps…</div> : appDirectoryCatalog
+            .filter(bot => {
+              const matchesSearch = `${bot.name || ''} ${bot.description || ''} ${bot.bot_key || ''}`.toLowerCase().includes(appDirectorySearch.trim().toLowerCase())
+              const category = bot.avatar_style === 'music' ? 'music' : 'utility'
+              return matchesSearch && (appDirectoryCategory === 'all' || appDirectoryCategory === category)
+            })
+            .map(bot => {
+              const installed = communityBots.some(item => item.bot_key === bot.bot_key)
+              const canInstall = Boolean(activeCommunity && (activeCommunity.owner_id === session?.user?.id || userRole === 'owner' || userRole === 'admin'))
+              return <article className="nexora-app-directory-card" key={bot.bot_key}>
+                <button type="button" className={`nexora-app-directory-icon ${bot.avatar_style || 'assistant'}`} onClick={() => { setAppDirectoryOpen(false); setSelectedBotProfile(bot) }} aria-label={`View ${bot.name}`}>
+                  {bot.avatar_style === 'music' ? <Music2 size={26}/> : <Bot size={26}/>}
+                </button>
+                <div className="nexora-app-directory-copy">
+                  <div className="nexora-app-directory-name">{bot.name} {bot.is_official && <em>OFFICIAL</em>}</div>
+                  <p>{bot.description || 'A Nexora community app.'}</p>
+                  <small>{Array.isArray(bot.commands) ? bot.commands.length : 0} commands · {bot.avatar_style === 'music' ? 'Music' : 'Utility'}</small>
+                </div>
+                <div className="nexora-app-directory-actions">
+                  {installed ? <span className="nexora-app-installed">✓ Added</span> : <button type="button" disabled={!canInstall || botInstallBusy === bot.bot_key} onClick={() => installCommunityBot(bot.bot_key)}>{botInstallBusy === bot.bot_key ? 'Adding…' : 'Add to server'}</button>}
+                  <button type="button" className="nexora-app-details" onClick={() => { setAppDirectoryOpen(false); setSelectedBotProfile(bot) }}>Details</button>
+                </div>
+              </article>
+            })}
+          {!appDirectoryLoading && appDirectoryCatalog.filter(bot => `${bot.name || ''} ${bot.description || ''} ${bot.bot_key || ''}`.toLowerCase().includes(appDirectorySearch.trim().toLowerCase()) && (appDirectoryCategory === 'all' || (appDirectoryCategory === 'music' ? bot.avatar_style === 'music' : bot.avatar_style !== 'music'))).length === 0 && <div className="nexora-app-directory-empty">No apps match your search.</div>}
+        </div>
+        <footer className="nexora-app-directory-footer">{activeCommunity ? <>Adding apps to <strong>{activeCommunity.name}</strong>. Only server managers can install apps.</> : 'Open a server first to install apps.'}</footer>
       </section>
     </div>}
     {selectedBotProfile && (
