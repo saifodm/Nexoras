@@ -6813,7 +6813,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </div>
     </aside>
     <section className={`chat-panel ${mainView === 'voice-settings' ? 'nexora-chat-panel-voice-settings' : ''}`}>
-      {mainView === 'universe' ? <NexoraCommunityUniverse supabase={supabase} userId={session.user.id} profile={profile} community={activeCommunity} onlineMembers={onlineMembers} friends={friends} onNotice={setNotice} onOpenDiscovery={() => setMainView('discover')} onOpenVoice={() => setMainView('channels')} onOpenSettings={() => { setMainView('voice-settings'); setUserSettingsTab('security') }}/> : {mainView === 'discover' ? <NexoraSocialDiscovery
+      {mainView === 'universe' ? <NexoraCommunityUniverse supabase={supabase} userId={session.user.id} profile={profile} community={activeCommunity} onlineMembers={onlineMembers} friends={friends} onNotice={setNotice} onOpenDiscovery={() => setMainView('discover')} onOpenVoice={() => setMainView('channels')} onOpenSettings={() => { setMainView('voice-settings'); setUserSettingsTab('security') }}/> : mainView === 'discover' ? <NexoraSocialDiscovery
         supabase={supabase}
         userId={session.user.id}
         profile={profile}
