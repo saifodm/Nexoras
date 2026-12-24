@@ -2713,7 +2713,8 @@ export default function App() {
   }
 
   async function getNexoraBotReply(channelId, commandText, installedBots) {
-    const commandName = commandText.trim().slice(1).split(/\\s+/)[0]?.toLowerCase()\n    const supportedCommands = new Set(['help','about','ping','serverinfo','membercount','userinfo','poll','vote','suggest','warn','warnings','timeout','slowmode','lock','unlock','announce','setwelcome','setgoodbye','botconfig','remind'])\n    if (!commandText.startsWith('/') || !supportedCommands.has(commandName) || !installedBots.some(item => item.bot_key === 'nexora-bot')) return null
+    const commandName = commandText.trim().slice(1).split(/\s+/)[0]?.toLowerCase()
+    const supportedCommands = new Set(['help','about','ping','serverinfo','membercount','userinfo','poll','vote','suggest','warn','warnings','timeout','slowmode','lock','unlock','announce','setwelcome','setgoodbye','botconfig','remind'])\n    if (!commandText.startsWith('/') || !supportedCommands.has(commandName) || !installedBots.some(item => item.bot_key === 'nexora-bot')) return null
     const { data, error } = await supabase.rpc('nexora_bot_run_command', {
       _channel_id: channelId,
       _command_text: commandText
