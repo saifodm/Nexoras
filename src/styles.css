@@ -10069,7 +10069,7 @@ html[data-nexora-theme="custom"] #root > .app-shell .header-actions button:hover
 @keyframes nexoraDesktopSplashOut{0%,75%{opacity:1}100%{opacity:0;visibility:hidden}}
 html[data-nexora-hide-members="true"] #root>.app-shell>.member-sidebar{display:none!important}
 html[data-nexora-hide-members="true"] #root>.app-shell{grid-template-columns:76px 250px minmax(0,1fr)!important}
-html[data-nexora-wide-chat="true"] #root>.app-shell:not(:has(>.member-sidebar[style*="display: none"])){grid-template-columns:68px 210px minmax(0,1fr) 190px!important}
+html[data-nexora-wide-chat="true"][data-nexora-hide-members="false"] #root>.app-shell{grid-template-columns:68px 210px minmax(0,1fr) 190px!important}
 html[data-nexora-desktop-density="compact"] .app-shell .chat-panel{font-size:11px}
 html[data-nexora-desktop-density="spacious"] .app-shell .message-row{padding-top:9px;padding-bottom:9px}
 @media(max-width:850px){.nexora-desktop-launcher{top:8px;right:8px}.nexora-desktop-launcher button:first-child span,.nexora-desktop-launcher button:first-child kbd{display:none}.nexora-desktop-float-launcher{right:8px;bottom:8px}.nexora-desktop-panel{top:54px;right:8px}.nexora-desktop-layout-presets{grid-template-columns:1fr}.nexora-desktop-command-backdrop{padding-top:10vh}}
