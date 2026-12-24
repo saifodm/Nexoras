@@ -9951,3 +9951,44 @@ html[data-nexora-theme="custom"] #root > .app-shell .header-actions button:hover
 .nexora-server-feature-tabs button.active{border-color:#8062bd;background:#302449;color:#eee7ff}
 .nexora-server-feature-settings>.nexora-infinity-page,.nexora-server-feature-settings>.nexora-evolution-page,.nexora-server-feature-settings>.nexora-universe-page{margin:0;padding:0;max-width:none}
 @media(max-width:640px){.nexora-server-feature-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.nexora-server-feature-tabs button{justify-content:center;padding:9px 6px;font-size:10px}}
+
+/* Nexora Gaming & Community suite */
+.nexora-gaming-hub{width:100%;min-width:0;color:#eeedf6}
+.nexora-gaming-header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:6px 0 22px}
+.nexora-gaming-header>div>span,.nexora-gaming-section-head small{font-size:9px;letter-spacing:1.5px;color:#a98ee9;font-weight:800}
+.nexora-gaming-header h1{font-size:25px;line-height:1.2;margin:7px 0}
+.nexora-gaming-header p,.nexora-gaming-section-head p{font-size:11px;color:#9291a7;margin:5px 0}
+.nexora-gaming-header>button,.nexora-gaming-list-tools>button{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid #ffffff14;border-radius:8px;background:#1b1b29;color:#c9c4da;font-size:10px}
+.nexora-gaming-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;align-items:start}
+.nexora-gaming-nav{display:grid;gap:5px;padding:8px;border:1px solid #ffffff10;border-radius:11px;background:#151620}
+.nexora-gaming-nav button{display:flex;align-items:center;gap:9px;padding:10px;border-radius:7px;background:transparent;color:#aaa9bd;text-align:left;font-size:11px}
+.nexora-gaming-nav button:hover{background:#242335;color:#eee}
+.nexora-gaming-nav button.active{background:#302449;color:#e8ddff}
+.nexora-gaming-content{min-width:0}
+.nexora-gaming-section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:3px 0 15px}
+.nexora-gaming-section-head h2{font-size:19px;margin:5px 0}
+.nexora-gaming-section-head>span{padding:6px 9px;border-radius:20px;background:#252235;color:#c8b7ef;font-size:10px;white-space:nowrap}
+.nexora-gaming-create{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px;border:1px solid #ffffff12;border-radius:11px;background:#171822}
+.nexora-gaming-create>strong{grid-column:1/-1;display:flex;align-items:center;gap:7px;color:#ddd5f3;font-size:12px}
+.nexora-gaming-create label{display:grid;gap:6px;color:#9897ab;font-size:9px;letter-spacing:.5px}
+.nexora-gaming-create label input,.nexora-gaming-list-tools input{width:100%;min-width:0;padding:10px;border:1px solid #ffffff12;border-radius:7px;outline:none;background:#10111a;color:#eee;font-size:11px}
+.nexora-gaming-create label input:focus,.nexora-gaming-list-tools input:focus{border-color:#8062bd}
+.nexora-gaming-create>button{justify-self:start;padding:9px 14px;border-radius:7px;background:#6546a2;color:#fff;font-size:11px;font-weight:700}
+.nexora-gaming-create>button:disabled{opacity:.45}
+.nexora-gaming-list-tools{display:flex;gap:7px;margin:13px 0}
+.nexora-gaming-list-tools input{flex:1}
+.nexora-gaming-list{display:grid;gap:8px}
+.nexora-gaming-list article{padding:13px;border:1px solid #ffffff10;border-radius:9px;background:#181923}
+.nexora-gaming-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nexora-gaming-card-top strong{font-size:12px;color:#eee}
+.nexora-gaming-card-top small,.nexora-gaming-list article footer>span{font-size:9px;color:#88889c}
+.nexora-gaming-list article p{margin:8px 0;color:#b9b7c8;font-size:11px;line-height:1.5;white-space:pre-wrap}
+.nexora-gaming-meta{display:inline-block;margin-top:3px;color:#b6a2e8;font-size:10px}
+.nexora-gaming-list article footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid #ffffff0c}
+.nexora-gaming-list article footer>div{display:flex;gap:6px}
+.nexora-gaming-list article footer button{padding:6px 9px;border-radius:6px;background:#302449;color:#e2d7ff;font-size:10px}
+.nexora-gaming-list article footer button.subtle{background:#242431;color:#aaa9b8}
+.nexora-gaming-empty{padding:20px;border:1px dashed #ffffff1b;border-radius:9px;color:#9291a5;text-align:center;font-size:11px;line-height:1.6}
+.nexora-gaming-note{display:flex;align-items:flex-start;gap:8px;margin:12px 0;padding:10px;border:1px solid #ffffff10;border-radius:8px;color:#aaa8bc;font-size:10px;line-height:1.5}
+@media(max-width:850px){.nexora-gaming-layout{grid-template-columns:1fr}.nexora-gaming-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.nexora-gaming-header h1{font-size:20px}.nexora-gaming-create{grid-template-columns:1fr}.nexora-gaming-nav{grid-template-columns:1fr 1fr}.nexora-gaming-section-head{flex-direction:column}}
