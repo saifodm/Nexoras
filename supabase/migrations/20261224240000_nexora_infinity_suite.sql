@@ -130,7 +130,7 @@ create policy infinity_group_member_read on public.nexora_group_members for sele
 using(public.nexora_group_is_member(group_id,auth.uid()));
 drop policy if exists infinity_group_message_read on public.nexora_group_messages;
 create policy infinity_group_message_read on public.nexora_group_messages for select to authenticated
-using(exists(select 1 from public.nexora_group_members m where m.group_id=group_id and m.user_id=auth.uid()));
+using(exists(select 1 from public.nexora_group_members m where m.group_id=nexora_group_messages.group_id and m.user_id=auth.uid()));
 drop policy if exists infinity_group_message_insert on public.nexora_group_messages;
 create policy infinity_group_message_insert on public.nexora_group_messages for insert to authenticated
 with check(author_id=auth.uid() and exists(select 1 from public.nexora_group_members m where m.group_id=group_id and m.user_id=auth.uid()));
@@ -151,7 +151,7 @@ using(public.nexora_automod_can_manage(community_id)) with check(created_by=auth
 
 drop policy if exists infinity_social_read on public.nexora_social_posts;
 create policy infinity_social_read on public.nexora_social_posts for select to authenticated
-using(author_id=auth.uid() or (visibility='community' and community_id is not null and public.nexora_is_community_member(community_id,auth.uid())));
+using(author_id=auth.uid() or (visibility='community' and community_id is not null and public.nexora_is_community_member(community_id,auth.uid())) or (visibility='friends' and exists(select 1 from public.friend_requests f where f.status='accepted' and ((f.user_id=auth.uid() and f.friend_id=author_id) or (f.friend_id=auth.uid() and f.user_id=author_id)))));
 drop policy if exists infinity_social_insert on public.nexora_social_posts;
 create policy infinity_social_insert on public.nexora_social_posts for insert to authenticated
 with check(author_id=auth.uid() and (community_id is null or public.nexora_is_community_member(community_id,auth.uid())));
