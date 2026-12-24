@@ -38,9 +38,16 @@ export default function NexoraGamingHub({supabase,userId,community,onNotice}) {
   const refresh=useCallback(async()=>{
     if(!cid){setRows([]);return}
     setLoading(true)
-    const {data,error}=await supabase.from('nexora_gaming_hub_items').select('*').eq('community_id',cid).order('created_at',{ascending:false}).limit(250)
-    if(error){if(!String(error.message||'').includes('does not exist'))onNotice?.('Gaming suite: '+error.message);setRows([])}else setRows(data||[])
-    setLoading(false)
+    try{
+      const {data,error}=await supabase.from('nexora_gaming_hub_items').select('*').eq('community_id',cid).order('created_at',{ascending:false}).limit(250)
+      if(error)throw error
+      setRows(data||[])
+    }catch(error){
+      setRows([])
+      onNotice?.('Gaming suite: '+(error.message||'Unable to load community entries.'))
+    }finally{
+      setLoading(false)
+    }
   },[supabase,cid,onNotice])
   useEffect(()=>{refresh()},[refresh])
   useEffect(()=>{setValues(['','','']);setSearch('')},[active,cid])
@@ -50,25 +57,37 @@ export default function NexoraGamingHub({supabase,userId,community,onNotice}) {
     if(!cid)return onNotice?.('Select a server first.')
     if(!values[0].trim())return
     setBusy(true)
-    const [title,description,extra]=values
-    const {error}=await supabase.from('nexora_gaming_hub_items').insert({community_id:cid,created_by:userId,kind:active,title:title.trim(),description:description.trim(),metadata:{detail:extra.trim()}})
-    setBusy(false)
-    if(error){onNotice?.(error.message);return}
-    setValues(['','','']);onNotice?.(kindLabels[active]+' published.');refresh()
+    try{
+      const [title,description,extra]=values
+      const {error}=await supabase.from('nexora_gaming_hub_items').insert({community_id:cid,created_by:userId,kind:active,title:title.trim(),description:description.trim(),metadata:{detail:extra.trim()}})
+      if(error)throw error
+      setValues(['','',''])
+      onNotice?.(kindLabels[active]+' published.')
+      await refresh()
+    }catch(error){onNotice?.(error.message||'Unable to publish this entry.')}
+    finally{setBusy(false)}
   }
   async function participate(item,action){
     if(busy)return
     setBusy(true)
-    const {error}=await supabase.from('nexora_gaming_hub_items').insert({community_id:cid,created_by:userId,kind:active+'_activity',title:action,description:item.title,metadata:{parent_id:item.id}})
-    setBusy(false)
-    if(error)onNotice?.(error.message);else{onNotice?.('Your participation was recorded.');refresh()}
+    try{
+      const {error}=await supabase.from('nexora_gaming_hub_items').insert({community_id:cid,created_by:userId,kind:active+'_activity',title:action,description:item.title,metadata:{parent_id:item.id}})
+      if(error)throw error
+      onNotice?.('Your participation was recorded.')
+      await refresh()
+    }catch(error){onNotice?.(error.message||'Unable to record participation.')}
+    finally{setBusy(false)}
   }
   async function remove(item){
     if(busy)return
     setBusy(true)
-    const {error}=await supabase.from('nexora_gaming_hub_items').delete().eq('id',item.id)
-    setBusy(false)
-    if(error)onNotice?.(error.message);else{onNotice?.('Entry removed.');refresh()}
+    try{
+      const {error}=await supabase.from('nexora_gaming_hub_items').delete().eq('id',item.id)
+      if(error)throw error
+      onNotice?.('Entry removed.')
+      await refresh()
+    }catch(error){onNotice?.(error.message||'Unable to remove this entry.')}
+    finally{setBusy(false)}
   }
   const input=(index,placeholder)=><input value={values[index]} onChange={e=>setValues(v=>v.map((x,i)=>i===index?e.target.value:x))} placeholder={placeholder} maxLength={index===0?100:500}/>
   return <main className="nexora-gaming-hub">
@@ -89,12 +108,18 @@ export default function NexoraGamingHub({supabase,userId,community,onNotice}) {
           </form>
           <div className="nexora-gaming-list-tools"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={'Search '+module[1].toLowerCase()+'…'}/><button type="button" onClick={refresh} disabled={loading}><RefreshCw size={14}/></button></div>
           <div className="nexora-gaming-list">
-            {visible.map(item=><article key={item.id}>
-              <div className="nexora-gaming-card-top"><strong>{item.title}</strong><small>{new Date(item.created_at).toLocaleDateString()}</small></div>
-              {item.description&&<p>{item.description}</p>}
-              {item.metadata?.detail&&<span className="nexora-gaming-meta">{item.metadata.detail}</span>}
-              <footer><span>By {item.created_by===userId?'you':'community member'}</span><div><button type="button" disabled={busy} onClick={()=>participate(item,active==='reputation'?'Endorsed':active==='collectibles'?'Saved':'Joined')}>{active==='reputation'?'Endorse':active==='collectibles'?'Save':'Join'}</button>{item.created_by===userId&&<button type="button" className="subtle" disabled={busy} onClick={()=>remove(item)}>Delete</button>}</div></footer>
-            </article>)}
+            {visible.map(item=>{
+              const participants=rows.filter(row=>row.kind===active+'_activity'&&row.metadata?.parent_id===item.id)
+              const alreadyParticipating=participants.some(row=>row.created_by===userId)
+              const actionLabel=active==='reputation'?'Endorse':active==='collectibles'?'Save':'Join'
+              const completedLabel=active==='reputation'?'Endorsed':active==='collectibles'?'Saved':'Joined'
+              return <article key={item.id}>
+                <div className="nexora-gaming-card-top"><strong>{item.title}</strong><small>{new Date(item.created_at).toLocaleDateString()}</small></div>
+                {item.description&&<p>{item.description}</p>}
+                {item.metadata?.detail&&<span className="nexora-gaming-meta">{item.metadata.detail}</span>}
+                <footer><span>By {item.created_by===userId?'you':'community member'} · {participants.length} {active==='reputation'?'endorsements':'participants'}</span><div><button type="button" disabled={busy||alreadyParticipating} onClick={()=>participate(item,active==='reputation'?'Endorsed':active==='collectibles'?'Saved':'Joined')}>{alreadyParticipating?completedLabel:actionLabel}</button>{item.created_by===userId&&<button type="button" className="subtle" disabled={busy} onClick={()=>remove(item)}>Delete</button>}</div></footer>
+              </article>
+            })}
             {!loading&&visible.length===0&&<div className="nexora-gaming-empty">Nothing here yet. Create the first {module[1].toLowerCase()} entry for this community.</div>}
             {loading&&<div className="nexora-gaming-empty">Loading community entries…</div>}
           </div>
