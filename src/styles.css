@@ -9736,3 +9736,15 @@ html[data-nexora-theme="custom"] #root > .app-shell .header-actions button:hover
 .nexora-app-directory-footer { padding:13px 24px; border-top:1px solid rgba(255,255,255,.07); color:#9699a2; font-size:11px; }
 .nexora-app-directory-footer strong { color:#e4e5e9; }
 @media (max-width:620px) { .nexora-app-directory-toolbar { align-items:stretch; flex-direction:column; } .nexora-app-directory-card { align-items:flex-start; flex-wrap:wrap; } .nexora-app-directory-actions { margin-left:66px; } }
+
+
+/* App directory detail and install management */
+.nexora-app-detail-install { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:20px; padding:16px; border:1px solid rgba(255,255,255,.09); border-radius:12px; background:rgba(0,0,0,.14); }
+.nexora-app-detail-install h3 { margin:0 0 5px; font-size:11px; letter-spacing:.8px; color:#aeb2ff; }
+.nexora-app-detail-install p { margin:0; color:#b6b9c2; font-size:12px; line-height:1.5; }
+.nexora-app-detail-install button { flex:0 0 auto; border:0; border-radius:7px; padding:9px 13px; color:white; background:#5865f2; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+.nexora-app-detail-install button.remove { background:rgba(237,76,86,.16); color:#ff858d; }
+.nexora-app-detail-install button:disabled { opacity:.5; cursor:not-allowed; }
+.nexora-app-command-usage { display:block; margin-top:4px; color:#858a96; font-size:10px; font-family:ui-monospace,monospace; }
+.nexora-app-directory-actions .nexora-app-installed-action { background:rgba(237,76,86,.14); color:#ff9aa0; }
+@media (max-width:560px) { .nexora-app-detail-install { align-items:flex-start; flex-direction:column; } }
