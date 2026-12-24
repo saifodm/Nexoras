@@ -2712,12 +2712,19 @@ export default function App() {
     setChannelMessageMenu(null)
   }
 
-  function getNexoraBotReply(commandText, installedBots) {
-    const name = commandText.trim().slice(1).split(/\s+/)[0]?.toLowerCase()
-    if (!installedBots.some(item => item.bot_key === 'nexora-bot')) return null
-    if (name === 'help') return { bot_key: 'nexora-bot', content: '**Here are my available commands:**\n\n`/help` — Show available Nexora Bot commands.\n`/about` — Learn about Nexora.\n\nMore commands will be added as Nexora grows.' }
-    if (name === 'about') return { bot_key: 'nexora-bot', content: '**About Nexora**\n\nNexora is a community platform for chatting, sharing, and connecting with your communities. I’m the official Nexora Bot, here to help you discover commands and community tools.' }
-    return null
+  async function getNexoraBotReply(channelId, commandText, installedBots) {
+    const commandName = commandText.trim().slice(1).split(/\s+/)[0]?.toLowerCase()
+    const supportedCommands = new Set(['help','about','ping','serverinfo','membercount','userinfo','poll','vote','suggest','warn','warnings','timeout','slowmode','lock','unlock','announce','setwelcome','setgoodbye','botconfig','remind'])
+    if (!commandText.startsWith('/') || !supportedCommands.has(commandName) || !installedBots.some(item => item.bot_key === 'nexora-bot')) return null
+    const { data, error } = await supabase.rpc('nexora_bot_run_command', {
+      _channel_id: channelId,
+      _command_text: commandText
+    })
+    if (error) {
+      return { bot_key: 'nexora-bot', content: 'I could not run that command: ' + error.message }
+    }
+    const content = typeof data === 'string' ? data : data?.content
+    return content ? { bot_key: 'nexora-bot', content } : null
   }
 
   async function sendNexoraBotReply(channelId, reply) {
@@ -2738,7 +2745,7 @@ export default function App() {
     e.preventDefault()
     const content = draft.trim()
     if (!content || !activeChannel || busy) return
-    const botReply = getNexoraBotReply(content, communityBots.filter(bot => bot.community_id === activeCommunityId))
+    const botReply = content.startsWith('/') ? await getNexoraBotReply(activeChannel, content, communityBots.filter(bot => bot.community_id === activeCommunityId)) : null
     if (botReply) {
       if (botReplyInFlightRef.current) return
       setBusy(true)
