@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   Activity, Users, Server, MessageSquare, Crown, Bot, ShieldCheck,
   Database, RefreshCw, AlertTriangle, Sparkles, Radio, HardDrive,
-  CheckCircle2, CircleHelp, TrendingUp, Clock3
+  CheckCircle2, CircleHelp, TrendingUp, Clock3, Music2
 } from 'lucide-react'
 
 const METRICS = [
@@ -42,13 +42,16 @@ function MetricCard({ metric, value, state }) {
   </article>
 }
 
-export default function NexoraAdminControlCenter({ supabase, allMembers = [], onlineCount = 0, adminRoles = [], adminAnalytics = { communities: [], auditLogs: [] } }) {
+export default function NexoraAdminControlCenter({ supabase, allMembers = [], onlineCount = 0, adminRoles = [], adminAnalytics = { communities: [], auditLogs: [] }, staffPermissions = {} }) {
   const [counts, setCounts] = useState({})
   const [states, setStates] = useState({})
   const [recentEvents, setRecentEvents] = useState([])
   const [eventsState, setEventsState] = useState('loading')
   const [refreshedAt, setRefreshedAt] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [botCatalog, setBotCatalog] = useState([])
+  const [botCatalogLoading, setBotCatalogLoading] = useState(false)
+  const [botSavingKey, setBotSavingKey] = useState('')
 
   const refresh = useCallback(async () => {
     if (!supabase || loading) return
@@ -91,6 +94,26 @@ export default function NexoraAdminControlCenter({ supabase, allMembers = [], on
     refresh()
   }, [supabase])
 
+  const loadBotCatalog = useCallback(async () => {
+    if (!supabase || !staffPermissions?.bot) return
+    setBotCatalogLoading(true)
+    const { data, error } = await supabase.from('nexora_bot_catalog').select('bot_key, name, description, avatar_style, is_enabled').order('name', { ascending: true })
+    setBotCatalog(error ? [] : (data || []))
+    setBotCatalogLoading(false)
+  }, [supabase, staffPermissions?.bot])
+
+  useEffect(() => { loadBotCatalog() }, [loadBotCatalog])
+
+  async function toggleBotAvailability(bot) {
+    if (!staffPermissions?.bot || botSavingKey) return
+    setBotSavingKey(bot.bot_key)
+    const nextEnabled = bot.is_enabled === false
+    const { error } = await supabase.rpc('nexora_admin_set_bot_enabled', { _bot_key: bot.bot_key, _is_enabled: nextEnabled })
+    if (error) { setBotSavingKey(''); return }
+    setBotCatalog(current => current.map(item => item.bot_key === bot.bot_key ? { ...item, is_enabled: nextEnabled } : item))
+    setBotSavingKey('')
+  }
+
   const staffCount = adminRoles.filter(item => ['owner', 'admin', 'moderator'].includes(item.role)).length
   const activeMembershipCount = (counts.memberships ?? 0)
   const groups = GROUPS.map(group => ({ ...group, metrics: METRICS.filter(metric => metric.group === group.key) }))
@@ -126,6 +149,18 @@ export default function NexoraAdminControlCenter({ supabase, allMembers = [], on
       </div>
     </section>)}
 
+    {staffPermissions?.bot && <section className="nexora-control-group nexora-control-bot-management">
+      <div className="nexora-control-group-heading"><div><h3>Global bot availability</h3><p>Enable or disable official bots across every community. Only platform owners and admins with bot-management permission can change this.</p></div><span>{botCatalog.filter(bot => bot.is_enabled !== false).length} / {botCatalog.length} enabled</span></div>
+      {botCatalogLoading ? <div className="nexora-control-empty">Loading bot catalog…</div> : <div className="nexora-control-bot-list">
+        {botCatalog.map(bot => <article key={bot.bot_key}>
+          <span className={'nexora-control-bot-icon ' + (bot.avatar_style === 'music' ? 'is-music' : 'is-assistant')}>{bot.avatar_style === 'music' ? <Music2 size={18}/> : <Bot size={18}/>}</span>
+          <div><strong>{bot.name}</strong><small>{bot.description}</small></div>
+          <span className={bot.is_enabled === false ? 'is-disabled' : 'is-enabled'}>{bot.is_enabled === false ? 'Disabled' : 'Enabled'}</span>
+          <button type="button" disabled={botSavingKey === bot.bot_key} onClick={() => toggleBotAvailability(bot)}>{botSavingKey === bot.bot_key ? 'Saving…' : bot.is_enabled === false ? 'Enable' : 'Disable'}</button>
+        </article>)}
+        {!botCatalog.length && <div className="nexora-control-empty">No official bots found.</div>}
+      </div>}
+    </section>}
     <div className="nexora-control-two-col">
       <section className="nexora-control-panel">
         <div className="nexora-control-panel-title"><Activity size={18}/><div><h3>Recent platform audit</h3><p>Latest global administrative and moderation events.</p></div></div>
