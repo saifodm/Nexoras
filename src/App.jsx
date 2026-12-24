@@ -8733,6 +8733,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       setMainView={setMainView}
       setHomeMode={setHomeMode}
       setActiveDm={setActiveDm}
+      setActiveChannel={setActiveChannel}
       setDmTab={setDmTab}
       dmConversations={dmConversations}
       dmUnreadCounts={dmUnreadCounts}
