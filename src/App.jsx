@@ -6073,7 +6073,7 @@ export default function App() {
   }, [session, mainView, userRole])
 
   useEffect(() => {
-    if (!session?.user?.id || mainView !== 'admin' || !['admin', 'moderator'].includes(userRole)) {
+    if (!session?.user?.id || mainView !== 'admin' || !['owner', 'admin', 'moderator'].includes(userRole)) {
       setStaffPermissions(null)
       return
     }
