@@ -292,6 +292,22 @@ function createWindow() {
       sandbox: true
     }
   })
+  // Handle app shortcuts at the Electron level so they work even when an input,
+  // dialog, or embedded control has focus inside the renderer.
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return
+    const key = String(input.key || '').toLowerCase()
+    const hasPrimaryModifier = Boolean(input.control || input.meta)
+    if (hasPrimaryModifier && !input.alt && !input.shift && key === 'k') {
+      event.preventDefault()
+      win.webContents.send('nexora:shortcut', 'command-palette')
+      return
+    }
+    if (hasPrimaryModifier && input.shift && !input.alt && key === 'u') {
+      event.preventDefault()
+      win.webContents.send('nexora:shortcut', 'control-center')
+    }
+  })
   win.on('focus', () => win.flashFrame(false))
   if (!app.isPackaged) win.loadURL('http://127.0.0.1:5173')
   else win.loadFile(path.join(__dirname, '../dist/index.html'))
