@@ -120,20 +120,38 @@ export default function NexoraDesktopExperience(props) {
   }, [commandQuery])
 
   useEffect(() => {
-    const onKeyDown = event => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
+    const activateShortcut = shortcut => {
+      if (shortcut === 'command-palette') {
         setCommandOpen(true)
         setPanel('')
-      }
-      if (event.key === 'Escape') { setCommandOpen(false); setPanel('') }
-      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'u') {
-        event.preventDefault()
+      } else if (shortcut === 'control-center') {
         setPanel(current => current === 'control' ? '' : 'control')
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+
+    // Electron sends these from before-input-event, which also catches shortcuts
+    // while a text field or other renderer control is focused.
+    const unsubscribe = window.nexoraDesktop?.onShortcut?.(activateShortcut)
+
+    // Keep the same shortcuts available when running Nexora in a regular browser.
+    const onKeyDown = event => {
+      const key = String(event.key || '').toLowerCase()
+      const hasPrimaryModifier = event.ctrlKey || event.metaKey
+      if (hasPrimaryModifier && !event.altKey && !event.shiftKey && key === 'k') {
+        event.preventDefault()
+        event.stopPropagation()
+        activateShortcut('command-palette')
+      } else if (hasPrimaryModifier && !event.altKey && event.shiftKey && key === 'u') {
+        event.preventDefault()
+        event.stopPropagation()
+        activateShortcut('control-center')
+      }
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true)
+      if (typeof unsubscribe === 'function') unsubscribe()
+    }
   }, [])
 
   useEffect(() => {
