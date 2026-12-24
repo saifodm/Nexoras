@@ -598,6 +598,7 @@ export default function App() {
   const [communityBots, setCommunityBots] = useState([])
   const [selectedBotProfile, setSelectedBotProfile] = useState(null)
   const [botReplyBusy, setBotReplyBusy] = useState(false)
+  const botReplyInFlightRef = useRef(false)
   const [appDirectoryOpen, setAppDirectoryOpen] = useState(false)
   const [appDirectoryCatalog, setAppDirectoryCatalog] = useState([])
   const [appDirectoryLoading, setAppDirectoryLoading] = useState(false)
@@ -2720,13 +2721,15 @@ export default function App() {
   }
 
   async function sendNexoraBotReply(channelId, reply) {
-    if (!reply || !session?.user?.id || botReplyBusy) return
+    if (!reply || !session?.user?.id || botReplyInFlightRef.current) return
+    botReplyInFlightRef.current = true
     setBotReplyBusy(true)
     const { data, error } = await supabase.from('messages')
       .insert({ channel_id: channelId, user_id: session.user.id, content: reply.content, bot_key: reply.bot_key })
       .select('id, channel_id, user_id, content, created_at, bot_key')
       .maybeSingle()
     setBotReplyBusy(false)
+    botReplyInFlightRef.current = false
     if (error || !data?.id) { setNotice('Nexora Bot could not reply: ' + (error?.message || 'message was not accepted')); return }
     setMessages(previous => previous.some(item => item.id === data.id) ? previous : [...previous, { ...data, profiles: { display_name: 'Nexora Bot', avatar_url: null } }])
   }
@@ -2737,11 +2740,15 @@ export default function App() {
     if (!content || !activeChannel || busy) return
     const botReply = getNexoraBotReply(content, communityBots.filter(bot => bot.community_id === activeCommunityId))
     if (botReply) {
+      if (botReplyInFlightRef.current) return
       setBusy(true)
       setChannelReplyTo(null)
       handleChannelDraftChange('')
-      await sendNexoraBotReply(activeChannel, botReply)
-      setBusy(false)
+      try {
+        await sendNexoraBotReply(activeChannel, botReply)
+      } finally {
+        setBusy(false)
+      }
       return
     }
     setBusy(true)
