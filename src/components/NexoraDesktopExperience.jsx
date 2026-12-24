@@ -222,12 +222,12 @@ export default function NexoraDesktopExperience(props) {
   }, [userId])
 
   useEffect(() => {
-    if (!startup.animation) { setStartupVisible(false); return }
+    if (!startup.animation) { setStartupVisible(false); return undefined }
 
     setStartupVisible(true)
-    const timer = window.setTimeout(() => setStartupVisible(false), 1250)
+    const timer = window.setTimeout(() => setStartupVisible(false), 1800)
     return () => window.clearTimeout(timer)
-  }, [userId])
+  }, [userId, startup.animation])
 
   const openFloat = type => {
     const titles = { notes: 'Quick Notes', friends: 'Friends', dms: 'Direct Messages', servers: 'Servers', activity: 'App Activity' }
@@ -275,6 +275,7 @@ export default function NexoraDesktopExperience(props) {
       <button type="button" onClick={() => setPanel(current => current === 'control' ? '' : 'control')} title="Control Center"><Settings2 size={17}/></button>
       <button type="button" onClick={() => setPanel(current => current === 'notifications' ? '' : 'notifications')} title="Notifications"><Bell size={17}/>{(unreadTotal + notifications.length) > 0 && <i>{Math.min(99, unreadTotal + notifications.length)}</i>}</button>
       <button type="button" onClick={() => setPanel(current => current === 'widgets' ? '' : 'widgets')} title="Widgets"><LayoutDashboard size={17}/></button>
+      <button type="button" onClick={() => setPanel(current => current === 'startup' ? '' : 'startup')} title="Startup Experience"><Monitor size={17}/><span>Startup</span></button>
     </div>
 
     {panel && <section className="nexora-desktop-panel" role="dialog" aria-label={panelTitle}>
@@ -331,7 +332,7 @@ export default function NexoraDesktopExperience(props) {
 
       {panel === 'privacy' && <div className="nexora-desktop-panel-section"><p>Quick access to the privacy controls already connected to your Nexora account.</p><div className="nexora-desktop-privacy-card"><span><ShieldCheck size={18}/><strong>Account privacy</strong></span><small>{blockedCount} blocked accounts on your list</small><label><span>Friend requests</span><select value={privacySettings.friend_request_policy || 'everyone'} onChange={event => savePrivacySettings({ ...privacySettings, friend_request_policy:event.target.value })}><option value="everyone">Everyone</option><option value="nobody">Nobody</option></select></label><label><span>Direct messages</span><select value={privacySettings.dm_policy || 'everyone'} onChange={event => savePrivacySettings({ ...privacySettings, dm_policy:event.target.value })}><option value="everyone">Everyone</option><option value="friends">Friends only</option><option value="nobody">Nobody</option></select></label><button type="button" onClick={() => openSettings('privacy')}>Open full Privacy & Safety settings <ChevronRight size={14}/></button></div><div className="nexora-desktop-locked"><Lock size={15}/> Privacy changes use Nexora's existing account security policies.</div></div>}
 
-      {panel === 'startup' && <div className="nexora-desktop-panel-section"><p>Control how Nexora appears when you open the desktop app.</p><label className="nexora-desktop-setting-row"><span><strong>Startup animation</strong><small>Show the Nexora splash when the app opens</small></span><input type="checkbox" checked={startup.animation} onChange={event => updateStartup('animation',event.target.checked)}/></label><label className="nexora-desktop-setting-row"><span><strong>Launch at Windows sign-in</strong><small>Open Nexora when you sign in to Windows</small></span><input type="checkbox" checked={startup.openAtLogin} disabled={loginSettingBusy || typeof window.nexoraDesktop?.setStartAtLogin !== 'function'} onChange={event => updateStartup('openAtLogin',event.target.checked)}/></label>{typeof window.nexoraDesktop?.setStartAtLogin !== 'function' && <div className="nexora-desktop-locked">Automatic Windows startup is available in the installed desktop build.</div>}<div className="nexora-desktop-startup-preview"><Sparkles size={20}/><strong>Nexora</strong><small>Desktop experience</small></div></div>}
+      {panel === 'startup' && <div className="nexora-desktop-panel-section"><p>Control how Nexora appears when you open the desktop app.</p><label className="nexora-desktop-setting-row"><span><strong>Startup animation</strong><small>Show the Nexora splash when the app opens</small></span><input type="checkbox" checked={startup.animation} onChange={event => updateStartup('animation',event.target.checked)}/></label><label className="nexora-desktop-setting-row"><span><strong>Launch at Windows sign-in</strong><small>Open Nexora when you sign in to Windows</small></span><input type="checkbox" checked={startup.openAtLogin} disabled={loginSettingBusy || typeof window.nexoraDesktop?.setStartAtLogin !== 'function'} onChange={event => updateStartup('openAtLogin',event.target.checked)}/></label>{typeof window.nexoraDesktop?.setStartAtLogin !== 'function' && <div className="nexora-desktop-locked">Automatic Windows startup is available in the installed desktop build.</div>}<div className="nexora-desktop-startup-preview"><Sparkles size={20}/><strong>Nexora</strong><small>Desktop experience</small></div><button type="button" className="nexora-desktop-secondary" onClick={() => { setStartupVisible(false); window.requestAnimationFrame(() => setStartupVisible(true)); setPanel('') }}><Sparkles size={15}/> Preview startup animation now</button></div>}
     </section>}
 
     {floatWindows.map(item => <FloatingWindow key={item.type} windowItem={item} onClose={() => closeFloat(item.type)}>
