@@ -190,6 +190,23 @@ ipcMain.handle('nexora:open-billing-url', async (_event, rawUrl) => {
   return { ok: true }
 })
 
+ipcMain.handle('nexora:get-start-at-login', () => {
+  try {
+    const settings = app.getLoginItemSettings()
+    return { ok: true, openAtLogin: Boolean(settings.openAtLogin) }
+  } catch (error) {
+    return { ok: false, error: String(error?.message || 'Could not read startup settings.') }
+  }
+})
+ipcMain.handle('nexora:set-start-at-login', (_event, enabled) => {
+  try {
+    app.setLoginItemSettings({ openAtLogin: Boolean(enabled) })
+    const settings = app.getLoginItemSettings()
+    return { ok: true, openAtLogin: Boolean(settings.openAtLogin) }
+  } catch (error) {
+    return { ok: false, error: String(error?.message || 'Could not update startup settings.') }
+  }
+})
 ipcMain.handle('nexora:get-game-activity', () => currentGameActivity)
 ipcMain.handle('nexora:set-unread-count', (_event, value) => {
   const count = Math.max(0, Math.min(9999, Math.floor(Number(value) || 0)))
