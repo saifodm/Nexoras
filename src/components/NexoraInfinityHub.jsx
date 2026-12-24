@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity, Bot, Bell, Bookmark, Check, ChevronRight, CircleHelp, Code2, Copy,
-  ExternalLink, Gamepad2, Github, Heart, Link2, MessageCircle, MessageSquare,
+  ExternalLink, Gamepad2, Heart, Link2, MessageCircle, MessageSquare,
   MonitorPlay, Plus, Radio, RefreshCw, Rocket, Send, ShieldCheck, Sparkles,
-  Store, Twitch, Users, Video, Youtube, Zap
+  Store, Users, Video, Zap
 } from 'lucide-react'
 
 const modules = [
@@ -19,9 +19,9 @@ const modules = [
   ['mobile','Mobile Companion',Video,'Use a compact layout on smaller screens.']
 ]
 const providers = [
-  ['github','GitHub',Github,'Issues, repository and release updates.'],
-  ['twitch','Twitch',Twitch,'Live stream notifications.'],
-  ['youtube','YouTube',Youtube,'New video and live stream notifications.'],
+  ['github','GitHub',Code2,'Issues, repository and release updates.'],
+  ['twitch','Twitch',Radio,'Live stream notifications.'],
+  ['youtube','YouTube',Video,'New video and live stream notifications.'],
   ['reddit','Reddit',MessageCircle,'Community discussion notifications.'],
   ['webhook','Custom webhook',Code2,'External event delivery endpoint.']
 ]
