@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer, Notification, nativeImage, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, desktopCapturer, Notification, nativeImage, shell, globalShortcut } = require('electron')
 const zlib = require('zlib')
 const path = require('path')
 const { execFile } = require('child_process')
@@ -308,7 +308,24 @@ function createWindow() {
       win.webContents.send('nexora:shortcut', 'control-center')
     }
   })
-  win.on('focus', () => win.flashFrame(false))
+  const registerNexoraShortcuts = () => {
+    // Register only while Nexora is focused, avoiding global shortcuts in other apps.
+    globalShortcut.unregister('CommandOrControl+K')
+    globalShortcut.unregister('CommandOrControl+Shift+U')
+    globalShortcut.register('CommandOrControl+K', () => {
+      if (!win.isDestroyed()) win.webContents.send('nexora:shortcut', 'command-palette')
+    })
+    globalShortcut.register('CommandOrControl+Shift+U', () => {
+      if (!win.isDestroyed()) win.webContents.send('nexora:shortcut', 'control-center')
+    })
+  }
+  const unregisterNexoraShortcuts = () => {
+    globalShortcut.unregister('CommandOrControl+K')
+    globalShortcut.unregister('CommandOrControl+Shift+U')
+  }
+  win.on('focus', () => { win.flashFrame(false); registerNexoraShortcuts() })
+  win.on('blur', unregisterNexoraShortcuts)
+  win.on('closed', unregisterNexoraShortcuts)
   if (!app.isPackaged) win.loadURL('http://127.0.0.1:5173')
   else win.loadFile(path.join(__dirname, '../dist/index.html'))
 }
