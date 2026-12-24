@@ -1231,7 +1231,7 @@ export default function App() {
     async function loadCommunityBots() {
       const { data, error } = await supabase
         .from('community_bots')
-        .select('id, community_id, bot_key, installed_at, nexora_bot_catalog(bot_key, name, description, avatar_style, commands)')
+        .select('id, community_id, bot_key, installed_at, nexora_bot_catalog(bot_key, name, description, avatar_style, commands, is_enabled)')
         .eq('community_id', activeCommunityId)
         .order('installed_at', { ascending: true })
       if (cancelled) return
@@ -1257,7 +1257,7 @@ export default function App() {
     setAppDirectoryLoading(true)
     const { data, error } = await supabase
       .from('nexora_bot_catalog')
-      .select('bot_key, name, description, avatar_style, commands, is_official, created_at')
+      .select('bot_key, name, description, avatar_style, commands, is_official, is_enabled, created_at')
       .order('name', { ascending: true })
     setAppDirectoryLoading(false)
     if (error) {
@@ -1272,7 +1272,7 @@ export default function App() {
     if (!communityId) return
     const { data, error } = await supabase
       .from('community_bots')
-      .select('id, community_id, bot_key, installed_at, nexora_bot_catalog(bot_key, name, description, avatar_style, commands)')
+      .select('id, community_id, bot_key, installed_at, nexora_bot_catalog(bot_key, name, description, avatar_style, commands, is_enabled)')
       .eq('community_id', communityId)
       .order('installed_at', { ascending: true })
     if (error) {
@@ -2745,7 +2745,7 @@ export default function App() {
     e.preventDefault()
     const content = draft.trim()
     if (!content || !activeChannel || busy) return
-    const botReply = content.startsWith('/') ? await getNexoraBotReply(activeChannel, content, communityBots.filter(bot => bot.community_id === activeCommunityId)) : null
+    const botReply = content.startsWith('/') ? await getNexoraBotReply(activeChannel, content, communityBots.filter(bot => bot.community_id === activeCommunityId && bot.is_enabled !== false)) : null
     if (botReply) {
       if (botReplyInFlightRef.current) return
       setBusy(true)
@@ -2769,7 +2769,7 @@ export default function App() {
       handleChannelDraftChange('')
       refreshMemberProgress()
       if (/^\/(play|pause|resume|skip|stop|queue)\b/i.test(content)) {
-        const musicInstalled = communityBots.some(bot => bot.bot_key === 'nexora-music' && bot.community_id === activeCommunityId)
+        const musicInstalled = communityBots.some(bot => bot.bot_key === 'nexora-music' && bot.is_enabled !== false && bot.community_id === activeCommunityId)
         const voiceChannel = voicePresenceChannelRef.current
         if (!musicInstalled) {
           setNotice('Nexora Music is not detected in the currently selected community. Open Server Settings → Members and confirm it is installed, then retry.')
@@ -2816,7 +2816,7 @@ export default function App() {
       setVoiceChatDraft('')
       refreshMemberProgress()
       if (/^\/(play|pause|resume|skip|stop|queue)\b/i.test(content)) {
-        const musicInstalled = communityBots.some(bot => bot.bot_key === 'nexora-music' && bot.community_id === activeCommunityId)
+        const musicInstalled = communityBots.some(bot => bot.bot_key === 'nexora-music' && bot.is_enabled !== false && bot.community_id === activeCommunityId)
         const voiceChannel = voicePresenceChannelRef.current
         if (!musicInstalled) {
           setNotice('Nexora Music is not detected in the currently selected community. Open Server Settings → Members and confirm it is installed, then retry.')
@@ -8375,11 +8375,11 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       <div className="nexora-profile-backdrop nexora-bot-profile-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setSelectedBotProfile(null) }}>
         <section className="nexora-bot-profile-card" role="dialog" aria-modal="true" aria-label={`${selectedBotProfile.name} bot profile`}>
           <button type="button" className="nexora-profile-close" onClick={() => setSelectedBotProfile(null)} aria-label="Close bot profile"><X size={18}/></button>
-          <div className="nexora-bot-profile-banner"/>
+          <div className={`nexora-bot-profile-banner ${selectedBotProfile.bot_key === "nexora-music" ? "is-music" : "is-assistant"}`} aria-hidden="true"/>
           <div className="nexora-bot-profile-main">
             <span className={`nexora-bot-profile-avatar ${selectedBotProfile.avatar_style || 'assistant'}`}>{selectedBotProfile.bot_key === 'nexora-bot' ? <img src="/nexora-bot-avatar.svg" alt="Nexora Bot avatar" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}/> : (selectedBotProfile.avatar_style === 'music' ? <Music2 size={30}/> : <Bot size={30}/>)}</span>
             <h2>{selectedBotProfile.name} <em className="nexora-bot-badge">BOT</em></h2>
-            <p className="nexora-bot-profile-tag">Official Nexora bot · Added to {activeCommunity?.name || 'this server'}</p>
+            <p className="nexora-bot-profile-tag">Official Nexora bot · Added to {activeCommunity?.name || 'this server'}</p>{selectedBotProfile.is_enabled === false && <p className="nexora-bot-profile-disabled">This bot is temporarily disabled by Nexora administrators.</p>}
             <section><h3>ABOUT</h3><p>{selectedBotProfile.description || 'An official Nexora server bot.'}</p></section>
             <section><h3>COMMANDS</h3><div className="nexora-bot-profile-commands">
               {(selectedBotProfile.commands || []).map(command => <article key={command.name}><code>/{command.name}</code><span>{command.description}<small className="nexora-app-command-usage">{command.usage || '/' + command.name}</small></span></article>)}
