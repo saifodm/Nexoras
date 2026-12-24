@@ -57,7 +57,7 @@ export default function NexoraEvolutionHub({supabase,userId,profile,community,on
     if(tasks[6].data?.preferences)setPrefs({...defaultPreferences,...tasks[6].data.preferences})
     if(tasks[7].data){setOnboarding(tasks[7].data);setRulesText((tasks[7].data.rules||[]).join('\n'))}
     setAnalytics(tasks[8].data||null);setBackups(tasks[9].data||[]);setBookmarks((tasks[10].data||[]).map(x=>x.post_id))
-    const firstError=tasks.find(x=>x.error)?.error
+    const firstError=tasks.filter((_,index)=>index!==8).find(x=>x.error)?.error
     if(firstError && !String(firstError.message||'').includes('does not exist')) onNotice?.(firstError.message)
     setLoading(false)
   },[supabase,userId,cid,onNotice])
