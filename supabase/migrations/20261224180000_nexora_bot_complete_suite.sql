@@ -96,18 +96,18 @@ begin
  if v_community is null or not public.nexora_is_community_member(v_community,v_user) then raise exception 'You must be a server member to use Nexora Bot.'; end if;
  if not exists(select 1 from public.community_bots where community_id=v_community and bot_key='nexora-bot') then raise exception 'Nexora Bot is not installed.'; end if;
  v_cmd:=lower(split_part(ltrim(_command_text), ' ',1)); v_args:=btrim(substr(ltrim(_command_text),length(split_part(ltrim(_command_text),' ',1))+1));
- if v_cmd='help' then return jsonb_build_object('content','**Nexora Bot commands**'||E'\\n\\n'||'Community: /serverinfo, /membercount, /userinfo user-id'||E'\\n'||'Tools: /poll question | option 1 | option 2, /vote poll-id option-number, /suggest idea, /announce message, /ping'||E'\\n'||'Moderation: /warn user-id reason, /warnings user-id, /timeout user-id minutes, /slowmode seconds, /lock, /unlock'||E'\\n'||'Automation: /setwelcome message, /setgoodbye message, /botconfig'||E'\\n'||'Use /help to see this list.'); end if;
- if v_cmd='about' then return jsonb_build_object('content','**About Nexora**'||E'\\n'||'I’m Nexora Bot, your community assistant for server information, polls, suggestions, moderation and welcome automation.'); end if;
+ if v_cmd='help' then return jsonb_build_object('content','**Nexora Bot commands**'||E'\n\\n'||'Community: /serverinfo, /membercount, /userinfo user-id'||E'\n'||'Tools: /poll question | option 1 | option 2, /vote poll-id option-number, /suggest idea, /announce message, /ping'||E'\n'||'Moderation: /warn user-id reason, /warnings user-id, /timeout user-id minutes, /slowmode seconds, /lock, /unlock'||E'\n'||'Automation: /setwelcome message, /setgoodbye message, /botconfig'||E'\n'||'Use /help to see this list.'); end if;
+ if v_cmd='about' then return jsonb_build_object('content','**About Nexora**'||E'\n'||'I’m Nexora Bot, your community assistant for server information, polls, suggestions, moderation and welcome automation.'); end if;
  if v_cmd='ping' then return jsonb_build_object('content','Pong! Nexora Bot is online.'); end if;
  if v_cmd in ('serverinfo','membercount') then
   select count(*) into v_count from public.community_members where community_id=v_community;
   if v_cmd='membercount' then return jsonb_build_object('content',format('This server has **%s members**.',v_count)); end if;
-  return jsonb_build_object('content',format('**%s**'||E'\\n'||'Members: %s'||E'\\n'||'Channels: %s',v_server,v_count,(select count(*) from public.channels where community_id=v_community)));
+  return jsonb_build_object('content',format('**%s**'||E'\n'||'Members: %s'||E'\n'||'Channels: %s',v_server,v_count,(select count(*) from public.channels where community_id=v_community)));
  end if;
  if v_cmd='userinfo' then
   v_target:=nullif(regexp_replace(split_part(v_args,' ',1),'[^0-9a-fA-F-]','','g'),'')::uuid;
   if v_target is null or not exists(select 1 from public.community_members where community_id=v_community and user_id=v_target) then return jsonb_build_object('content','Usage: /userinfo user-id (the user must be in this server).'); end if;
-  return jsonb_build_object('content',format('**%s**'||E'\\n'||'User ID: %s',coalesce((select display_name from public.profiles where id=v_target),'Nexora member'),v_target));
+  return jsonb_build_object('content',format('**%s**'||E'\n'||'User ID: %s',coalesce((select display_name from public.profiles where id=v_target),'Nexora member'),v_target));
  end if;
  if v_cmd='poll' then
   v_parts:=string_to_array(v_args,'|');
@@ -115,7 +115,7 @@ begin
   select jsonb_agg(to_jsonb(btrim(x))) into v_options from unnest(v_parts[2:array_length(v_parts,1)]) x where btrim(x)<>'';
   if jsonb_array_length(coalesce(v_options,'[]'::jsonb))<2 then return jsonb_build_object('content','A poll needs at least two options.'); end if;
   insert into public.nexora_bot_polls(community_id,channel_id,created_by,question,options) values(v_community,_channel_id,v_user,left(btrim(v_parts[1]),240),v_options) returning id into v_poll;
-  return jsonb_build_object('content',format('**Poll: %s**'||E'\\n'||'%s'||E'\\n'||'Vote with /vote %s option-number.',btrim(v_parts[1]),(select string_agg((ord-1)::text||'. '||value#>>'{}',E'\\n') from jsonb_array_elements(v_options) with ordinality a(value,ord)),v_poll));
+  return jsonb_build_object('content',format('**Poll: %s**'||E'\n'||'%s'||E'\n'||'Vote with /vote %s option-number.',btrim(v_parts[1]),(select string_agg((ord-1)::text||'. '||value#>>'{}',E'\n') from jsonb_array_elements(v_options) with ordinality a(value,ord)),v_poll));
  end if;
  if v_cmd='vote' then
   v_parts:=regexp_split_to_array(v_args,E'\\s+'); if array_length(v_parts,1)<2 then return jsonb_build_object('content','Usage: /vote poll-id option-number.'); end if;
@@ -157,7 +157,7 @@ begin
    return jsonb_build_object('content',case when v_cmd='lock' then 'This channel is now locked.' else 'This channel is unlocked.' end);
   elsif v_cmd='announce' then
    if v_args='' then return jsonb_build_object('content','Usage: /announce your announcement.'); end if;
-   return jsonb_build_object('content','📢 **Announcement**'||E'\\n'||v_args);
+   return jsonb_build_object('content','📢 **Announcement**'||E'\n'||v_args);
   elsif v_cmd in ('setwelcome','setgoodbye') then
    insert into public.nexora_bot_settings(community_id,updated_by) values(v_community,v_user) on conflict(community_id) do nothing;
    if v_cmd='setwelcome' then update public.nexora_bot_settings set welcome_enabled=true,welcome_message=left(v_args,1000),updated_by=v_user,updated_at=now() where community_id=v_community;
@@ -165,7 +165,7 @@ begin
    return jsonb_build_object('content','Automation message enabled. Use {user} and {server} placeholders.');
   elsif v_cmd='botconfig' then
    select * into v_setting from public.nexora_bot_settings where community_id=v_community;
-   return jsonb_build_object('content',format('**Nexora Bot settings**'||E'\\n'||'Welcome: %s'||E'\\n'||'Goodbye: %s',case when coalesce(v_setting.welcome_enabled,false) then 'on' else 'off' end,case when coalesce(v_setting.goodbye_enabled,false) then 'on' else 'off' end));
+   return jsonb_build_object('content',format('**Nexora Bot settings**'||E'\n'||'Welcome: %s'||E'\n'||'Goodbye: %s',case when coalesce(v_setting.welcome_enabled,false) then 'on' else 'off' end,case when coalesce(v_setting.goodbye_enabled,false) then 'on' else 'off' end));
   end if;
  end if;
  if v_cmd='remind' then return jsonb_build_object('content','Use the message menu → Create Reminder to schedule a reminder.'); end if;
