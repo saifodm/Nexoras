@@ -123,9 +123,9 @@ create table if not exists public.nexora_creator_offers (
 );
 
 create or replace function public.nexora_group_is_member(_group_id uuid,_user_id uuid)
-returns boolean language sql stable security definer set search_path=public as $
+returns boolean language sql stable security definer set search_path=public as $infinity$
   select exists(select 1 from public.nexora_group_members m where m.group_id=_group_id and m.user_id=_user_id)
-$;
+$infinity$;
 revoke all on function public.nexora_group_is_member(uuid,uuid) from public,anon;
 grant execute on function public.nexora_group_is_member(uuid,uuid) to authenticated;
 
