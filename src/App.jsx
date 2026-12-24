@@ -5,7 +5,7 @@ import {
   Hash, Plus, Search, Bell, Users, Inbox, Headphones, Sparkles,
   CircleHelp, LogOut, LoaderCircle, MessageCircle, Eye, EyeOff, X,
   Check, ChevronDown, AlertCircle, Send, Smile, UserPlus, UserMinus, MessageSquare, ArrowLeft, ShieldCheck,
-  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, Star, Pin, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2, Lock, Bot, Music2, Palette, Image as ImageIcon, LifeBuoy, TrendingUp, Compass
+  Settings, CalendarPlus, FolderPlus, Pencil, Info, Copy, Link, Zap, ChevronRight, PlusCircle, Crown, Gavel, ClipboardList, Mic, MicOff, VolumeX, PhoneOff, Volume2, AudioLines, SlidersHorizontal, Activity, Star, Pin, RefreshCw, CheckCircle2, VideoOff, MonitorUp, ShieldAlert, Gamepad2, Lock, Bot, Music2, Palette, Image as ImageIcon, LifeBuoy, TrendingUp, Compass, Rocket
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import FormattedMessage from './components/FormattedMessage'
@@ -24,6 +24,8 @@ import NexoraStaffPermissions from './components/NexoraStaffPermissions'
 import NexoraSocialDiscovery from './components/NexoraSocialDiscovery'
 import NexoraCommunityUniverse from './components/NexoraCommunityUniverse'
 import NexoraEvolutionHub from './components/NexoraEvolutionHub'
+import NexoraInfinityHub from './components/NexoraInfinityHub'
+import NexoraOverlayPage from './components/NexoraOverlayPage'
 import NexoraCommunitySuite from './components/NexoraCommunitySuite'
 import useNexoraPlatformFlags from './hooks/useNexoraPlatformFlags'
 import FormattedComposerInput from './components/FormattedComposerInput'
@@ -6619,6 +6621,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
     )
   }
 
+  if (typeof window !== 'undefined' && window.location.pathname.endsWith('/nexora-overlay.html')) return <NexoraOverlayPage/>
   if (!isSupabaseConfigured) return <SetupScreen/>
   if (authLoading) return <div className="loading-screen"><LoaderCircle className="spin" size={28}/><span>Connecting to Nexora…</span></div>
   if (!session) return <AuthScreen/>
@@ -6684,7 +6687,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
         })}
       </div>}
       <div className="rail-divider"/>
-      {communities.map((community, index) => <button key={community.id} className={`server-icon ${!homeMode && activeCommunityId === community.id ? 'selected' : ''}`} title={community.name} onClick={() => { setHomeMode(false); setActiveCommunityId(community.id); setMainView('channels') }}>{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'N').slice(0, 1).toUpperCase()}</button>)}<button className="add-server" title={platformFeatureFlags.new_community_creation === false ? 'Join a community' : 'Add a community'} onClick={() => { setCommunityMode(platformFeatureFlags.new_community_creation === false ? 'join' : 'create'); setCommunityModal(true) }}><Plus size={20}/></button><button className={`explore ${mainView === 'discover' ? 'active' : ''}`} title="Explore communities and people" onClick={() => { setHomeMode(true); setMainView('discover'); setActiveDm(null) }}><Compass size={19}/></button><button className={`explore ${mainView === 'universe' ? 'active' : ''}`} title="Nexora Universe" onClick={() => { setHomeMode(true); setMainView('universe'); setActiveDm(null) }}><Sparkles size={19}/></button><button className={`explore ${mainView === 'evolution' ? 'active' : ''}`} title="Nexora Evolution" onClick={() => { setHomeMode(true); setMainView('evolution'); setActiveDm(null) }}><TrendingUp size={19}/></button>
+      {communities.map((community, index) => <button key={community.id} className={`server-icon ${!homeMode && activeCommunityId === community.id ? 'selected' : ''}`} title={community.name} onClick={() => { setHomeMode(false); setActiveCommunityId(community.id); setMainView('channels') }}>{community.icon_url ? <img src={community.icon_url} alt=""/> : (community.name || 'N').slice(0, 1).toUpperCase()}</button>)}<button className="add-server" title={platformFeatureFlags.new_community_creation === false ? 'Join a community' : 'Add a community'} onClick={() => { setCommunityMode(platformFeatureFlags.new_community_creation === false ? 'join' : 'create'); setCommunityModal(true) }}><Plus size={20}/></button><button className={`explore ${mainView === 'discover' ? 'active' : ''}`} title="Explore communities and people" onClick={() => { setHomeMode(true); setMainView('discover'); setActiveDm(null) }}><Compass size={19}/></button><button className={`explore ${mainView === 'universe' ? 'active' : ''}`} title="Nexora Universe" onClick={() => { setHomeMode(true); setMainView('universe'); setActiveDm(null) }}><Sparkles size={19}/></button><button className={`explore ${mainView === 'evolution' ? 'active' : ''}`} title="Nexora Evolution" onClick={() => { setHomeMode(true); setMainView('evolution'); setActiveDm(null) }}><TrendingUp size={19}/></button><button className={`explore ${mainView === 'infinity' ? 'active' : ''}`} title="Nexora Infinity" onClick={() => { setHomeMode(true); setMainView('infinity'); setActiveDm(null) }}><Rocket size={19}/></button>
       <div className="rail-bottom"><button onClick={() => setNotice('Nexora support is coming soon')}><CircleHelp size={18}/></button></div>
     </aside>
     <aside className="channel-sidebar" onContextMenu={event => { if (homeMode || !activeCommunity || event.target.closest(".nexora-sidebar-channel-row, .nexora-sidebar-category-heading, .sidebar-section, .nexora-sidebar-voice-members, button")) return; event.preventDefault(); const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 274)); const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 190)); setChannelContextMenu({ kind: "sidebar", x, y }) }}>
@@ -6814,7 +6817,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
       </div>
     </aside>
     <section className={`chat-panel ${mainView === 'voice-settings' ? 'nexora-chat-panel-voice-settings' : ''}`}>
-      {mainView === 'evolution' ? <NexoraEvolutionHub supabase={supabase} userId={session.user.id} profile={profile} community={activeCommunity} onNotice={setNotice} onOpenThemes={() => { setMainView('voice-settings'); setUserSettingsTab('marketplace') }}/> : mainView === 'universe' ? <NexoraCommunityUniverse supabase={supabase} userId={session.user.id} profile={profile} community={activeCommunity} onlineMembers={onlineMembers} friends={friends} onNotice={setNotice} onOpenDiscovery={() => setMainView('discover')} onOpenVoice={() => { setHomeMode(false); setMainView('channels') }} onOpenSettings={() => { setMainView('voice-settings'); setUserSettingsTab('security') }}/> : mainView === 'discover' ? <NexoraSocialDiscovery
+      {mainView === 'infinity' ? <NexoraInfinityHub supabase={supabase} userId={session.user.id} profile={profile} community={activeCommunity} allMembers={allMembers} friends={friends} userRole={userRole} onNotice={setNotice} onOpenVoice={() => { setHomeMode(false); setMainView('channels') }}/> : mainView === 'evolution' ? <NexoraEvolutionHub supabase={supabase} userId={session.user.id} profile={profile} community={activeCommunity} onNotice={setNotice} onOpenThemes={() => { setMainView('voice-settings'); setUserSettingsTab('marketplace') }}/> : mainView === 'universe' ? <NexoraCommunityUniverse supabase={supabase} userId={session.user.id} profile={profile} community={activeCommunity} onlineMembers={onlineMembers} friends={friends} onNotice={setNotice} onOpenDiscovery={() => setMainView('discover')} onOpenVoice={() => { setHomeMode(false); setMainView('channels') }} onOpenSettings={() => { setMainView('voice-settings'); setUserSettingsTab('security') }}/> : mainView === 'discover' ? <NexoraSocialDiscovery
         supabase={supabase}
         userId={session.user.id}
         profile={profile}
