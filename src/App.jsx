@@ -25,6 +25,7 @@ import NexoraSocialDiscovery from './components/NexoraSocialDiscovery'
 import NexoraCommunityUniverse from './components/NexoraCommunityUniverse'
 import NexoraEvolutionHub from './components/NexoraEvolutionHub'
 import NexoraInfinityHub from './components/NexoraInfinityHub'
+import NexoraOverlayPage from './components/NexoraOverlayPage'
 import NexoraCommunitySuite from './components/NexoraCommunitySuite'
 import useNexoraPlatformFlags from './hooks/useNexoraPlatformFlags'
 import FormattedComposerInput from './components/FormattedComposerInput'
@@ -6620,7 +6621,7 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
     )
   }
 
-  if (!isSupabaseConfigured) return <SetupScreen/>
+  if (typeof window !== 'undefined' && window.location.pathname.endsWith('/nexora-overlay.html')) return <NexoraOverlayPage/>\n  if (!isSupabaseConfigured) return <SetupScreen/>
   if (authLoading) return <div className="loading-screen"><LoaderCircle className="spin" size={28}/><span>Connecting to Nexora…</span></div>
   if (!session) return <AuthScreen/>
 
