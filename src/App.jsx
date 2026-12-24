@@ -8281,7 +8281,9 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
                   <small>{Array.isArray(bot.commands) ? bot.commands.length : 0} commands · {bot.avatar_style === 'music' ? 'Music' : 'Utility'}</small>
                 </div>
                 <div className="nexora-app-directory-actions">
-                  {installed ? <span className="nexora-app-installed">✓ Added</span> : <button type="button" disabled={!canInstall || botInstallBusy === bot.bot_key} onClick={() => installCommunityBot(bot.bot_key)}>{botInstallBusy === bot.bot_key ? 'Adding…' : 'Add to server'}</button>}
+                  {installed
+                    ? <button type="button" className="nexora-app-installed-action" disabled={botInstallBusy === bot.bot_key || !canInstall} onClick={() => uninstallCommunityBot(bot.bot_key)}>{botInstallBusy === bot.bot_key ? 'Working…' : '✓ Added · Remove'}</button>
+                    : <button type="button" disabled={!canInstall || botInstallBusy === bot.bot_key} onClick={() => installCommunityBot(bot.bot_key)}>{botInstallBusy === bot.bot_key ? 'Adding…' : 'Add to server'}</button>}
                   <button type="button" className="nexora-app-details" onClick={() => { setAppDirectoryOpen(false); setSelectedBotProfile(bot) }}>Details</button>
                 </div>
               </article>
@@ -8302,8 +8304,14 @@ const offlineList = communityRoster.filter(member => !onlineIds.has(member.id))
             <p className="nexora-bot-profile-tag">Official Nexora bot · Added to {activeCommunity?.name || 'this server'}</p>
             <section><h3>ABOUT</h3><p>{selectedBotProfile.description || 'An official Nexora server bot.'}</p></section>
             <section><h3>COMMANDS</h3><div className="nexora-bot-profile-commands">
-              {(selectedBotProfile.commands || []).map(command => <article key={command.name}><code>/{command.name}</code><span>{command.description}</span></article>)}
+              {(selectedBotProfile.commands || []).map(command => <article key={command.name}><code>/{command.name}</code><span>{command.description}<small className="nexora-app-command-usage">{command.usage || '/' + command.name}</small></span></article>)}
             </div></section>
+            <section className="nexora-app-detail-install">
+              <div><h3>SERVER INSTALLATION</h3><p>{communityBots.some(item => item.bot_key === selectedBotProfile.bot_key) ? 'This app is currently installed in this server.' : 'Add this app to your server to make its commands available.'}</p></div>
+              {communityBots.some(item => item.bot_key === selectedBotProfile.bot_key)
+                ? <button type="button" className="remove" disabled={botInstallBusy === selectedBotProfile.bot_key || !(isCommunityOwnerOrGlobalOwner || userRole === 'admin')} onClick={() => uninstallCommunityBot(selectedBotProfile.bot_key)}>{botInstallBusy === selectedBotProfile.bot_key ? 'Removing…' : 'Remove App'}</button>
+                : <button type="button" disabled={!activeCommunityId || botInstallBusy === selectedBotProfile.bot_key || !(activeCommunity?.owner_id === session?.user?.id || userRole === 'owner' || userRole === 'admin')} onClick={() => installCommunityBot(selectedBotProfile.bot_key)}>{botInstallBusy === selectedBotProfile.bot_key ? 'Adding…' : 'Add to Server'}</button>}
+            </section>
             {selectedBotProfile.bot_key === 'nexora-music' && <p className="nexora-bot-profile-note">Music commands are available in voice rooms. The dedicated bot voice participant is part of the upcoming audio-service phase.</p>}
           </div>
         </section>
