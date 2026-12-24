@@ -93,7 +93,6 @@ export default function NexoraDesktopExperience(props) {
   const [startupVisible, setStartupVisible] = useState(false)
   const [loginSettingBusy, setLoginSettingBusy] = useState(false)
   const [notificationFilter, setNotificationFilter] = useState('all')
-  const [privacyBusy, setPrivacyBusy] = useState(false)
   const unreadTotal = Object.values(dmUnreadCounts).reduce((sum, value) => sum + (Number(value) || 0), 0)
   const activeCommunity = communities.find(item => item.id === activeCommunityId)
   const totalFriendsOnline = friends.filter(id => allMembers.some(member => member.id === id && member.status && member.status !== 'offline')).length
@@ -154,7 +153,7 @@ export default function NexoraDesktopExperience(props) {
     const label = conversation ? 'DM · ' + (other?.display_name || 'Conversation') : (VIEW_LABELS[mainView] || mainView)
     const conversationId = conversation?.id || null
     setHistory(current => {
-      if (current[0]?.view === mainView && current[0]?.conversationId === conversationId) return current
+      if (current[0]?.view === mainView && current[0]?.conversationId === conversationId && current[0]?.community === (activeCommunity?.name || '')) return current
       const next = [{ view: mainView, label, conversationId, at: Date.now(), community: activeCommunity?.name || '' }, ...current].slice(0, 40)
       safeWrite(storageKey + ':history', next)
       return next
