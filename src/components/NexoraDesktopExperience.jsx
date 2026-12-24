@@ -83,6 +83,8 @@ export default function NexoraDesktopExperience(props) {
   const [density, setDensity] = useState(() => safeRead(storageKey + ':density', 'comfortable'))
   const [hideMembers, setHideMembers] = useState(() => safeRead(storageKey + ':hide-members', false))
   const [wideChat, setWideChat] = useState(() => safeRead(storageKey + ':wide-chat', false))
+  const [channelWidth, setChannelWidth] = useState(() => safeRead(storageKey + ':channel-width', 250))
+  const [memberWidth, setMemberWidth] = useState(() => safeRead(storageKey + ':member-width', 225))
   const [widgets, setWidgets] = useState(() => safeRead(storageKey + ':widgets', { clock: true, calendar: true, friends: true, activity: true }))
   const [notifications, setNotifications] = useState(() => safeRead(storageKey + ':notifications', []))
   const [history, setHistory] = useState(() => safeRead(storageKey + ':history', []))
@@ -179,10 +181,15 @@ export default function NexoraDesktopExperience(props) {
     root.dataset.nexoraDesktopDensity = density
     root.dataset.nexoraHideMembers = String(hideMembers)
     root.dataset.nexoraWideChat = String(wideChat)
+    root.dataset.nexoraCustomWidths = 'true'
+    root.style.setProperty('--nexora-channel-sidebar-width', channelWidth + 'px')
+    root.style.setProperty('--nexora-member-sidebar-width', memberWidth + 'px')
+    safeWrite(storageKey + ':channel-width', channelWidth)
+    safeWrite(storageKey + ':member-width', memberWidth)
     safeWrite(storageKey + ':density', density)
     safeWrite(storageKey + ':hide-members', hideMembers)
     safeWrite(storageKey + ':wide-chat', wideChat)
-  }, [density, hideMembers, wideChat, storageKey])
+  }, [density, hideMembers, wideChat, channelWidth, memberWidth, storageKey])
 
   useEffect(() => { safeWrite(storageKey + ':widgets', widgets) }, [widgets, storageKey])
   useEffect(() => { safeWrite(storageKey + ':notes', notes) }, [notes, storageKey])
@@ -219,9 +226,9 @@ export default function NexoraDesktopExperience(props) {
     setCommandOpen(false)
   }
   const setLayoutPreset = preset => {
-    if (preset === 'focused') { setDensity('compact'); setHideMembers(true); setWideChat(true) }
-    else if (preset === 'balanced') { setDensity('comfortable'); setHideMembers(false); setWideChat(false) }
-    else { setDensity('spacious'); setHideMembers(false); setWideChat(false) }
+    if (preset === 'focused') { setDensity('compact'); setHideMembers(true); setWideChat(true); setChannelWidth(210); setMemberWidth(190) }
+    else if (preset === 'balanced') { setDensity('comfortable'); setHideMembers(false); setWideChat(false); setChannelWidth(250); setMemberWidth(225) }
+    else { setDensity('spacious'); setHideMembers(false); setWideChat(false); setChannelWidth(280); setMemberWidth(260) }
   }
   const updateStartup = async (key, value) => {
     if (key === 'openAtLogin' && typeof window.nexoraDesktop?.setStartAtLogin === 'function') {
@@ -283,6 +290,8 @@ export default function NexoraDesktopExperience(props) {
         <label className="nexora-desktop-setting-row"><span><strong>Hide member list</strong><small>Give the chat more room</small></span><input type="checkbox" checked={hideMembers} onChange={event => setHideMembers(event.target.checked)}/></label>
         <label className="nexora-desktop-setting-row"><span><strong>Wide chat</strong><small>Expand the conversation area</small></span><input type="checkbox" checked={wideChat} onChange={event => setWideChat(event.target.checked)}/></label>
         <label className="nexora-desktop-setting-row"><span><strong>Interface density</strong><small>Spacing between interface elements</small></span><select value={density} onChange={event => setDensity(event.target.value)}><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="spacious">Spacious</option></select></label>
+        <label className="nexora-desktop-width-control"><span><strong>Server sidebar width</strong><small>{channelWidth}px</small></span><input type="range" min="190" max="340" step="10" value={channelWidth} onChange={event => setChannelWidth(Number(event.target.value))}/></label>
+        <label className="nexora-desktop-width-control"><span><strong>Member sidebar width</strong><small>{memberWidth}px</small></span><input type="range" min="170" max="300" step="10" value={memberWidth} onChange={event => setMemberWidth(Number(event.target.value))}/></label>
       </div>}
 
       {panel === 'notifications' && <div className="nexora-desktop-panel-section">
