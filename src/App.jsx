@@ -2721,8 +2721,7 @@ export default function App() {
       _command_text: commandText
     })
     if (error) {
-      setNotice('Nexora Bot command failed: ' + error.message)
-      return null
+      return { bot_key: 'nexora-bot', content: 'I could not run that command: ' + error.message }
     }
     const content = typeof data === 'string' ? data : data?.content
     return content ? { bot_key: 'nexora-bot', content } : null
