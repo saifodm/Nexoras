@@ -67,9 +67,9 @@ function FloatingWindow({ windowItem, onClose, children }) {
 
 export default function NexoraDesktopExperience(props) {
   const {
-    userId, mainView, setMainView, setHomeMode, setActiveDm, setDmTab,
+    userId, mainView, setMainView, setHomeMode, setActiveDm, setActiveChannel, setDmTab,
     dmConversations = [], dmUnreadCounts = {}, friends = [], allMembers = [],
-    communities = [], activeCommunityId, notificationSettings = {},
+    communities = [], activeCommunityId, joinedVoiceChannelId, voiceMicMuted, voiceDeafened, toggleVoiceMic = () => {}, toggleVoiceDeafen = () => {}, notificationSettings = {},
     updateNotificationSetting = () => {}, appearanceSettings = {},
     updateAppearance = () => {}, privacySettings = {},
     savePrivacySettings = () => {}, blockedCount = 0, onNotice = () => {},
@@ -258,6 +258,10 @@ export default function NexoraDesktopExperience(props) {
         <button type="button" onClick={() => setPanel('privacy')}><ShieldCheck size={18}/><strong>Privacy</strong><small>Account visibility</small></button>
         <button type="button" onClick={() => setPanel('notifications')}><Bell size={18}/><strong>Notifications</strong><small>{unreadTotal} unread DMs</small></button>
         <button type="button" onClick={() => setPanel('startup')}><Monitor size={18}/><strong>Startup</strong><small>Launch preferences</small></button>
+        {joinedVoiceChannelId && <>
+          <button type="button" onClick={toggleVoiceMic}><Mic size={18}/><strong>{voiceMicMuted ? 'Unmute' : 'Mute'}</strong><small>Microphone</small></button>
+          <button type="button" onClick={toggleVoiceDeafen}><VolumeX size={18}/><strong>{voiceDeafened ? 'Undeafen' : 'Deafen'}</strong><small>Voice output</small></button>
+        </>}
         <div className="nexora-desktop-control-status"><span>ACTIVE SERVER</span><strong>{activeCommunity?.name || 'Nexora Home'}</strong><small>{communities.length} servers · {friends.length} friends · {totalFriendsOnline} online</small></div>
       </div>}
 
@@ -282,7 +286,7 @@ export default function NexoraDesktopExperience(props) {
         <div className="nexora-desktop-notification-summary"><strong>{unreadTotal} unread direct messages</strong><span>{notifications.length} recent desktop alerts on this device</span></div>
         <div className="nexora-desktop-notification-prefs">{[['desktopNotifications','Desktop notifications'],['directMessages','Direct messages'],['serverMessages','Server messages'],['mentions','Mentions'],['friendRequests','Friend requests'],['messageSounds','Message sounds']].map(([key,label]) => <label key={key}><span>{label}</span><input type="checkbox" checked={Boolean(notificationSettings[key])} onChange={event => updateNotificationSetting(key,event.target.checked)}/></label>)}</div>
         <div className="nexora-desktop-filter-row"><strong>Recent alerts</strong><select value={notificationFilter} onChange={event => setNotificationFilter(event.target.value)}><option value="all">All</option><option value="dm">Direct messages</option><option value="mention">Mentions</option><option value="message">Server messages</option></select></div>
-        <div className="nexora-desktop-notification-list">{notifications.filter(item => notificationFilter === 'all' || item.kind === notificationFilter).slice(0,25).map(item => <article key={item.id}><strong>{item.title}</strong><p>{item.body}</p><small>{new Date(item.at).toLocaleString()}</small></article>)}{notifications.length === 0 && <div className="nexora-desktop-empty">New alerts will appear here while Nexora is open.</div>}</div>
+        <div className="nexora-desktop-notification-list">{notifications.filter(item => notificationFilter === 'all' || item.kind === notificationFilter).slice(0,25).map(item => <button type="button" className="nexora-desktop-notification-item" key={item.id} onClick={() => { if (item.conversationId) openConversation(dmConversations.find(row => row.id === item.conversationId)); else if (item.channelId) { setHomeMode(false); setMainView('channels'); setActiveChannel?.(item.channelId); setPanel('') } }}><strong>{item.title}</strong><p>{item.body}</p><small>{new Date(item.at).toLocaleString()}</small></button>)}{notifications.length === 0 && <div className="nexora-desktop-empty">New alerts will appear here while Nexora is open.</div>}</div>
         <button type="button" className="nexora-desktop-secondary" onClick={() => { setNotifications([]); safeWrite(storageKey + ':notifications', []) }}>Clear local notification history</button>
       </div>}
 
