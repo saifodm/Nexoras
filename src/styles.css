@@ -9933,3 +9933,12 @@ html[data-nexora-theme="custom"] #root > .app-shell .header-actions button:hover
 @media(max-width:1050px){.nexora-infinity-layout{grid-template-columns:190px minmax(0,1fr)}.nexora-infinity-page{padding:20px}}
 @media(max-width:760px){.nexora-infinity-layout{grid-template-columns:1fr}.nexora-infinity-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.nexora-infinity-nav>button small{display:none}.nexora-infinity-header h1{font-size:22px}.nexora-infinity-toggles,.nexora-infinity-friend-picker{grid-template-columns:1fr}.nexora-infinity-two-col{grid-template-columns:1fr}.nexora-infinity-page{padding:15px}.nexora-infinity-header{gap:10px}.nexora-infinity-header>button{padding:8px;font-size:10px}}
 @media(max-width:850px){body{min-width:0}.app-shell{grid-template-columns:62px minmax(0,1fr);min-width:0}.channel-sidebar,.member-sidebar{display:none}.chat-panel{min-width:0}.server-rail{padding-left:4px;padding-right:4px}.nexora-infinity-page{padding:14px}.nexora-infinity-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.nexora-overlay-screen{min-height:100vh;width:100%;display:grid;place-items:center;padding:24px;background:transparent;color:#fff;font-family:Inter,Segoe UI,sans-serif}
+.nexora-overlay-card{max-width:560px;min-width:260px;padding:22px 26px;border:1px solid #a78bfa55;border-radius:18px;background:linear-gradient(135deg,#171323ed,#0d101bed);box-shadow:0 12px 45px #0008;backdrop-filter:blur(12px)}
+.nexora-overlay-brand{display:flex;align-items:center;gap:9px;color:#c4b5fd;font-size:10px;letter-spacing:1.6px}
+.nexora-overlay-brand span{display:grid;place-items:center;width:27px;height:27px;border-radius:9px;background:linear-gradient(145deg,#8b5cf6,#5545ca);font-weight:900;color:#fff}
+.nexora-overlay-card h1{font-size:23px;margin:14px 0 12px}
+.nexora-overlay-details{display:flex;flex-wrap:wrap;gap:7px}
+.nexora-overlay-details span{padding:6px 9px;border-radius:7px;background:#ffffff12;color:#c8c0dc;font-size:10px}
+.nexora-overlay-card p{color:#aaa4bd;font-size:12px}
