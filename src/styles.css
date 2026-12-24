@@ -9942,3 +9942,12 @@ html[data-nexora-theme="custom"] #root > .app-shell .header-actions button:hover
 .nexora-overlay-details{display:flex;flex-wrap:wrap;gap:7px}
 .nexora-overlay-details span{padding:6px 9px;border-radius:7px;background:#ffffff12;color:#c8c0dc;font-size:10px}
 .nexora-overlay-card p{color:#aaa4bd;font-size:12px}
+
+/* Nexora feature suites live inside Server Settings rather than the server rail. */
+.nexora-server-feature-settings{min-width:0;width:100%}
+.nexora-server-feature-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 20px;padding-bottom:14px;border-bottom:1px solid #ffffff12}
+.nexora-server-feature-tabs button{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border:1px solid #ffffff12;border-radius:8px;background:#191a26;color:#b9b7c9;font-size:11px;font-weight:650;transition:background .15s,border-color .15s,color .15s}
+.nexora-server-feature-tabs button:hover{background:#242033;color:#e8e2fa}
+.nexora-server-feature-tabs button.active{border-color:#8062bd;background:#302449;color:#eee7ff}
+.nexora-server-feature-settings>.nexora-infinity-page,.nexora-server-feature-settings>.nexora-evolution-page,.nexora-server-feature-settings>.nexora-universe-page{margin:0;padding:0;max-width:none}
+@media(max-width:640px){.nexora-server-feature-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.nexora-server-feature-tabs button{justify-content:center;padding:9px 6px;font-size:10px}}
