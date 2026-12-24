@@ -269,8 +269,8 @@ export default function NexoraDesktopExperience(props) {
     privacy: 'Privacy Center', startup: 'Startup Experience'
   }[panel]
 
-  const content = <div className="nexora-desktop-experience">
-    <div className="nexora-desktop-launcher">
+  const content = <div className="nexora-desktop-experience" style={{ position: "fixed", inset: 0, zIndex: 2147483000, pointerEvents: "none", isolation: "isolate" }}>
+    <div className="nexora-desktop-launcher" style={{ position: "fixed", display: "flex", visibility: "visible", opacity: 1, top: 14, right: 18, zIndex: 2147483001, pointerEvents: "auto", alignItems: "center", gap: 5, padding: 5, border: "1px solid #ffffff30", borderRadius: 12, background: "#11131ef5", boxShadow: "0 12px 35px #000b", backdropFilter: "blur(16px)" }}>
       <button type="button" onClick={() => { setCommandOpen(true); setPanel('') }} title="Command palette · Ctrl+K"><Command size={16}/><span>Quick Search</span><kbd>Ctrl K</kbd></button>
       <button type="button" onClick={() => setPanel(current => current === 'control' ? '' : 'control')} title="Control Center"><Settings2 size={17}/></button>
       <button type="button" onClick={() => setPanel(current => current === 'notifications' ? '' : 'notifications')} title="Notifications"><Bell size={17}/>{(unreadTotal + notifications.length) > 0 && <i>{Math.min(99, unreadTotal + notifications.length)}</i>}</button>
@@ -278,7 +278,7 @@ export default function NexoraDesktopExperience(props) {
       <button type="button" onClick={() => setPanel(current => current === 'startup' ? '' : 'startup')} title="Startup Experience"><Monitor size={17}/><span>Startup</span></button>
     </div>
 
-    {panel && <section className="nexora-desktop-panel" role="dialog" aria-label={panelTitle}>
+    {panel && <section className="nexora-desktop-panel" style={{ position: "fixed", display: "block", visibility: "visible", top: 60, right: 18, zIndex: 2147483002, pointerEvents: "auto" }} role="dialog" aria-label={panelTitle}>
       <header className="nexora-desktop-panel-header"><div><span>APP-WIDE EXPERIENCE</span><h2>{panelTitle}</h2></div><button type="button" onClick={() => setPanel('')} aria-label="Close panel"><X size={18}/></button></header>
       {panel === 'control' && <div className="nexora-desktop-panel-grid">
         <button type="button" onClick={() => openSettings('voice')}><Mic size={18}/><strong>Voice & Audio</strong><small>Devices and microphone</small></button>
@@ -343,7 +343,7 @@ export default function NexoraDesktopExperience(props) {
 
     {startupVisible && <div className="nexora-desktop-splash"><div><span>N.</span><strong>NEXORA</strong><small>YOUR SPACE. YOUR COMMUNITY.</small></div></div>}
 
-    <div className="nexora-desktop-float-launcher">
+    <div className="nexora-desktop-float-launcher" style={{ position: "fixed", display: "flex", visibility: "visible", opacity: 1, right: 18, bottom: 18, zIndex: 2147483001, pointerEvents: "auto", alignItems: "center", gap: 5, padding: 5, border: "1px solid #ffffff30", borderRadius: 12, background: "#11131ef5", boxShadow: "0 12px 35px #000b", backdropFilter: "blur(16px)" }}>
       <button type="button" title="Quick Notes" onClick={() => openFloat('notes')}><Plus size={16}/> Note</button>
       <button type="button" title="Floating friends panel" onClick={() => openFloat('friends')}><Users size={16}/></button>
       <button type="button" title="Floating direct messages" onClick={() => openFloat('dms')}><Bell size={16}/></button>
