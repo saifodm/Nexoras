@@ -24,6 +24,24 @@ create table if not exists public.nexora_group_messages (
 );
 create index if not exists nexora_group_messages_group_created_idx on public.nexora_group_messages(group_id,created_at desc);
 
+create or replace function public.nexora_group_touch_updated_at()
+returns trigger language plpgsql security definer set search_path=public as $
+begin
+  update public.nexora_group_conversations set updated_at=now() where id=new.group_id;
+  return new;
+end $;
+drop trigger if exists nexora_group_message_touch on public.nexora_group_messages;
+create trigger nexora_group_message_touch after insert on public.nexora_group_messages
+for each row execute function public.nexora_group_touch_updated_at();
+
+do $
+begin
+  if exists(select 1 from pg_publication where pubname='supabase_realtime')
+    and not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='nexora_group_messages') then
+    execute 'alter publication supabase_realtime add table public.nexora_group_messages';
+  end if;
+end $;
+
 create table if not exists public.nexora_ai_knowledge_entries (
   id uuid primary key default gen_random_uuid(),
   community_id uuid not null references public.communities(id) on delete cascade,
