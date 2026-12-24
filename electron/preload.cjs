@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('nexoraDesktop', Object.freeze({
   openBillingUrl: url => ipcRenderer.invoke('nexora:open-billing-url', url),
   getGameActivity: () => ipcRenderer.invoke('nexora:get-game-activity'),
+  getStartAtLogin: () => ipcRenderer.invoke('nexora:get-start-at-login'),
+  setStartAtLogin: enabled => ipcRenderer.invoke('nexora:set-start-at-login', Boolean(enabled)),
   getScreenSources: () => ipcRenderer.invoke('nexora:get-screen-sources'),
   showNotification: payload => ipcRenderer.invoke('nexora:show-notification', payload),
   setUnreadCount: count => ipcRenderer.invoke('nexora:set-unread-count', count),
